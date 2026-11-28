@@ -1,3 +1,4 @@
+import { RegistryWorkspace } from '../../../shared/drafts/RegistryWorkspace.jsx';
 import { useDraftState, DraftScope } from '../../../shared/drafts/Drafts.jsx';
 import { SearchToolbar } from '../../../shared/ui/SearchToolbar.jsx';
 import { SectionInfo } from '../../../shared/ui/SectionInfo.jsx';
@@ -38,6 +39,7 @@ const STATUS_TONE = {
 };
 
 function OrdersMultiSelectList({ orders, onOpen, onCreate, onNavigate, currentUser, selectedIds, setSelectedIds }) {
+  const [registryView, setRegistryView] = useState('work');
   const toast = useToast();
   const [search, setSearch] = useState('');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
@@ -87,6 +89,7 @@ function OrdersMultiSelectList({ orders, onOpen, onCreate, onNavigate, currentUs
   const assignedToMe = (order) => orderAssignedTo(order, currentUser);
   const ownOrders = orders.filter(assignedToMe).length;
   let rows = orders.filter((o) =>
+    (registryView === 'completed' ? ['Завершено', 'Отменено', 'Завершён', 'Завершен', 'Отменён', 'Отменен', 'completed', 'cancelled'].includes(o.status) : !['Завершено', 'Отменено', 'Завершён', 'Завершен', 'Отменён', 'Отменен', 'completed', 'cancelled'].includes(o.status)) &&
     matchesOrderSearch(o, search) && (assignment !== 'mine' || assignedToMe(o)) &&
     (!filters.status || o.status === filters.status) &&
     (!filters.requestType || o.requestType === filters.requestType) &&
@@ -152,7 +155,7 @@ function OrdersMultiSelectList({ orders, onOpen, onCreate, onNavigate, currentUs
 
       <div className="content">
         <SectionInfo section="orders" />
-
+        <RegistryWorkspace route="orders" completed onViewChange={value => { setRegistryView(value); setVisibleCount(PAGE_SIZE); setSelectedIds(new Set()); }}>
 
         <SearchToolbar className="orders-filters" >
           <FilterChip label={`Все доступные · ${orders.length}`} allLabel={`Все доступные · ${orders.length}`} title="Доступно по роли и назначено вам" icon="chev"
@@ -242,7 +245,7 @@ function OrdersMultiSelectList({ orders, onOpen, onCreate, onNavigate, currentUs
             <span>Показано {Math.min(visibleCount, rows.length)} из {rows.length}</span>
           </div>}
         </div></section>
-
+        </RegistryWorkspace>
       </div>
     </div>
   );

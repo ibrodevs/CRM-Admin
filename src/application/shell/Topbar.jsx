@@ -11,7 +11,7 @@ import { GlobalSearch } from './GlobalSearch.jsx';
 
 function Breadcrumbs({ route, ctxOrder, onNavigate }) {
   const base = (route || 'dashboard').split('/')[0];
-  const crumbs = [{ key: 'dashboard', label: 'Главное' }];
+  const crumbs = [{ key: 'dashboard', label: 'Дашборд' }];
   if (SERVICE_PARENT[base]) crumbs.push({ key: 'services', label: 'Подбор услуг' });
   if (ORDER_OPS_PARENT[base]) crumbs.push({ key: 'orders', label: 'Заказы' });
   if (base !== 'dashboard' && base !== 'services') crumbs.push({ key: base, label: ROUTE_LABELS[base] || base });

@@ -21,3 +21,5 @@ export * from './api.js';
 export * from './model.js';
 export { ClientCard } from './ui/ClientsPage.jsx';
 export { ClientCreateModal } from './ui/ClientsPage.jsx';
+
+export { UF_INTAKE_DOC_LABELS, UnifiedPersonIntake, ufApplyRecognizedFields } from './ui/UnifiedForms.jsx';

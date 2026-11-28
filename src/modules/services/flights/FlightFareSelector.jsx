@@ -1,3 +1,4 @@
+import { Drawer } from '../../../shared/ui/Overlays.jsx';
 import { useEffect, useState } from 'react';
 import { Button } from '../../../shared/ui/Button.jsx';
 import { Icon } from '../../../shared/icons/index.jsx';
@@ -8,6 +9,7 @@ const price = (amount, currency) => `${Number(amount).toLocaleString('ru-RU', { 
 
 export function FlightFareSelector({ classes, classCode, cabin, tiers, selectedId, currency, passengerCount, onClassChange, onSelect, onInspect }) {
   const [page, setPage] = useState(0);
+  const [choosing, setChoosing] = useState(false);
   const ordered = [...tiers].sort((a, b) => (a.offer.fare + a.offer.fee) - (b.offer.fare + b.offer.fee));
   const selectedIndex = ordered.findIndex((tier) => tier.id === selectedId);
   useEffect(() => { setPage(Math.max(0, Math.floor(selectedIndex / PAGE_SIZE))); }, [selectedId, selectedIndex, classCode]);
@@ -23,7 +25,8 @@ export function FlightFareSelector({ classes, classCode, cabin, tiers, selectedI
         </button>)}
       </div>
     </section>
-    <section className="flight-fare-section" aria-label="Тарифы перелёта">
+    <section className="flight-fare-section flight-fare-current"><div><h4>Тариф</h4><strong>{ordered.find(tier => tier.id === selectedId)?.name || 'Выберите тариф'}</strong><small>Вариантов: {ordered.length} · пассажиров: {passengerCount}</small></div><Button variant="secondary" icon="chevRight" onClick={() => setChoosing(true)}>Выбрать тариф</Button></section>
+    <Drawer open={choosing} onClose={() => setChoosing(false)} title="Тарифы перелёта" width="min(1000px,96vw)" className="flight-tariff-choice-drawer" footer={<Button variant="secondary" onClick={() => setChoosing(false)}>Готово</Button>}><section className="flight-fare-section" aria-label="Тарифы перелёта">
       <div className="flight-fare-section-head"><div><h4>Выберите тариф</h4><p>{cabin} · класс {classCode} · пассажиров: {passengerCount}</p></div><span>Тарифов: {ordered.length}</span></div>
       <p className="flight-fare-caption">Полная стоимость за всех пассажиров и все сегменты маршрута.</p>
       <div className="flight-fare-grid">
@@ -42,11 +45,11 @@ export function FlightFareSelector({ classes, classCode, cabin, tiers, selectedI
               <Icon name={rule.icon || 'ticket'} />
               <div><dt>{rule.k}</dt><dd>{rule.segments ? rule.segments.map((segment, i) => <span key={i} className="flight-fare-condition-segment">{segment.route && <span>{segment.route}: </span>}{segment.v}</span>) : rule.v || 'Не указано'}</dd></div>
             </div>)}</dl>
-            <div className="flight-fare-option-actions"><button type="button" className="flight-fare-rules-link" onClick={() => onInspect(tier)}>Условия тарифа<Icon name="chevRight" /></button><Button size="sm" variant={selected ? 'secondary' : 'primary'} icon={selected ? 'check' : undefined} aria-pressed={selected} onClick={() => onSelect(tier.id)}>{selected ? 'Выбран' : 'Выбрать тариф'}</Button></div>
+            <div className="flight-fare-option-actions"><button type="button" className="flight-fare-rules-link" onClick={() => onInspect(tier)}>Условия тарифа<Icon name="chevRight" /></button><Button size="sm" variant={selected ? 'secondary' : 'primary'} icon={selected ? 'check' : undefined} aria-pressed={selected} onClick={() => { onSelect(tier.id); setChoosing(false); }}>{selected ? 'Выбран' : 'Выбрать тариф'}</Button></div>
           </article>;
         })}
       </div>
       {pageCount > 1 && <nav className="flight-fare-pagination" aria-label="Страницы тарифов"><span>{currentPage * PAGE_SIZE + 1}–{Math.min((currentPage + 1) * PAGE_SIZE, ordered.length)} из {ordered.length}</span><div><Button size="sm" variant="secondary" disabled={currentPage === 0} aria-label="Предыдущие тарифы" onClick={() => setPage(currentPage - 1)} icon="chevLeft" /><span>{currentPage + 1} / {pageCount}</span><Button size="sm" variant="secondary" disabled={currentPage === pageCount - 1} aria-label="Следующие тарифы" onClick={() => setPage(currentPage + 1)} icon="chevRight" /></div></nav>}
-    </section>
+    </section></Drawer>
   </div>;
 }

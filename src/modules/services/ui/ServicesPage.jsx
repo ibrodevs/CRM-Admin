@@ -1,3 +1,5 @@
+import { ClientCreateModal } from '../../clients/index.js';
+import { SelectionSummary } from '../../../shared/ui/SelectionSummary.jsx';
 import { OfferSearchExtras, TransferSearchExtras } from '../search/SearchExtras.jsx';
 import { offerSearchExtras } from '../search/search-extras.js';
 import { SearchToolbar } from '../../../shared/ui/SearchToolbar.jsx';
@@ -166,7 +168,7 @@ function SvcOfferCard({ o, kind, onSelect, onSave, selectLabel }) {
           <div className="off-supplier"><Icon name="api" style={{ width: 14, height: 14, verticalAlign: -2 }} /> {o.supplier}</div>
           <div className="off-price-line"><span>{offerSearchExtras(o).length ? 'Тариф с допуслугами' : 'Тариф'}</span><span>{fmt(o.cost)}</span></div>
           <div className="off-price-line"><span>Сервисный сбор</span><span>{fmt(o.fee)}</span></div>
-          <div className="off-total">{fmt(total)}</div>
+          <SelectionSummary amount={total} currency={o.currency} />
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <Button size="sm" onClick={() => onSelect(o)}>{selectLabel || 'Выбрать'}</Button>
@@ -1315,11 +1317,12 @@ function SvcCard({ item, kind, participants = [], hideBackRow, onBack }) {
   };
   const addServicePassenger = async (person) => {
     const orderId = item.orderId || (/^[0-9a-f-]{32,36}$/i.test(String(item.order || '')) ? item.order : null);
-    if (!orderId || !serviceId) { toast('Пассажира можно сохранить только для backend-заказа и backend-услуги', 'err'); return; }
+    if (!orderId || !serviceId) { toast('Пассажира можно сохранить только для backend-заказа и backend-услуги', 'err'); return false; }
     try {
-      const createdParticipant = await ordersApi.addParticipant(orderId, {
+      const existing = person.personId ? resultsOf(await ordersApi.participants(orderId)).find(row => String(row.person) === String(person.personId) && row.status !== 'removed') : null;
+      const createdParticipant = existing || await ordersApi.addParticipant(orderId, {
         role: 'passenger',
-        guest_snapshot: {
+        ...(person.personId ? { person: person.personId } : { guest_snapshot: {
           name: person.name,
           role: person.role,
           dob: person.dob && person.dob !== '—' ? person.dob : '',
@@ -1327,12 +1330,12 @@ function SvcCard({ item, kind, participants = [], hideBackRow, onBack }) {
           email: person.email || '',
           citizenship: person.citizenship || '',
           documents: person.documents || [{ type: person.docType, number: person.docNo }].filter((doc) => doc.number),
-        },
+        } }),
       });
       const participantIds = pax.map((entry) => entry.participantId || entry.participant).filter(Boolean);
       const updated = await servicesApi.updatePassengers(serviceId, {
         version: serviceVersion,
-        participants: [...participantIds, createdParticipant.id],
+        participants: [...new Set([...participantIds, createdParticipant.id])],
       });
       setServiceVersion(updated.version);
       setPax((updated.passengers || []).map((row) => ({
@@ -1344,7 +1347,7 @@ function SvcCard({ item, kind, participants = [], hideBackRow, onBack }) {
       })));
       setAddPaxOpen(false);
       toast((isHotel ? 'Гость' : 'Пассажир') + ' добавлен в backend-услугу', 'ok');
-    } catch (error) { toast(error.message || 'Не удалось добавить участника услуги', 'err'); }
+    } catch (error) { toast(error.message || 'Не удалось добавить участника услуги', 'err'); return false; }
   };
   const bumpVersion = () => setSendOpen(true);
 
@@ -1642,25 +1645,12 @@ function SvcCard({ item, kind, participants = [], hideBackRow, onBack }) {
 
 
 function SvcAddPaxDrawer({ open, isHotel, onClose, onAdd }) {
-  return (
-    <UnifiedPersonDrawer open={open} kind="person" mode="create" showRole
-      title={isHotel ? 'Добавить гостя' : 'Добавить пассажира'}
-      onClose={onClose}
-      onSave={(person, client) => onAdd({
-        draft: person,
-        name: client.name,
-        role: person.role,
-        doc: person.docNo || '—',
-        docType: person.docType,
-        docNo: person.docNo,
-        dob: person.dob || '—',
-        phone: person.phone,
-        email: person.email,
-        citizenship: person.citizenship,
-        documents: person.documents,
-      })} />
-  );
+  return <ClientCreateModal open={open} showRole title={isHotel ? 'Добавить гостя' : 'Добавить пассажира'} onClose={onClose}
+    onCreated={async (client, draft) => onAdd({ ...client, personId: client.id, draft, role: draft.role,
+      doc: draft.docNo || '—', docType: draft.docType, docNo: draft.docNo,
+      dob: draft.dob || '—', citizenship: draft.citizenship, documents: draft.documents })} />;
 }
+
 function SVC_CFG_TITLE(kind) { const c = Object.values(SVC_CFG).find((x) => x.kind === kind); return c ? c.title : kind; }
 
 
@@ -1951,7 +1941,7 @@ function ServiceFlow({ routeKey, searchIntent, onConsumeSearch }) {
 
 function routeKeyForKind(kind) { return Object.keys(SVC_CFG).find((k) => SVC_CFG[k].kind === kind); }
 
-function FreeBookingServiceAddFlow({ routeKey, onAdd, currency, paxCount = 1 }) {
+function FreeBookingServiceAddFlow({ routeKey, onAdd, currency, paxCount = 1, selectionMode = 'booking' }) {
   const cfg = SVC_CFG[routeKey];
   const toast = useToast();
   const [view, setView] = useDraftState(`FreeBookingServiceAddFlow/${routeKey}`, "view", 'search');
@@ -2039,7 +2029,7 @@ function FreeBookingServiceAddFlow({ routeKey, onAdd, currency, paxCount = 1 }) 
               {loading
                 ? [0, 1, 2].map((i) => (<div key={i} className="off-card" style={{ marginBottom: 14 }}><div className="off-main"><div className="sk" style={{ height: 44, width: '55%' }} /><div className="sk" style={{ height: 26, width: '85%' }} /></div><div className="off-side"><div className="sk" style={{ height: 56 }} /></div></div>))
                 : offers.length
-                  ? offers.map((o) => <SvcOfferCard key={o.id} o={o} kind={cfg.kind} selectLabel="Добавить в подборку" onSelect={(x) => onAdd(x, cfg.kind)} />)
+                  ? offers.map((o) => <SvcOfferCard key={o.id} o={o} kind={cfg.kind} selectLabel={selectionMode === 'proposal' ? 'Добавить в КП' : 'В подборку'} onSelect={(x) => onAdd(x, cfg.kind)} />)
                   : <EmptyState icon={SERVICE_KIND[cfg.kind].icon} title="Нет вариантов по фильтрам" sub="Смягчите условия фильтрации слева" />}
             </div>
           </div>
@@ -2052,7 +2042,7 @@ function FreeBookingServiceAddFlow({ routeKey, onAdd, currency, paxCount = 1 }) 
 
 
 
-function FreeBookingAeroAddFlow({ onAdd }) {
+function FreeBookingAeroAddFlow({ onAdd, selectionMode = 'booking' }) {
   const toast = useToast();
   const [view, setView] = useDraftState('FreeBookingAeroAddFlow', "view", 'search');
   const [fare, setFare] = useDraftState('FreeBookingAeroAddFlow', "fare", 'single');
@@ -2142,7 +2132,7 @@ function FreeBookingAeroAddFlow({ onAdd }) {
           </div>
           {loading
             ? [0, 1, 2].map((i) => (<div key={i} className="off-card" style={{ marginBottom: 14 }}><div className="off-main"><div className="sk" style={{ height: 44, width: '55%' }} /><div className="sk" style={{ height: 26, width: '85%' }} /></div><div className="off-side"><div className="sk" style={{ height: 56 }} /></div></div>))
-            : offers.length ? offers.map((o) => <SvcOfferCard key={o.id} o={o} kind="Аэроэкспресс" selectLabel="Добавить в подборку" onSelect={addOffer} />) : <EmptyState icon="rail" title="Нет вариантов" sub="Попробуйте другую дату или направление" />}
+            : offers.length ? offers.map((o) => <SvcOfferCard key={o.id} o={o} kind="Аэроэкспресс" selectLabel={selectionMode === 'proposal' ? 'Добавить в КП' : 'В подборку'} onSelect={addOffer} />) : <EmptyState icon="rail" title="Нет вариантов" sub="Попробуйте другую дату или направление" />}
         </>
       )}
     </div>
@@ -2553,7 +2543,7 @@ function FreeBookingRailFilters({ flt, setFlt, bounds, offers = [] }) {
 
 
 
-function FreeBookingRailSeatPanel({ offer, participants, groups, onClose, onApply , form, onSearchStay, searching}) {
+function FreeBookingRailSeatPanel({ offer, participants, groups, onClose, onApply, form, onSearchStay, searching, selectionMode = 'booking' }) {
   const [searchEditing, setSearchEditing] = useState(false);
   const PAX = participants && participants.length ? participants.filter((p) => p.with_seat !== false) : [{ name: 'Пассажир 1', role: 'Взрослый' }];
   const tagClass = RAIL_SERVICE_CLASSES.find((c) => c.name === offer.cls) || RAIL_SERVICE_CLASSES.find((c) => (offer.tags || []).some((t) => t === c.type));
@@ -2618,7 +2608,7 @@ function FreeBookingRailSeatPanel({ offer, participants, groups, onClose, onAppl
   return (
     <StackPanel className="free-booking" title="Выбор вагона и мест" width="min(1380px,97vw)" onClose={onClose}
       footer={<>
-        <div className="rail-foot-note">
+        <SelectionSummary amount={total} currency={offer.selectedOffer.price.currency} caption={`Итого · пассажиров: ${PAX.length}`} /><div className="rail-foot-note">
           {seatMapKnown
             ? 'Цены указаны за выбранное предложение. Включая налоги и сборы.'
             : 'Перевозчик не передал занятость мест — подтвердите выбранные места при бронировании.'}
@@ -2626,7 +2616,7 @@ function FreeBookingRailSeatPanel({ offer, participants, groups, onClose, onAppl
         <div style={{ flex: 1 }} />
         <Button variant="secondary" onClick={onClose}>Отмена</Button>
         <Button icon="check" disabled={searchEditing || searching || (seatMapKnown && assignedCount < PAX.length)} onClick={apply}>
-          {seatMapKnown && assignedCount < PAX.length ? `Назначьте места (${assignedCount}/${PAX.length})` : 'Добавить в подборку'}
+          {seatMapKnown && assignedCount < PAX.length ? `Назначьте места (${assignedCount}/${PAX.length})` : (selectionMode === 'proposal' ? 'Добавить в КП' : 'В подборку')}
         </Button></>}>
       <div className="free-booking"><RailResultsHeader form={form} title={`${offer.number} · ${offer.name}`} subtitle={`${offer.dep.city} → ${offer.arr.city} · ${offer.dep.time}–${offer.arr.time}`} supplier={offer.carrier} loading={searching} onSearch={onSearchStay} onEditingChange={setSearchEditing}>
 
@@ -2747,7 +2737,7 @@ function FreeBookingRailSeatPanel({ offer, participants, groups, onClose, onAppl
 
 
 
-function FreeBookingRailFlow({ currency, onAdd }) {
+function FreeBookingRailFlow({ currency, onAdd, selectionMode = 'booking' }) {
   const seatPanelVersion = useRef(0);
   const toast = useToast();
   const [offersAll, setOffersAll] = useDraftState('FreeBookingRailFlow', "offersAll", []);
@@ -2855,7 +2845,7 @@ function FreeBookingRailFlow({ currency, onAdd }) {
       </div>
 
 
-      {seatOffer && <FreeBookingRailSeatPanel key={`${seatOffer.id}:${JSON.stringify(form)}`} form={form} searching={loading} onSearchStay={async (draft) => { const version = seatPanelVersion.current; const found = await runSearch(draft); if (found !== false && found != null) { setForm(draft); if (version === seatPanelVersion.current) setSeatOffer(found[0] || null); } return found; }} offer={seatOffer} participants={railPassengerDrafts(form)} onClose={() => { seatPanelVersion.current += 1; setSeatOffer(null); }} onApply={(preferences) => {
+      {seatOffer && <FreeBookingRailSeatPanel selectionMode={selectionMode} key={`${seatOffer.id}:${JSON.stringify(form)}`} form={form} searching={loading} onSearchStay={async (draft) => { const version = seatPanelVersion.current; const found = await runSearch(draft); if (found !== false && found != null) { setForm(draft); if (version === seatPanelVersion.current) setSeatOffer(found[0] || null); } return found; }} offer={seatOffer} participants={railPassengerDrafts(form)} onClose={() => { seatPanelVersion.current += 1; setSeatOffer(null); }} onApply={(preferences) => {
         onAdd({ ...seatOffer, cost: Number(seatOffer.selectedOffer.price.amount), currency: resolveCurrency(seatOffer.selectedOffer.price.currency), railSeats: preferences, searchCriteria: { origin: form.from, destination: form.to, date: freeBookingDate(form.dep), ...(form.trip === 'rt' ? { return_date: freeBookingDate(form.ret) } : {}), passengers: form.pax, ...passengerCriteria(form, 'rail'), currency: resolveCurrency(currency) } }, 'ЖД');
         setSeatOffer(null);
       }} />}

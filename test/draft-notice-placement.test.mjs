@@ -74,5 +74,5 @@ test('dashboard lists drafts before tasks and metrics; shell scopes other sectio
   assert.ok(draftsIndex >= 0 && draftsIndex < dashboard.indexOf('<DashboardKpiGrid'));
   assert.match(dashboard, /<UnifiedDraftRegistry onOpen=\{onOpenDraft\}/);
   const shell = readFileSync(new URL('../src/application/shell/AppShell.jsx', import.meta.url), 'utf8');
-  assert.match(shell, /!\['dashboard', 'offers', 'receipts'\]\.includes\(route\.split\('\/'\)\[0\]\) && <DraftWorkspaceList route=\{route\}/);
+  assert.match(shell, /<RegistryWorkspace key=\{route\} route=\{route\}/);
 });

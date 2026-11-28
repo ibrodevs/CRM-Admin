@@ -1873,27 +1873,29 @@ function FlightCard({ svc, offer, no: noProp, hideBackRow, onBack, onFormKp, onA
     const parts = String(person.name || '').trim().split(/\s+/);
     const toIso = (value) => { const match = String(value || '').match(/^(\d{2})\.(\d{2})\.(\d{4})$/); return match ? `${match[3]}-${match[2]}-${match[1]}` : value || null; };
     try {
-      const createdPerson = await clientsApi.createPerson({
+      const createdPerson = person.personId ? await clientsApi.person(person.personId) : await clientsApi.createPerson({
         surname: draft.lastName || parts[0] || '', given_name: draft.firstName || parts[1] || '', middle_name: draft.middleName || parts.slice(2).join(' '),
         birth_date: toIso(draft.dob || person.dob), gender: { 'Мужской': 'male', 'Женский': 'female' }[draft.gender] || '',
         citizenship: countryCode(draft.citizenship || person.citizenship),
         phone: draft.phone || person.phone || '', email: draft.email || person.email || '', city: draft.city || '', notes: draft.comment || '',
       });
       let bookingDocument = null;
-      if (person.docNo && person.docNo !== '—') {
+      if (person.personId) bookingDocument = resultsOf(await clientsApi.personDocuments(person.personId)).find(doc => !doc.status || doc.status === 'active') || null;
+      if (!bookingDocument && person.docNo && person.docNo !== '—') {
         bookingDocument = await clientsApi.addPersonDocument(createdPerson.id, {
           type: { 'Загранпаспорт': 'foreign_passport', 'Общегражданский паспорт': 'national_passport', 'ID-карта': 'id_card', 'Свидетельство о рождении': 'birth_certificate', Виза: 'visa' }[person.docType] || 'other',
           number: person.docNo, expires_at: toIso(draft.docExpiry), issuing_country: createdPerson.citizenship || '', nationality: createdPerson.citizenship || '',
         });
       }
-      const participant = await ordersApi.addParticipant(svc.orderId || svc.order, { person: createdPerson.id, role: 'passenger', ...(bookingDocument ? { booking_document: bookingDocument.id } : {}) });
+      const previous = resultsOf(await ordersApi.participants(svc.orderId || svc.order)).find(row => String(row.person) === String(createdPerson.id) && row.status !== 'removed');
+      const participant = previous || await ordersApi.addParticipant(svc.orderId || svc.order, { person: createdPerson.id, role: 'passenger', ...(bookingDocument ? { booking_document: bookingDocument.id } : {}) });
       const participantIds = [...new Set([...(svc.passengers || []).map((row) => row.participant).filter(Boolean), participant.id])];
       const updated = await servicesApi.updatePassengers(svc.id, { version: svc.version, participants: participantIds });
       svc.version = updated.version;
       setExtraPax((current) => [...current, { name: person.name, type: person.role, participantId: participant.id, doc: person.doc, dob: person.dob, ticket: '—', pnr, docs: [] }]);
       setAddPaxOpen(false);
       toast('Пассажир добавлен в заказ и услугу', 'ok');
-    } catch (error) { toast(error.message || 'Не удалось добавить пассажира', 'err'); }
+    } catch (error) { toast(error.message || 'Не удалось добавить пассажира', 'err'); return false; }
   };
 
   const TABS = [

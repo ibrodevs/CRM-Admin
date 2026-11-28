@@ -86,14 +86,14 @@ function Topbar({ title, sub, children }) {
         .entity-detail-topbar + .content .oc-workspace-nav {
           display: flex !important;
           align-items: center !important;
-          gap: 12px !important;
+          gap: 8px 16px !important;
+          flex-wrap: wrap;
           margin: 14px 0 0 !important;
           padding: 0 0 2px !important;
           border: 0 !important;
+          border-bottom: 1px solid var(--line) !important;
           background: transparent !important;
-          overflow-x: auto;
-          overflow-y: hidden;
-          scrollbar-width: thin;
+          overflow: visible;
         }
 
         .entity-detail-topbar + .content .oc-workspace-nav button {
@@ -103,11 +103,12 @@ function Topbar({ title, sub, children }) {
           justify-content: center;
           gap: 8px;
           flex: 0 0 auto;
-          padding: 0 16px !important;
-          border: 1px solid var(--field-line) !important;
-          border-radius: 12px !important;
-          background: var(--surface) !important;
-          color: var(--body) !important;
+          padding: 10px 2px !important;
+          border: 0 !important;
+          border-bottom: 2px solid transparent !important;
+          border-radius: 0 !important;
+          background: transparent !important;
+          color: var(--muted) !important;
           font-size: 14px !important;
           font-weight: 600 !important;
           line-height: 1;
@@ -115,7 +116,8 @@ function Topbar({ title, sub, children }) {
         }
 
         .entity-detail-topbar + .content .oc-workspace-nav button:hover {
-          background: var(--hover) !important;
+          background: transparent !important;
+          color: var(--blue) !important;
         }
 
         .entity-detail-topbar + .content .oc-workspace-nav button > svg {
@@ -137,14 +139,14 @@ function Topbar({ title, sub, children }) {
         }
 
         .entity-detail-topbar + .content .oc-workspace-nav button.active {
-          border-color: var(--blue) !important;
-          background: var(--blue) !important;
-          color: #fff !important;
+          border-bottom-color: var(--blue) !important;
+          background: transparent !important;
+          color: var(--blue) !important;
         }
 
         .entity-detail-topbar + .content .oc-workspace-nav button.active > b {
-          background: rgba(255,255,255,.24);
-          color: #fff;
+          background: var(--blue-soft);
+          color: var(--blue);
         }
 
 
@@ -164,7 +166,7 @@ function Topbar({ title, sub, children }) {
 
           .entity-detail-topbar + .content .oc-workspace-nav button {
             min-height: 38px !important;
-            padding: 0 13px !important;
+            padding: 10px 2px !important;
             font-size: 13.5px !important;
           }
         }

@@ -10,7 +10,7 @@ test('fare comparison pages real offers, shows full totals and selects the exact
   let hook = 0;
   const mod = new Module(import.meta.filename);
   mod.require = (name) => name === 'react' ? { ...require('react'), useState: (initial) => { const i = hook++; if (!(i in states)) states[i] = initial; return [states[i], (next) => { states[i] = next; }]; }, useEffect: (effect) => effects.push(effect) }
-    : name.includes('Button.jsx') ? { Button: 'Button' } : name.includes('icons') ? { Icon: 'Icon' }
+    : name.includes('Overlays.jsx') ? { Drawer: 'Drawer' } : name.includes('Button.jsx') ? { Button: 'Button' } : name.includes('icons') ? { Icon: 'Icon' }
     : name.includes('money.js') ? { currencySymbol: () => '₽' } : require(name);
   mod._compile(babel.transformSync(readFileSync(new URL('../src/modules/services/flights/FlightFareSelector.jsx', import.meta.url), 'utf8'), { filename: 'flight-fare-selector.jsx', presets: ['next/babel'], configFile: false, babelrc: false, envName: 'test' }).code, import.meta.filename);
   const tiers = Array.from({ length: 14 }, (_, i) => ({ id: `offer-${i}`, name: 'Класс Y', delta: i * 100, rules: i === 0 ? [{ k: 'Багаж', v: '1PC' }] : [], offer: { fare: 1000 + i * 100, fee: 50 } })).reverse();

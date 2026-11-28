@@ -1,3 +1,4 @@
+import { useEntityCreation } from '../../../shared/ui/EntityCreationContext.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { listAll } from '../../../shared/api/operations.js';
 import { Drawer } from '../../../shared/ui/Overlays.jsx';
@@ -8,6 +9,7 @@ import { ENTITY_LABELS, entityRow, entitySelection } from '../model/entity-choic
 
 const endpoints = { person: 'persons/', company: 'companies/', order: 'orders/' };
 export function EntityPicker({ open, title = 'Клиент или заказ', sub, modes = ['person', 'company', 'order'], initialMode, orderOptions, clientOptions, companyOptions, onClose, onPick }) {
+  const createEntity = useEntityCreation();
   const [tab, setTab] = useState(initialMode && modes.includes(initialMode) ? initialMode : modes[0]);
   const [query, setQuery] = useState('');
   const [loaded, setLoaded] = useState({});
@@ -27,7 +29,7 @@ export function EntityPicker({ open, title = 'Клиент или заказ', s
   useEffect(() => { if (open) search.current?.focus({ preventScroll: true }); }, [open, tab]);
   const rows = (supplied[tab] || loaded[tab] || []).map(row => entityRow(tab, row)).filter(row => `${row.name} ${row.hint} ${row.id}`.toLocaleLowerCase('ru').includes(query.toLocaleLowerCase('ru')));
   const pick = row => onPick(entitySelection(tab, row));
-  return <Drawer open={open} onClose={onClose} title={title} sub={sub} width="min(640px,96vw)" className="entity-picker-drawer" footer={<><span className="entity-picker-count">{tab !== 'new' ? `Найдено: ${rows.length}` : 'Без существующего заказа'}</span><Button variant="secondary" onClick={onClose}>Закрыть</Button></>}>
+  return <Drawer open={open} onClose={onClose} title={title} sub={sub} width="min(640px,96vw)" className="entity-picker-drawer" footer={<>{createEntity && endpoints[tab] && <Button icon="plus" onClick={() => createEntity(tab, value => { const row=entityRow(tab,value);setLoaded(current => ({...current,[tab]:[value,...(current[tab] || [])]}));pick(row); })}>Добавить {tab === 'person' ? 'физлицо' : tab === 'company' ? 'юрлицо' : 'заказ'}</Button>}<span className="entity-picker-count">{tab !== 'new' ? `Найдено: ${rows.length}` : 'Без существующего заказа'}</span><Button variant="secondary" onClick={onClose}>Закрыть</Button></>}>
     {modes.length > 1 && <div className="seg-toggle entity-picker-modes" role="tablist" aria-label="Что выбрать">{modes.map(mode => <button key={mode} type="button" role="tab" aria-selected={mode === tab} className={`seg-btn${mode === tab ? ' active' : ''}`} onClick={() => { setTab(mode); setQuery(''); setCount(30); setError(''); }}>{ENTITY_LABELS[mode]}</button>)}</div>}
     {tab === 'new' ? <div className="entity-picker-empty"><p>Сначала выберите «Новый заказ». Заказ будет создан только после заполнения и подтверждения формы.</p><Button onClick={() => onPick({ mode: 'new', label: 'Новый заказ' })}>Выбрать новый заказ</Button></div> : <>
       <SearchBox inputRef={search} value={query} onChange={value => { setQuery(value); setCount(30); }} placeholder={tab === 'order' ? 'Номер заказа, клиент, маршрут…' : tab === 'company' ? 'Название, ИНН, контакт…' : 'Имя, телефон, e-mail…'} style={{ width: '100%', marginBottom: 16 }} />

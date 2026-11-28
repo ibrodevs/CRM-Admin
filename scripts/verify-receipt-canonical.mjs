@@ -16,7 +16,7 @@ const required = [
   'Редактировать одинаковую стоимость',
   "modes={['new', 'order', 'company', 'person']}",
   'all.filter((document) => !document.isReceiptDraft)',
-  '<DraftWorkspaceList route="receipts"',
+  '<RegistryWorkspace route="receipts"',
   'Проверено {reviewedBlankCount} из {subReceiptCount}',
 ];
 

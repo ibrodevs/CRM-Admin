@@ -58,7 +58,7 @@ export function useDraftControls(scope = '') {
   const store = useContext(DraftContext);
   const prefix = useContext(ScopeContext);
   scope = [prefix, scope].filter(Boolean).join('/');
-  return useMemo(() => ({ clear: () => store?.clear(scope), hasWork: (searchKind) => store?.hasWork?.(scope, searchKind) ?? store?.workspaces().some((entry) => !scope || entry.scope === scope || entry.scope.startsWith(scope + '/')) ?? false, has: (field) => store?.has(scope, field) || false }), [store, scope]);
+  return useMemo(() => ({ clear: () => store?.clear(scope), hasWork: (searchKind, defaults) => store?.hasWork?.(scope, searchKind, defaults) ?? store?.workspaces().some((entry) => !scope || entry.scope === scope || entry.scope.startsWith(scope + '/')) ?? false, has: (field) => store?.has(scope, field) || false }), [store, scope]);
 }
 export function useDraftNavigation(handler) {
   const store = useContext(DraftContext);
@@ -71,11 +71,12 @@ export function useDraftStatus() {
   return useSyncExternalStore(store?.subscribe || (() => () => {}), store?.status || (() => emptyStatus), () => emptyStatus);
 }
 // Saved work is part of its workspace, independent of dismissed notifications.
-export function DraftWorkspaceList({ route = 'dashboard', className = '', extraEntries = [], showEmpty = false }) {
+export function DraftWorkspaceList({ route = 'dashboard', className = '', extraEntries = [], showEmpty = false, embedded = false }) {
   const store = useContext(DraftContext);
   const status = useDraftStatus();
   const [pendingDelete, setPendingDelete] = useState(null);
-  const [collapsed, setCollapsed] = useDraftState('workspace-display', 'draftsCollapsed', false);
+  const [savedCollapsed, setCollapsed] = useDraftState('workspace-display', 'draftsCollapsed', false);
+  const collapsed = embedded ? false : savedCollapsed;
   const [stage, setStage] = useState('');
   const [category, setCategory] = useState('');
   const [service, setService] = useState('');
@@ -85,7 +86,7 @@ export function DraftWorkspaceList({ route = 'dashboard', className = '', extraE
   const services = [...new Set(entries.flatMap(entry => entry.services))].sort();
   if (!entries.length && !showEmpty) return null;
   return <section className={'card draft-workspace' + (collapsed ? ' is-collapsed' : '') + ' ' + className} aria-label="Черновики">
-    <header className="draft-workspace-head"><button type="button" className="draft-workspace-toggle" aria-expanded={!collapsed} aria-controls={listId} onClick={() => { setCollapsed(!collapsed); setPendingDelete(null); }}><span className="draft-workspace-title">Черновики <span>{entries.length}</span></span><span className="draft-workspace-toggle-action">{collapsed ? 'Показать' : 'Свернуть'}<Icon name={collapsed ? 'chevDown' : 'chevUp'} /></span></button>{!collapsed && <p>Сохранённые поиски, формы и предложения. Перед бронированием проверим цену и наличие.</p>}</header>
+    <header className="draft-workspace-head" hidden={embedded}><button type="button" className="draft-workspace-toggle" aria-expanded={!collapsed} aria-controls={listId} onClick={() => { setCollapsed(!collapsed); setPendingDelete(null); }}><span className="draft-workspace-title">Черновики <span>{entries.length}</span></span><span className="draft-workspace-toggle-action">{collapsed ? 'Показать' : 'Свернуть'}<Icon name={collapsed ? 'chevDown' : 'chevUp'} /></span></button>{!collapsed && <p>Сохранённые поиски, формы и предложения. Перед бронированием проверим цену и наличие.</p>}</header>
     <div className="draft-workspace-list" id={listId} hidden={collapsed}>
       <div className="draft-workspace-filters"><Select aria-label="Тип черновика" value={category} onChange={e => setCategory(e.target.value)} options={[{value:'',label:'Все типы'},{value:'services',label:'Подбор услуг'},{value:'proposals',label:'Коммерческие предложения'},{value:'orders',label:'Заказы'},{value:'receipts',label:'Квитанции и импорт'}]} />
         <Select aria-label="Этап черновика" value={stage} onChange={e => setStage(e.target.value)} options={[{ value: '', label: 'Все этапы' }, ...DRAFT_STAGES]} />

@@ -1,3 +1,4 @@
+import { ClientCreateModal } from './ClientsPage.jsx';
 import { groupsApi } from '../../orders/api.js';
 import { companiesApi } from '../../companies/api.js';
 import { clientsApi } from '../api.js';
@@ -876,42 +877,21 @@ const PAX_GROUPS = [];
 
 
 function GroupNewMemberForm({ subgroups, defaultSub, companyId, companyName, onClose, onAdd }) {
-  const toast = useToast();
-
-  const [p, setP] = useState(() => ({ ...ufBlankPerson('person'), role: 'Взрослый' }));
-  const [errs, setErrs] = useState({});
   const [subgroup, setSubgroup] = useState(defaultSub || '');
   const [toCompany, setToCompany] = useState(false);
-  const [docFor, setDocFor] = useState(false);
-  const save = async () => {
-    const er = ufValidatePerson(p);
-    setErrs(er);
-    if (Object.keys(er).length) { toast('Проверьте обязательные поля', 'err'); return; }
-    const name = ufFullName(p);
-    const docStatus = (p.docNo && p.docExpiry) ? 'ok' : 'check';
-    const m = {
-      name, role: p.role, dob: p.dob || '', gender: p.gender, citizenship: p.citizenship,
-      docType: p.docType, docNo: p.docNo, docExpiry: p.docExpiry,
-      phone: p.phone, email: p.email, documents: p.documents || [], subgroup, docStatus,
-    };
-    try {
-      if (toCompany && companyId) {
-        const person = await clientsApi.createPerson({ surname: p.lastName, given_name: p.firstName, middle_name: p.middleName || '', birth_date: ufDateIso(p.dob) || null, phone: p.phone || '', email: p.email || '' });
-        await companiesApi.createCompanyEmployee(companyId, { person: person.id, position: p.position || '', status: 'active' });
-        m.personId = person.id;
+  const save = async (client, p) => {
+    if (toCompany && companyId) {
+      const rows = await companiesApi.companyEmployees(companyId);
+      if (!(rows.results || rows).some(row => String(row.person) === String(client.id))) {
+        await companiesApi.createCompanyEmployee(companyId, { person: client.id, position: p.position || '', status: 'active' });
       }
-      await onAdd(m);
-      toast(toCompany ? 'Пассажир сохранён в группе и компании' : 'Пассажир сохранён в группе', 'ok');
-    } catch (error) { toast(error.message || 'Не удалось сохранить пассажира', 'err'); return; }
-    onClose();
+    }
+    return onAdd({ personId: client.id, name: client.name, role: p.role, dob: p.dob || '', gender: p.gender,
+      citizenship: p.citizenship, docType: p.docType, docNo: p.docNo, docExpiry: p.docExpiry,
+      phone: p.phone, email: p.email, documents: p.documents || [], subgroup,
+      docStatus: p.docNo && p.docExpiry ? 'ok' : 'check' });
   };
-  return (
-    <>
-      <Drawer open onClose={onClose} title="Новый пассажир"
-        sub={'Единая карточка · добавляется в группу' + (companyId ? '; при желании — и в сотрудники компании' : '')} width="min(720px,96vw)"
-        footer={<><Button variant="secondary" onClick={onClose}>Отмена</Button><div style={{ flex: 1 }} /><Button icon="check" onClick={save}>Добавить</Button></>}>
-        <UnifiedPersonFields value={p} onChange={setP} errors={errs} showRole showStatus={false}
-          showDocuments onManageDocs={() => setDocFor(true)} />
+  return <ClientCreateModal open title="Новый пассажир" showRole onClose={onClose} onCreated={save}>
         {subgroups.length > 0 && (
           <>
             <PanelSub>Размещение в группе</PanelSub>
@@ -932,12 +912,7 @@ function GroupNewMemberForm({ subgroups, defaultSub, companyId, companyName, onC
             <Toggle on={toCompany} onChange={setToCompany} />
           </label>
         )}
-      </Drawer>
-      <UnifiedDocumentDrawer open={docFor} person={{ name: ufFullName(p), citizenship: p.citizenship }}
-        onClose={() => setDocFor(false)}
-        onSave={(doc) => { setP((cur) => ({ ...cur, documents: [...(cur.documents || []), doc] })); setDocFor(false); toast('Документ добавлен в форму пассажира', 'info'); }} />
-    </>
-  );
+  </ClientCreateModal>;
 }
 
 

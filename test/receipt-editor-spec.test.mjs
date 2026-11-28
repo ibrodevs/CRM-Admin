@@ -53,7 +53,7 @@ test('реестр соответствует колонкам и операци
   for (const action of ['Проверить', 'Изменить', 'Оригинал', 'Добавить в заказ', 'Удалить']) {
     assert.match(page, new RegExp(action));
   }
-  assert.match(page, /\['Маршрутная квитанция', 'Ваучер', 'Билет'\]/);
+  assert.match(page, /\.filter\(isReceiptEditorDocument\)/);
   assert.match(page, /receiptStatus\(d\.parsed, new Set\(\), d\.editorType, null\)/);
 });
 
@@ -285,7 +285,7 @@ test('реестр не смешивает заказ поставщика с в
 });
 
 test('реестр показывает участника из верхнего поля даже при пустом массиве пассажиров', () => {
-  assert.match(editor, /const fallback = String\(draft\.passenger \|\| ''\)\.trim\(\)/);
+  assert.match(editor, /const fallback = readableReceiptName\(draft\.passenger\)/);
   assert.match(editor, /const resolved = names\.length \? names : \(fallback \? \[fallback\] : \[\]\)/);
   assert.match(editor, /Number\(draft\.receiptCount\) > 1/);
 });

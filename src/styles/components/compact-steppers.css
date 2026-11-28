@@ -352,7 +352,7 @@ table.tbl tbody td{
   overflow-y:hidden;
 }
 
-.orders-registry .order-list-id{min-width:128px;font-variant-numeric:tabular-nums;user-select:text}
+.orders-registry .order-list-id{font-variant-numeric:tabular-nums;user-select:text}
 .orders-registry .order-list-date{font-variant-numeric:tabular-nums}
 .orders-registry .order-list-services{display:flex;align-items:center;gap:8px;white-space:nowrap}
 .orders-registry .order-list-services>*{flex-shrink:0}
@@ -360,20 +360,20 @@ table.tbl tbody td{
 
 /* Keep order identifiers intact; allow descriptive columns to wrap. */
 table.tbl.orders-registry{
-  min-width:1126px;
-  table-layout:auto;
+  min-width:960px;
+  table-layout:fixed;
 }
 table.tbl.orders-registry th{padding:12px 10px;white-space:normal}
-table.tbl.orders-registry th:nth-child(1){width:52px;min-width:52px}
-table.tbl.orders-registry th:nth-child(2){width:128px;min-width:128px}
-table.tbl.orders-registry th:nth-child(3){width:96px;min-width:96px}
-table.tbl.orders-registry th:nth-child(4){width:150px;min-width:150px}
-table.tbl.orders-registry th:nth-child(5){width:120px;min-width:120px}
-table.tbl.orders-registry th:nth-child(6){width:140px;min-width:140px}
-table.tbl.orders-registry th:nth-child(7){width:100px;min-width:100px}
-table.tbl.orders-registry th:nth-child(8){width:152px;min-width:152px}
-table.tbl.orders-registry th:nth-child(9){width:90px;min-width:90px}
-table.tbl.orders-registry th:nth-child(10){width:108px;min-width:108px}
+table.tbl.orders-registry th:nth-child(1){width:40px}
+table.tbl.orders-registry th:nth-child(2){width:114px}
+table.tbl.orders-registry th:nth-child(3){width:94px}
+table.tbl.orders-registry th:nth-child(4){width:auto}
+table.tbl.orders-registry th:nth-child(5){width:144px}
+table.tbl.orders-registry th:nth-child(6){width:105px}
+table.tbl.orders-registry th:nth-child(7){width:84px}
+table.tbl.orders-registry th:nth-child(8){width:auto}
+table.tbl.orders-registry th:nth-child(9){width:95px}
+table.tbl.orders-registry th:nth-child(10){width:70px}
 table.tbl.orders-registry :is(th,td):first-child{padding-left:12px;padding-right:12px;text-align:center}
 table.tbl.orders-registry :is(th,td):last-child{padding-right:20px}
 table.tbl.orders-registry tbody td{
@@ -392,11 +392,12 @@ table.tbl.orders-registry tbody td:nth-child(4),
 table.tbl.orders-registry tbody td:nth-child(8){overflow-wrap:anywhere}
 table.tbl.orders-registry tbody td .pill{
   display:inline-block;
-  min-width:min-content;
+  min-width:0;
+  font-size:12px;
   word-break:normal;
   height:auto;
   min-height:30px;
-  padding:5px 10px;
+  padding:5px 8px;
   max-width:100%;
   overflow-wrap:normal;
   white-space:normal;

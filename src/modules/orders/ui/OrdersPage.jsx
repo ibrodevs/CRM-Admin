@@ -1,3 +1,5 @@
+import { orderCustomerFromSelection } from '../model/customer-choice.js';
+import { RegistryWorkspace } from '../../../shared/drafts/RegistryWorkspace.jsx';
 import { UnifiedBindPicker } from '../../clients/index.js';
 import { SearchToolbar } from '../../../shared/ui/SearchToolbar.jsx';
 import { useDraftState, useDraftControls, DraftScope } from '../../../shared/drafts/Drafts.jsx';
@@ -25,7 +27,7 @@ import { Th, useSort } from '../../../shared/ui/Table.jsx';
 import { Toggle } from '../../../shared/ui/Toggle.jsx';
 import { useToast } from '../../../shared/ui/Toast.jsx';
 import { AIRPORTS, CLIENT_STATUS, ORDER_STATUS, REQUEST_TYPE, SERVICE_TYPE } from '../../../legacy/data/index.jsx';
-import { UnifiedDocumentDrawer, UnifiedPersonDrawer, UnifiedPersonFields, ufBlankPerson, ufToClient, ufValidatePerson } from '../../clients/index.js';
+import { ClientCreateModal, UnifiedDocumentDrawer, UnifiedPersonDrawer, UnifiedPersonFields, ufBlankPerson, ufToClient, ufValidatePerson } from '../../clients/index.js';
 import { ORDER_OPS_SECTIONS } from '../../../shared/constants/navigation.js';
 import { Topbar } from '../../../shared/ui/Topbar.jsx';
 import { OrderCard, OrderEditDrawer } from './OrderCard.jsx';
@@ -319,7 +321,7 @@ function OceSec({ n, title, children }) {
   );
 }
 
-function OrderCreateModal({ open, onClose, onCreated, initialGroup = false, initialCustomer = null, clientOptions = [], companyOptions = [], draftScope = null }) {
+function OrderCreateModal({ open, onClose, onCreated, initialGroup = false, initialCustomer = null, clientOptions = [], companyOptions = [], draftScope = null, submitLabel = 'Найти услуги' }) {
   const scope = draftScope || `OrderCreateModal/${initialCustomer?.id || 'new'}/${initialGroup}`;
   const saved = useDraftControls(scope);
   const toast = useToast();
@@ -628,15 +630,16 @@ function OrderCreateModal({ open, onClose, onCreated, initialGroup = false, init
           <div style={{ padding: '16px 30px', borderTop: '1px solid var(--line)', position: 'sticky', bottom: 0, background: 'var(--surface)', display: 'flex', alignItems: 'center', gap: 12 }}>
             <Button variant="secondary" onClick={onClose}>Отмена</Button>
             <div style={{ flex: 1 }} />
-            <Button variant="primary" icon={creating ? 'loader' : 'search'} onClick={findServices} disabled={creating}>{creating ? 'Создание…' : 'Найти услуги'}</Button>
+            <Button variant="primary" icon={creating ? 'loader' : 'search'} onClick={findServices} disabled={creating}>{creating ? 'Создание…' : submitLabel}</Button>
           </div>
         </div>
       </div>
 
 
-      {entityPickerOpen && <UnifiedBindPicker open modes={['person', 'company']} initialMode={clientType === 'org' ? 'company' : 'person'} clientOptions={availableClients} companyOptions={availableCompanies} onClose={() => setEntityPickerOpen(false)} onPick={value => {
-        if (value.mode === 'person') { const person = availableClients.find(row => String(row.id) === String(value.id)); if (person) { setClientType('person'); setSelClients(current => current.some(row => row.id === person.id) ? current : [...current, person]); } }
-        else { const picked = availableCompanies.find(row => String(row.id) === String(value.id)); if (picked) { setClientType('org'); setCompany(picked); setEmployees([]); } }
+      {entityPickerOpen && <UnifiedBindPicker open modes={['person', 'company']} initialMode={clientType === 'org' ? 'company' : 'person'} clientOptions={availableClients.length ? availableClients : undefined} companyOptions={availableCompanies.length ? availableCompanies : undefined} onClose={() => setEntityPickerOpen(false)} onPick={value => {
+        const selected = orderCustomerFromSelection(value, availableClients, availableCompanies);
+        if (value.mode === 'person') { setClientType('person'); setSelClients(current => current.some(row => row.id === selected.id) ? current : [...current, selected]); }
+        else { setClientType('org'); setCompany(selected); setEmployees([]); }
         setEntityPickerOpen(false);
       }} />}
       {cityPick && <CityPickPanel value={pts[cityPick.idx]}
@@ -660,17 +663,9 @@ function OrderCreateModal({ open, onClose, onCreated, initialGroup = false, init
         toast('Бонусная карта сохранена', 'ok'); setBonusFor(null);
       }} />}
       {empPick && <EmployeePanel company={company} selected={employees} onClose={() => setEmpPick(false)} onApply={(list) => { setEmployees(list); setEmpPick(false); }} />}
-      <UnifiedPersonDrawer open={newPerson} kind="person" mode="create"
-        onClose={() => setNewPerson(false)}
-        onSave={async (person, client) => {
-          try {
-            const saved = await clientsApi.createPerson({ surname: person.lastName, given_name: person.firstName,
-              middle_name: person.middleName || '', phone: person.phone || '', email: person.email || '', birth_date: orderDateOnly(person.dob) });
-            await clientsApi.createClient({ person: saved.id, client_type: 'individual' });
-            setSelClients((rows) => [...rows, { ...client, id: saved.id, source: saved }]);
-            setNewPerson(false); toast('Клиент сохранён', 'ok');
-          } catch (error) { toast(error.message, 'err'); return false; }
-        }} />
+      <ClientCreateModal open={newPerson} onClose={() => setNewPerson(false)} onCreated={saved => {
+        setSelClients(rows => [...rows,{...saved,source:saved.source || saved.person_detail}]);setNewPerson(false);
+      }} />
     </>
   );
   // The receipt importer is itself rendered into document.body. Render the
@@ -881,6 +876,7 @@ function EmployeePanel({ company, selected, onApply, onClose }) {
 
 
 function OrdersList({ orders, onOpen, onCreate, onNavigate, currentUser }) {
+  const [registryView,setRegistryView] = useState('work');
   const toast = useToast();
   const [search, setSearch] = useState('');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
@@ -910,7 +906,7 @@ function OrdersList({ orders, onOpen, onCreate, onNavigate, currentUser }) {
   const assignedToMe = (order) => orderAssignedTo(order, currentUser);
   const ownOrders = orders.filter(assignedToMe).length;
   let rows = orders.filter((o) =>
-    matchesOrderSearch(o, search) && (assignment !== 'mine' || assignedToMe(o)) &&
+    (registryView === 'completed' ? ['Завершено','Отменено','Завершён','Завершен','Отменён','Отменен','completed','cancelled'].includes(o.status) : !['Завершено','Отменено','Завершён','Завершен','Отменён','Отменен','completed','cancelled'].includes(o.status)) && matchesOrderSearch(o, search) && (assignment !== 'mine' || assignedToMe(o)) &&
     (!filters.status || o.status === filters.status) &&
     (!filters.requestType || o.requestType === filters.requestType) &&
     (!filters.service || o.service === filters.service));
@@ -931,7 +927,7 @@ function OrdersList({ orders, onOpen, onCreate, onNavigate, currentUser }) {
         <Button variant="secondary" icon="docs" onClick={createAndSendProposal}>Сформировать КП</Button>
         <Button variant="primary" icon="plus" onClick={onCreate}>Добавить заказ</Button>
       </Topbar>
-      <div className="content">
+      <div className="content"><RegistryWorkspace route="orders" completed onViewChange={value => {setRegistryView(value);setVisibleCount(PAGE_SIZE);setSelected(null);}}>
 
         <SearchToolbar className="orders-filters" >
           <FilterChip label={`Все доступные · ${orders.length}`} allLabel={`Все доступные · ${orders.length}`} title="Доступно по роли и назначено вам" icon="chev"
@@ -991,7 +987,7 @@ function OrdersList({ orders, onOpen, onCreate, onNavigate, currentUser }) {
             <span>Показано {Math.min(visibleCount, rows.length)} из {rows.length}</span>
           </div>}
         </div></section>
-      </div>
+      </RegistryWorkspace></div>
 
 
     </div>

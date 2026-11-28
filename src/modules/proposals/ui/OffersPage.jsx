@@ -1,10 +1,12 @@
+import { SelectionSummary } from '../../../shared/ui/SelectionSummary.jsx';
+import { RegistryWorkspace } from '../../../shared/drafts/RegistryWorkspace.jsx';
 import { proposalSearchPlan } from '../model/auto-search.js';
 import { ProposalComposition } from './ProposalComposition.jsx';
 import { PICKER_KIND } from '../model/workspace-presentation.js';
 import { TripDateRangeField } from '../../../shared/ui/DateFields.jsx';
 import { UnifiedBindPicker } from '../../clients/index.js';
 import { DraftCloseDialog } from '../../../shared/ui/DraftCloseDialog.jsx';
-import { DraftWorkspaceList, DraftScope, useDraftState, useDraftControls, useDraftStatus } from '../../../shared/drafts/Drafts.jsx';
+import { DraftScope, useDraftState, useDraftControls, useDraftStatus } from '../../../shared/drafts/Drafts.jsx';
 import { proposalDraftEntries } from '../../../shared/drafts/workspaces.js';
 import { interactiveApi } from '../api/interactiveApi.js';
 import { ProposalRouteFields } from './ProposalRouteFields.jsx';
@@ -371,7 +373,7 @@ function KpServicePickerContent({ participants = [], currency = getDefaultCurren
     try { const planned = proposalSearchPlan({ ...tripContext, groups:[{kind:'avia'}] }).find(row => row.kind === 'avia'); if (planned?.criteria) Object.assign(defaultParams, { from:planned.criteria.origin, to:planned.criteria.destination, depDate:new Date(`${tripContext.travel_start}T12:00:00`), retDate:new Date(`${tripContext.travel_end}T12:00:00`) }); } catch { /* Keep the editable mask when route is incomplete. */ }
   }
   const [aviaParams, setAviaParams] = useDraftState('picker', 'aviaParams', defaultParams);
-  useEffect(() => { if (initialKind) setKind(initialKind); }, [initialKind]);
+  useEffect(() => { if (initialKind && initialKind !== kind) setKind(initialKind); }, [initialKind]);
   const [added, setAdded] = useState(0);
   const [confirmClose, setConfirmClose] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -382,7 +384,7 @@ function KpServicePickerContent({ participants = [], currency = getDefaultCurren
   const requestClose = () => {
     if (saving) return;
     setCloseError('');
-    if (added || searchDrafts.hasWork() || JSON.stringify(aviaParams) !== JSON.stringify(defaultParams)) setConfirmClose(true);
+    if (added || searchDrafts.hasWork(kind, {aviaParams:defaultParams}) || JSON.stringify(aviaParams) !== JSON.stringify(defaultParams)) setConfirmClose(true);
     else onClose();
   };
   const saveAndClose = async () => {
@@ -406,7 +408,7 @@ function KpServicePickerContent({ participants = [], currency = getDefaultCurren
   return (
     <StackPanel closeOnBackdrop className="free-booking free-booking-workspace" title="Подбор услуг для КП" width="min(1320px,96vw)" onClose={requestClose}
       footer={<>
-        <div style={{ flex: 1, alignSelf: 'center', color: 'var(--muted)', fontSize: 14 }}>Всего в КП: <b style={{ color: 'var(--ink)' }}>{items.length}</b></div>
+        <SelectionSummary caption="Состав КП" count={items.length} currency={currency} amount={items.length && items.every(item => item.price !== '' && item.price != null && Number.isFinite(Number(item.price))) ? items.reduce((sum,item) => sum+Number(item.price),0) : null}>Услуги ещё не забронированы</SelectionSummary>
         <Button icon="check" onClick={requestClose}>Готово</Button>
       </>}>
       <ProposalComposition items={items} currency={currency} onEdit={onEdit} onRemove={onRemove} />
@@ -1488,8 +1490,7 @@ function OffersRegistry({ onOpenOrder, intent, onConsume, initialProposals = [],
   const STATS = [['Всего', counts()], ['Ссылка создана', counts('Отправлено клиенту')], ['На согласовании', counts('На согласовании')], ['Согласовано', counts('Согласовано')]];
 
   return (
-    <div className="fade-in proposals-registry">
-      <DraftWorkspaceList route="offers" extraEntries={proposalDraftEntries(proposals, setEditTarget)} />
+    <RegistryWorkspace route="offers" extraEntries={proposalDraftEntries(proposals, setEditTarget)}><div className="fade-in proposals-registry">
       <RegistryStats><div className="grid-4" style={{ marginBottom: 22 }}>
         {STATS.map(([l, v]) => (<div className="stat-card" key={l}><div className="s-label">{l}</div><div className="s-value">{v}</div></div>))}
       </div></RegistryStats>
@@ -1565,7 +1566,7 @@ function OffersRegistry({ onOpenOrder, intent, onConsume, initialProposals = [],
         }}
         onSend={(proposal) => { setEditTarget(null); setSendTarget(proposal); }} />}
       {sendTarget && <ProposalSendPanel proposal={sendTarget} onSend={(ch) => doSendProposal(sendTarget, ch)} onClose={() => setSendTarget(null)} />}
-    </div>
+    </div></RegistryWorkspace>
   );
 }
 

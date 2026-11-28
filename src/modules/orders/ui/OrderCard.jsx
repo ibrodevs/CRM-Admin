@@ -1,3 +1,5 @@
+import { SelectionSummary } from '../../../shared/ui/SelectionSummary.jsx';
+import { saveLoyaltyCards, validateLoyaltyCards } from '../../../shared/lib/loyalty.js';
 import { flightCarriers, matchesFlightFilters, PassengerFaresPanel } from '../../services/index.js';
 import { countryCode } from '../../../shared/lib/countries.js';
 import { InsuranceSearchPanel } from '../../services/index.js';
@@ -99,6 +101,9 @@ const citizenshipCode = countryCode;
 function personPayloadFromUnified(person = {}, client = {}) {
   return {
     surname: person.lastName || client.lastName || String(client.name || '').split(/\s+/)[0] || '',
+    latin_surname: person.latLast || '',
+    latin_given_name: person.latFirst || '',
+    latin_middle_name: person.latMiddle || '',
     given_name: person.firstName || client.firstName || String(client.name || '').split(/\s+/)[1] || '',
     middle_name: person.middleName || client.middleName || String(client.name || '').split(/\s+/).slice(2).join(' ') || '',
     birth_date: orderDateOnly(person.dob || client.dob),
@@ -2067,9 +2072,9 @@ function FreeBookingFlightFarePanel({ offer, offers, params, onClose, onAdd, onO
   useEffect(() => { if (tier) inspect(tier, { open: false }); }, [selected.id]);
   return <>
     <StackPanel closeOnBackdrop className="free-booking flight-fare-drawer" title="Класс и тариф по рейсу" width="min(1180px,96vw)" onClose={onClose}
-      footer={<><div className="flight-fare-total"><span>Итого за всех · пассажиров: {extrasPax.length}</span><b>{money(total, selected.currency)}</b><small>{classDetails.cabin} · {tier.name}</small><small>Бронь ещё не создана</small></div><Button disabled={searchEditing || searching} variant="secondary" icon="users" onClick={() => setPerPaxOpen(true)}>Пассажиры</Button>{selectionMode === 'proposal' ? <Button disabled={searchEditing || searching} icon="plus" onClick={() => onAdd(freeFlightDraft(selected, params))}>Добавить в КП</Button> : <><Button disabled={searchEditing || searching} variant="secondary" icon="plus" onClick={() => onAdd(freeFlightDraft(selected, params))}>В подборку</Button><Button disabled={searchEditing || searching} icon="chevRight" onClick={() => onAdd(freeFlightDraft(selected, params), { proceed: true })}>К оформлению</Button></>}</>}>
+      footer={<><SelectionSummary amount={total} currency={selected.currency} caption={`Итого · пассажиров: ${extrasPax.length}`}>{classDetails.cabin} · {tier.name} · бронь ещё не создана</SelectionSummary><Button disabled={searchEditing || searching} variant="secondary" icon="users" onClick={() => setPerPaxOpen(true)}>Пассажиры</Button>{selectionMode === 'proposal' ? <Button disabled={searchEditing || searching} icon="plus" onClick={() => onAdd(freeFlightDraft(selected, params))}>Добавить в КП</Button> : <><Button disabled={searchEditing || searching} variant="secondary" icon="plus" onClick={() => onAdd(freeFlightDraft(selected, params))}>В подборку</Button><Button disabled={searchEditing || searching} icon="chevRight" onClick={() => onAdd(freeFlightDraft(selected, params), { proceed: true })}>К оформлению</Button></>}</>}>
       <div className="free-booking"><FlightSearchHeader title={selected.airline} subtitle={routeTitle} supplier={selected.supplier} values={params} busy={searching} onSearch={onSearchStay} onEditingChange={setSearchEditing} renderAirport={(label, value, onChange) => <AirportField label={label} value={value} onChange={onChange} />} renderPassengers={(draft, update) => <FreeBookingPaxField pax={draft.pax} setPax={(pax) => update({ pax })} cabin={draft.cabin} setCabin={(cabin) => update({ cabin })} options={draft} setOptions={update} />}>
-        <div className="card card-pad flight-fare-itinerary"><div className="flight-fare-itinerary-head"><AirlineLogo code={selected.airline} size="sm" /><b>{routeTitle}</b><span className="pill pill-gray" style={{ marginLeft: 'auto' }}>{classDetails.cabin} · класс {clsCode}</span></div>{legs.map((leg, i) => <LegTimeline key={i} opt={leg} title={legs.length > 1 ? `Сегмент ${i + 1}` : null} />)}</div>
+        <div className="card card-pad flight-fare-itinerary"><div className="flight-fare-itinerary-head"><AirlineLogo code={selected.airline} size="sm" /><b>{routeTitle}</b><span className="pill pill-gray" style={{ marginLeft: 'auto' }}>{classDetails.cabin} · класс {clsCode}</span></div>{legs.map((leg, i) => <LegTimeline key={i} opt={leg} title={`${params.trip === 'rt' ? (i === 0 ? 'Туда' : 'Обратно') : `Сегмент ${i + 1}`} · ${leg.leg.date || 'Дата не указана'}`} />)}</div>
       <FlightExtrasPreview offer={selected} onOpen={() => setExtrasOpen(true)} />
       <div className="flight-auto-rules" role="status"><span>{rulesBusy ? 'Загружаем подробные правила выбранного тарифа…' : rulesError || (rules ? 'Подробные правила выбранного тарифа загружены.' : 'Поставщик не передал подробные правила. Уточните условия до бронирования.')}</span><Button variant="secondary" size="sm" disabled={rulesBusy} onClick={() => inspect(tier)}>{rulesError ? 'Повторить загрузку' : 'Открыть правила'}</Button></div>
       <div ref={fareSelectorRef}><FlightFareSelector classes={classes} classCode={clsCode} cabin={classDetails.cabin} tiers={tiers} selectedId={selected.id} currency={selected.currency} passengerCount={extrasPax.length} onClassChange={changeClass} onSelect={setFareId} onInspect={inspect} /></div>
@@ -2256,11 +2261,11 @@ function FreeBookingPanel({ kind, setKind, aviaParams, setAviaParams, onAddAvia,
     </div>
     {ADD_SVC_CATS.filter((cat) => visited.has(cat.kind)).map((cat) => <div className="free-booking-service-pane" key={cat.kind} hidden={kind !== cat.kind}>
       {cat.kind === 'Авиа' ? <FreeBookingFlightPanel selectionMode={selectionMode} params={aviaParams} setParams={setAviaParams} onAdd={onAddAvia} />
-        : cat.kind === 'Гостиница' ? <HotelPicker initialSearch={tripContext ? { destination:tripContext.route?.split('→').at(-1)?.trim(), start:tripContext.travel_start, end:tripContext.travel_end } : undefined} currency={currency} onApply={(offer) => onAddOther(offer, cat.kind)} onCancel={() => {}} />
-        : cat.kind === 'ЖД' ? <FreeBookingRailFlow currency={currency} onAdd={onAddOther} />
-        : cat.kind === 'Аэроэкспресс' ? <FreeBookingAeroAddFlow onAdd={onAddOther} />
-        : cat.routeKey ? <FreeBookingServiceAddFlow routeKey={cat.routeKey} currency={currency} paxCount={1} onAdd={onAddOther} />
-        : <QuickAddForm strict addLabel="Добавить в подборку" currency={currency} kind={cat.kind} onAdd={onAddOther} />}
+        : cat.kind === 'Гостиница' ? <HotelPicker selectionMode={selectionMode} initialSearch={tripContext ? { destination:tripContext.route?.split('→').at(-1)?.trim(), start:tripContext.travel_start, end:tripContext.travel_end } : undefined} currency={currency} onApply={(offer) => onAddOther(offer, cat.kind)} onCancel={() => {}} />
+        : cat.kind === 'ЖД' ? <FreeBookingRailFlow selectionMode={selectionMode} currency={currency} onAdd={onAddOther} />
+        : cat.kind === 'Аэроэкспресс' ? <FreeBookingAeroAddFlow selectionMode={selectionMode} onAdd={onAddOther} />
+        : cat.routeKey ? <FreeBookingServiceAddFlow selectionMode={selectionMode} routeKey={cat.routeKey} currency={currency} paxCount={1} onAdd={onAddOther} />
+        : <QuickAddForm strict addLabel={selectionMode === 'proposal' ? 'Добавить в КП' : 'В подборку'} currency={currency} kind={cat.kind} onAdd={onAddOther} />}
     </div>)}
   </div>;
 }
@@ -2863,7 +2868,18 @@ function OrderCard({ order, company, clients = [], onBack, initTab, initSvc, ini
     const participantId = participant.serverId || participant.id;
     if (!participantId) throw new Error('Для пассажира не найден backend ID');
     if (participant.person) {
+      validateLoyaltyCards(person.loyaltyCards);
       await clientsApi.updatePerson(participant.person, personPayloadFromUnified(person, client));
+      const existing = resultsOf(await clientsApi.personDocuments(participant.person));
+      const documents = [...(person.documents || [])];
+      if (person.docNo && !documents.some(doc => doc.docNo === person.docNo)) documents.push({ docNo: person.docNo, docType: person.docType, docExpiry: person.docExpiry });
+      for (const doc of documents.filter(doc => !doc.id)) {
+        const payload = personDocumentPayloadFromUnified({ ...doc, citizenship: person.citizenship });
+        if (!existing.some(row => row.type === payload.type && (row.number_masked || row.number) === payload.number)) {
+          existing.push(await clientsApi.addPersonDocument(participant.person, payload));
+        }
+      }
+      await saveLoyaltyCards(clientsApi, participant.person, person.loyaltyCards);
     }
     await ordersApi.updateParticipant(orderId, participantId, participantPayloadFromUi({ ...participant, ...client, ...person }));
     await refreshOrderSnapshot();
@@ -3337,7 +3353,7 @@ function OrderCard({ order, company, clients = [], onBack, initTab, initSvc, ini
                   <button type="button" key={item.key} className={tab === item.key ? 'active' : ''}
                     onClick={() => item.key === 'main' ? openSection('main') : openSection(item.key)}>
                     <Icon name={item.icon} /><span>{item.label}</span>
-                    {workspaceCounts[item.key] != null && <b>{workspaceCounts[item.key]}</b>}
+                    {workspaceCounts[item.key] != null && Number(workspaceCounts[item.key]) > 0 && <b>{workspaceCounts[item.key]}</b>}
                   </button>
                 ))}
                 <ActionMenu trigger={<button type="button" className={MORE_TABS.some((item) => item.key === tab) ? 'active' : ''}><span>Ещё</span><Icon name="chevDown" /></button>} items={MORE_TABS.map((item) => ({ icon: item.icon, label: item.label, onClick: () => openSection(item.key) }))} />
@@ -3371,7 +3387,7 @@ function OrderCard({ order, company, clients = [], onBack, initTab, initSvc, ini
       {passport && <PassportModal passenger={passport} participants={participants} onClose={() => setPassport(null)}
         onAddDoc={(p) => { setPassport(null); setDocPax(p || { name: passport }); }} />}
 
-      <UnifiedPersonDrawer open={!!editPax} kind="person" mode="edit" showRole initial={editPax || undefined}
+      <UnifiedPersonDrawer open={!!editPax} kind="person" mode="edit" showRole showLoyalty initial={editPax || undefined}
         title="Карточка пассажира" onClose={() => setEditPax(null)}
         onSave={async (person, client) => {
           try {

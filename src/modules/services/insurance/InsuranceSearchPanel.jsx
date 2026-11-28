@@ -1,3 +1,4 @@
+import { SelectionSummary } from '../../../shared/ui/SelectionSummary.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { useDraftState } from '../../../shared/drafts/Drafts.jsx';
 import { Button } from '../../../shared/ui/Button.jsx';
@@ -88,7 +89,7 @@ export function InsuranceSearchPanel({ onAdd, currency, addLabel = 'Добави
     {!providerLoading && !providerError && !providers.length && <p role="status">Нет активных страховых компаний. Добавьте страховщика и подключите расчёт в разделе «Поставщики».</p>}
     {error && <p className="insurance-search-error" role="alert">{error}</p>}
     {visible && <section className="insurance-results" aria-label="Предложения страховых компаний"><h3>Предложения страховых компаний</h3>{!visible.offers.length ? <EmptyState icon="shield" title="Предложений нет" sub="Страховые компании не предложили полисы по этим данным. Измените запрос." /> : visible.offers.map((offer) => <div className="insurance-quote" key={offer.id}>
-      <div><strong>{providers.find((row) => String(row.id) === String(offer.supplier))?.name || offer.itinerary?.insurer_name || 'Страховая компания'}</strong><span>{offer.itinerary?.program || offer.itinerary?.title || 'Страховка для поездки'}</span>{typeof offer.fare?.coverage === 'string' && <span>{offer.fare.coverage}</span>}{typeof offer.fare?.conditions === 'string' && <span>{offer.fare.conditions}</span>}</div><strong>{formatMoney(offer.price.amount, offer.price.currency)}</strong><Button size="sm" disabled={Boolean(adding)} onClick={() => choose(offer)}>{adding === offer.id ? 'Проверяем…' : addLabel}</Button>
+      <div><strong>{providers.find((row) => String(row.id) === String(offer.supplier))?.name || offer.itinerary?.insurer_name || 'Страховая компания'}</strong><span>{offer.itinerary?.program || offer.itinerary?.title || 'Страховка для поездки'}</span>{typeof offer.fare?.coverage === 'string' && <span>{offer.fare.coverage}</span>}{typeof offer.fare?.conditions === 'string' && <span>{offer.fare.conditions}</span>}</div><SelectionSummary amount={offer.price.amount} currency={offer.price.currency} /><Button size="sm" disabled={Boolean(adding)} onClick={() => choose(offer)}>{adding === offer.id ? 'Проверяем…' : addLabel}</Button>
     </div>)}</section>}
     <InsuranceTravellersDrawer open={peopleOpen} onClose={() => setPeopleOpen(false)} travellers={form.travellers} participants={participants} onChange={(travellers) => set({ travellers })} />
   </div>;

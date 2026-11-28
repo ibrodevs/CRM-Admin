@@ -1,3 +1,4 @@
+import { SelectionSummary } from '../../../shared/ui/SelectionSummary.jsx';
 import { CountryField } from '../../../shared/ui/CountryField.jsx';
 import { useDraftState, useDraftControls } from '../../../shared/drafts/Drafts.jsx';
 import { SectionInfo } from '../../../shared/ui/SectionInfo.jsx';
@@ -190,7 +191,7 @@ function HotelFilters({ stars, toggleStar, starCounts, districts, distSel, toggl
 
 
 
-function HotelPicker({ participants, group = false, onApply, onCancel, currency, orderId, initialSearch }) {
+function HotelPicker({ participants, group = false, onApply, onCancel, currency, orderId, initialSearch, selectionMode = 'booking' }) {
   const panelVisible = usePanelVisibility();
   const toast = useToast();
   const [crmGuests, setCrmGuests] = useDraftState(`HotelPicker/${orderId || 'free'}`, 'crmGuests', []);
@@ -677,7 +678,7 @@ function HotelPicker({ participants, group = false, onApply, onCancel, currency,
       )}
 
       {panel === 'pax' && activeHotel && (
-        <PaxPlacementPanel hotel={activeHotel} room={selRoom} tariff={selTariff} pax={PAX} nights={nights}
+        <PaxPlacementPanel selectionMode={selectionMode} hotel={activeHotel} room={selRoom} tariff={selTariff} pax={PAX} nights={nights}
           checkin={checkin} checkout={checkout} requestedGuests={searchGuests} requestedRooms={searchRooms}
           guestsLoading={guestsLoading} guestsError={guestsError} onCreateGuest={() => { setEditGuestPersonId(null); setCreateGuestOpen(true); }} onEditGuest={(guest) => { setEditGuestPersonId(guest.person); setCreateGuestOpen(true); }} addingOffer={addingOffer} guestBookingError={guestBookingError}
           bedType={bedType} setBedType={setBedType} mainGuest={mainGuest} setMainGuest={setMainGuest}
@@ -871,7 +872,7 @@ function RoomPanel({ hotel, selRoom, selTariff, onPickRoom, checkin, checkout, g
 }
 
 
-function PaxPlacementPanel({ hotel, room, tariff, pax, nights, checkin, checkout, requestedGuests, requestedRooms, guestsLoading, guestsError, onCreateGuest, onEditGuest, addingOffer, guestBookingError, bedType, setBedType, mainGuest, setMainGuest, guestSel, setGuestSel, guestRooms, setGuestRooms, specialReq, setSpecialReq, hotelRemarks, setHotelRemarks, onClose, onBack, onAdd }) {
+function PaxPlacementPanel({ selectionMode = 'booking', hotel, room, tariff, pax, nights, checkin, checkout, requestedGuests, requestedRooms, guestsLoading, guestsError, onCreateGuest, onEditGuest, addingOffer, guestBookingError, bedType, setBedType, mainGuest, setMainGuest, guestSel, setGuestSel, guestRooms, setGuestRooms, specialReq, setSpecialReq, hotelRemarks, setHotelRemarks, onClose, onBack, onAdd }) {
   const selected = pax.map((_, i) => i).filter((i) => guestSel[i]);
   const cap = Math.min(room.cap || requestedGuests, requestedGuests);
   const fixedBeds = hotel.provider_adapter === 'hotelbook';
@@ -889,8 +890,8 @@ function PaxPlacementPanel({ hotel, room, tariff, pax, nights, checkin, checkout
       footer={<>
         <Button variant="secondary" icon="chevLeft" onClick={onBack}>Назад</Button>
         <div style={{ flex: 1 }} />
-        <div className="hp-foot-total">Итого<b>{hpM(total, tariff.currency)}</b></div>
-        <Button icon="check" disabled={!placementReady || guestsLoading || addingOffer} onClick={onAdd}>Добавить в заказ</Button>
+        <SelectionSummary amount={total} currency={tariff.currency} caption={`Итого · гостей: ${requestedGuests}`}>Бронь ещё не создана</SelectionSummary>
+        <Button icon="check" disabled={!placementReady || guestsLoading || addingOffer} onClick={onAdd}>{selectionMode === 'proposal' ? 'Добавить в КП' : 'Добавить в заказ'}</Button>
       </>}>
       <HotelPanelHead hotel={hotel} checkin={checkin} checkout={checkout} nights={nights} guests={requestedGuests} rooms={requestedRooms} onEdit={onBack} />
 

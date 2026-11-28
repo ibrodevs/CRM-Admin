@@ -549,15 +549,20 @@ export function normalizeReceiptDraft(type, value = {}) {
   return withFinancialAliases(type, draft);
 }
 
+function readableReceiptName(value) {
+  const name = String(value || '').trim();
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(name) ? '' : name;
+}
+
 export function receiptParticipantNames(draft) {
   const groupNames = (draft.groupTickets || []).flatMap((ticket) => {
-    const ticketNames = (ticket.passengers || []).map((row) => String(row.name || '').trim()).filter(Boolean);
-    const fallback = String(ticket.passenger || ticket.passenger_name || '').trim();
+    const ticketNames = (ticket.passengers || []).map((row) => readableReceiptName(row.name)).filter(Boolean);
+    const fallback = readableReceiptName(ticket.passenger || ticket.passenger_name);
     return ticketNames.length ? ticketNames : (fallback ? [fallback] : []);
   });
   if (groupNames.length > 1) return [...new Set(groupNames)];
-  const names = (draft.passengers || []).map((row) => String(row.name || '').trim()).filter(Boolean);
-  const fallback = String(draft.passenger || '').trim();
+  const names = (draft.passengers || []).map((row) => readableReceiptName(row.name)).filter(Boolean);
+  const fallback = readableReceiptName(draft.passenger);
   const resolved = names.length ? names : (fallback ? [fallback] : []);
   if (resolved.length === 1 && Number(draft.receiptCount) > 1 && resolved[0].includes(',')) {
     const split = resolved[0].split(/\s*,\s*/).map((name) => name.trim()).filter(Boolean);
@@ -830,7 +835,7 @@ function ReceiptAviaDocument({ draft, organization = 'ПСЦ Travel Hub' }) {
 
 
 function railBlankIdentity(ticket, index) {
-  const passenger = receiptParticipantNames(ticket)[0] || ticket.passenger || 'Пассажир не распознан';
+  const passenger = receiptParticipantNames(ticket)[0] || 'Пассажир не распознан';
   const leg = ticket.legs?.[0] || {};
   return {
     passenger,

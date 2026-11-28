@@ -1,6 +1,6 @@
 export const DATE_FORMATS = { 'ДД.ММ.ГГГГ': 'DD.MM.YYYY', 'ММ/ДД/ГГГГ': 'MM/DD/YYYY', 'ГГГГ-ММ-ДД': 'YYYY-MM-DD' };
 export const TIME_FORMATS = { '24 часа': '24h', '12 часов (AM/PM)': '12h' };
-export const START_PAGES = { 'Главное': 'dashboard', 'Заказы': 'orders', 'Оформление': 'fulfillment', 'Чаты': 'chats' };
+export const START_PAGES = { 'Дашборд': 'dashboard', 'Заказы': 'orders', 'Оформление': 'fulfillment', 'Чаты': 'chats' };
 export const LANGUAGES = { 'Русский': 'ru', 'Кыргызча': 'ky', English: 'en' };
 export const THEMES = { 'Светлая': 'light', 'Тёмная': 'dark', 'Системная': 'system' };
 // Валюта, пока пользователь не выбрал свою в «Профиль → Предпочтения».
@@ -11,7 +11,7 @@ export function preferencesToForm(value = {}) {
     theme: label(THEMES, value.theme, 'Светлая'), dateFmt: label(DATE_FORMATS, value.date_format, 'ДД.ММ.ГГГГ'),
     timeFmt: label(TIME_FORMATS, value.time_format, '24 часа'), currency: value.base_currency || DEFAULT_CURRENCY,
     lang: label(LANGUAGES, value.language, 'Русский'), pageSize: String(value.page_size || 25),
-    startPage: label(START_PAGES, value.start_page, 'Главное'),
+    startPage: label(START_PAGES, value.start_page, 'Дашборд'),
   };
 }
 export function preferencesFromForm(value = {}) {
@@ -22,7 +22,7 @@ export function preferencesFromForm(value = {}) {
     base_currency: value.currency || value.base_currency,
     language: LANGUAGES[value.lang] || value.language,
     page_size: Number(value.pageSize || value.page_size),
-    start_page: START_PAGES[value.startPage] || value.start_page,
+    start_page: (value.startPage === 'Главное' ? 'dashboard' : START_PAGES[value.startPage]) || value.start_page,
   };
 }
 export function formatProfileDate(value, preferences = {}, time = false) {

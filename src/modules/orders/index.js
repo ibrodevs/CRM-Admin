@@ -9,3 +9,5 @@ export * from './api.js';
 export * from './model.js';
 
 export { FreeBookingPanel } from './ui/OrderCard.jsx';
+
+export { OrderCreateModal } from './ui/OrdersPage.jsx';

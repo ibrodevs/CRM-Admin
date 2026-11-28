@@ -1,4 +1,5 @@
-import { DraftWorkspaceList, DraftSaveWarning } from '../../shared/drafts/Drafts.jsx';
+import { RegistryWorkspace } from '../../shared/drafts/RegistryWorkspace.jsx';
+import { DraftSaveWarning } from '../../shared/drafts/Drafts.jsx';
 import { ORDER_OPS_SECTIONS, SERVICE_KEYS } from '../../shared/constants/navigation.js';
 import { NAV_ITEMS } from '../routing/navigation.js';
 import { NavGroup, Sidebar, ProfileCard } from './Sidebar.jsx';
@@ -11,8 +12,7 @@ function AppShell({ route, onNavigate, onLogout, role, user, topbar, overlays, c
       <main className="main scroll">
         {topbar}
         <DraftSaveWarning />
-        {!['dashboard', 'offers', 'receipts'].includes(route.split('/')[0]) && <DraftWorkspaceList route={route} className="draft-workspace-section" />}
-        {children}
+        {['dashboard','offers','receipts','orders'].includes(route.split('/')[0]) ? children : <RegistryWorkspace key={route} route={route}>{children}</RegistryWorkspace>}
       </main>
       {overlays}
     </div>

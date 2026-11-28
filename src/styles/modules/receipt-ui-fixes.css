@@ -1638,3 +1638,25 @@
 .receipt-import-mode-options button > small {
   align-self: center;
 }
+
+/* Compact editor workspace, scoped away from document output. */
+.receipt-editor-drawer .receipt-edit-layout.section-workspace{display:block!important;padding:0!important;border:0!important;background:transparent!important;border-radius:0!important}
+.receipt-editor-drawer .receipt-edit-fields .receipt-section{border:0!important;border-bottom:1px solid var(--line)!important;background:transparent!important;border-radius:0!important;padding:0!important;box-shadow:none!important;margin:0!important}
+.receipt-editor-drawer .receipt-edit-fields .receipt-section-head{padding:10px 0!important}
+.receipt-editor-drawer .receipt-edit-fields .receipt-section-content{padding:8px 0 14px!important}
+.receipt-editor-drawer .receipt-edit-fields .receipt-source-notice{border:0!important;border-bottom:1px solid var(--line)!important;background:none!important;padding:8px 0!important;border-radius:0!important}
+.receipt-editor-drawer .receipt-edit-fields .receipt-source-notice.is-correction{background:var(--blue-soft)!important}
+.receipt-editor-drawer .receipt-edit-preview{border:0!important;background:#f3f4f6!important;border-radius:6px!important;position:static!important;max-height:none!important}
+.receipt-editor-drawer .receipt-edit-preview-head{background:none!important;border:0!important;padding:0!important}
+.receipt-editor-drawer .receipt-edit-preview-tabs{display:flex;padding:0;gap:12px;border-bottom:1px solid var(--line)}
+.receipt-editor-drawer .receipt-edit-preview-tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none!important;padding:6px 0}
+.receipt-editor-drawer .receipt-edit-preview-tabs button.is-active{border-bottom-color:var(--blue);color:var(--blue)}
+@media(max-width:800px){.receipt-editor-drawer .receipt-edit-preview{max-height:45dvh!important}}
+
+.receipt-editor-drawer .drawer-head{padding:8px 20px!important;min-height:56px}
+.receipt-editor-drawer .drawer-head .modal-title{font-size:18px!important;line-height:22px;margin:0}
+.receipt-editor-drawer .drawer-head .modal-sub{font-size:12px;line-height:16px;margin:0}
+.receipt-editor-drawer .drawer-foot{justify-content:flex-end;gap:10px}
+.receipt-editor-drawer .drawer-foot>.btn{flex:0 0 auto!important;min-height:38px;font-size:13px;border-radius:7px}
+.receipt-technical-info{border-top:1px solid var(--line);padding:12px 0;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.receipt-technical-info summary{cursor:pointer}

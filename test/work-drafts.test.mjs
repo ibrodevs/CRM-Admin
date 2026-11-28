@@ -174,3 +174,12 @@ test('unfinished edits inside a saved КП remain visible and recoverable', () =
   assert.equal(row.client,'Иванов');
   assert.equal(store.exportRecords(row.scope).length,1);
 });
+
+test('unchanged proposal-prefilled route is not unsaved user work, but edited dates are',()=>{
+ const store=createDraftStore(memory(),'audit-user');
+ const initial={from:'MOW',to:'IST',depDate:new Date('2026-12-10T12:00:00'),retDate:new Date('2026-12-12T12:00:00')};
+ store.write('kp-service-picker/one/picker','aviaParams',initial);
+ assert.equal(store.hasWork('kp-service-picker/one',undefined,{aviaParams:initial}),false);
+ store.write('kp-service-picker/one/picker','aviaParams',{...initial,depDate:new Date('2026-12-11T12:00:00')});
+ assert.equal(store.hasWork('kp-service-picker/one',undefined,{aviaParams:initial}),true);
+});

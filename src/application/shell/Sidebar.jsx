@@ -50,7 +50,7 @@ function Sidebar({ route, onNavigate, onLogout, role, user, collapsed }) {
   return (
     <aside className={'sidebar' + (collapsed ? ' collapsed' : '')}>
       <div className="sb-header">
-        <div className="sb-logo" onClick={() => onNavigate('dashboard')} title="Главное">
+        <div className="sb-logo" onClick={() => onNavigate('dashboard')} title="Дашборд">
           <BrandMark size={26} />
           <span className="sb-logo-text">ПСЦ&nbsp;-&nbsp;Travel&nbsp;Hub</span>
         </div>

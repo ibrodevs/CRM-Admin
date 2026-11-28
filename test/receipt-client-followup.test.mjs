@@ -36,7 +36,7 @@ test('binding picker supports legal entities end to end', () => {
 });
 
 test('registry separates active receipts from the shared collapsible drafts block', () => {
-  assert.match(page, /<DraftWorkspaceList route="receipts"/);
+  assert.match(page, /<RegistryWorkspace route="receipts"/);
   assert.match(page, /all\.filter\(\(document\) => !document\.isReceiptDraft\)/);
   assert.match(page, /all\.filter\(document => document\.isReceiptDraft\)/);
 });

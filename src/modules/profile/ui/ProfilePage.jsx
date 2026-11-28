@@ -239,7 +239,7 @@ function ProfilePage({ user, onNavigate, initialTab }) {
   const [devices, setDevices] = useState([]);
   const [loaded, setLoaded] = useState({ preferences: false, security: false });
   const [saving, setSaving] = useState(false);
-  const [prefs, setPrefs] = useState({ theme: 'Светлая', dateFmt: 'ДД.ММ.ГГГГ', timeFmt: '24 часа', currency: DEFAULT_CURRENCY, lang: u.lang, pageSize: '25', startPage: 'Главное' });
+  const [prefs, setPrefs] = useState({ theme: 'Светлая', dateFmt: 'ДД.ММ.ГГГГ', timeFmt: '24 часа', currency: DEFAULT_CURRENCY, lang: u.lang, pageSize: '25', startPage: 'Дашборд' });
   const [twoFactor, setTwoFactor] = useState({ enabled: false, confirmedAt: null, setupOpen: false, disableOpen: false, secret: '', uri: '', code: '', password: '' });
   // Реальное состояние внешних каналов доставки на сервере.
   const [channelStatus, setChannelStatus] = useState({});
@@ -628,7 +628,7 @@ function ProfilePage({ user, onNavigate, initialTab }) {
               </Field>
               <Field label={t("Валюта по умолчанию")}><Select options={CURRENCIES.map((c) => c.code)} value={prefs.currency} onChange={(e) => setPrefs((p) => ({ ...p, currency: e.target.value }))} /></Field>
               <Field label={t("Размер страницы списка")}><Select options={['10', '25', '50', '100']} value={prefs.pageSize} onChange={(e) => setPrefs((p) => ({ ...p, pageSize: e.target.value }))} /></Field>
-              <Field label={t("Стартовая страница после входа")}><Select options={['Главное', 'Заказы', 'Оформление', 'Чаты']} value={prefs.startPage} onChange={(e) => setPrefs((p) => ({ ...p, startPage: e.target.value }))} /></Field>
+              <Field label={t("Стартовая страница после входа")}><Select options={['Дашборд', 'Заказы', 'Оформление', 'Чаты']} value={prefs.startPage} onChange={(e) => setPrefs((p) => ({ ...p, startPage: e.target.value }))} /></Field>
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 20 }}>
               <Button variant="primary" onClick={savePreferences} disabled={saving || !loaded.preferences}>{saving ? 'Сохранение…' : 'Сохранить'}</Button>

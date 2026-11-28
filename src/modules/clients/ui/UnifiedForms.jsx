@@ -41,7 +41,7 @@ function ufBlankPerson(kind) {
     status: 'Новый', category: 'Физлицо',
     dept: '', position: '', inPolicy: true,
     comment: '',
-    documents: [],
+    documents: [], loyaltyCards: [],
   };
 }
 
@@ -63,6 +63,9 @@ function ufFromClient(c, kind) {
     ...ufBlankPerson(kind || (c.type === 'Организация' ? 'employee' : 'person')),
     ...nm,
     id: c.id,
+    latLast: c.latLast || c.source?.latin_surname || c.personSource?.latin_surname || '',
+    latFirst: c.latFirst || c.source?.latin_given_name || c.personSource?.latin_given_name || '',
+    latMiddle: c.latMiddle || c.source?.latin_middle_name || c.personSource?.latin_middle_name || '',
     dob: c.dob && c.dob !== '—' ? c.dob : '',
     citizenship: countryName(c.citizenship) || c.citizenship || '',
     gender: ({ male: 'Мужской', female: 'Женский' })[c.source?.gender || c.personSource?.gender] || c.gender || 'Не указан',
@@ -75,7 +78,7 @@ function ufFromClient(c, kind) {
     category: c.type || 'Физлицо',
     role: c.role || 'Взрослый',
     position: c.position || '', dept: c.dept || '',
-    documents: c.documents || [],
+    documents: c.documents || [], loyaltyCards: c.loyaltyCards || [],
     comment: c.comment || '',
   };
 }
@@ -252,22 +255,21 @@ function UnifiedPersonIntake({ mode, onMode, onApply, disabled }) {
   );
 }
 
-function UnifiedPersonFields({ value, onChange, errors = {}, departments = [], showRole = false, showStatus = true, showDocuments = false, onManageDocs, intake = null, compact = false, showLatin = false, bookingDocumentRequired = false }) {
+function UnifiedPersonFields({ value, onChange, errors = {}, departments = [], showRole = false, showStatus = true, showDocuments = false, onManageDocs, intake = null, compact = false, showLatin = false, latinRequired = false, showLoyalty = false, bookingDocumentRequired = false }) {
   const p = value;
   const set = (k, v) => onChange({ ...p, [k]: v });
   const isEmp = p.kind === 'employee';
   return (
     <>
       {intake}
-      <PanelSub style={{ marginTop: 0 }}>Личные данные</PanelSub>
+      <div className="uf-person-section-head"><PanelSub style={{ marginTop: 0 }}>Личные данные</PanelSub>{showLatin && <Button variant="secondary" size="sm" title="Заполним пустые поля. Проверьте написание по документу гостя." onClick={() => onChange({ ...p, latLast: p.latLast || translit(p.lastName), latFirst: p.latFirst || translit(p.firstName), latMiddle: p.latMiddle || translit(p.middleName) })}>Заполнить латиницу</Button>}</div>
       <div className="form-grid">
         <Field label="Фамилия" required error={errors.lastName || errors.name}><Input value={p.lastName} onChange={(e) => set('lastName', e.target.value)} placeholder="Иванов" error={errors.lastName || errors.name} /></Field>
         <Field label="Имя" required error={errors.firstName}><Input value={p.firstName} onChange={(e) => set('firstName', e.target.value)} placeholder="Иван" /></Field>
         <Field label="Отчество"><Input value={p.middleName} onChange={(e) => set('middleName', e.target.value)} placeholder="Иванович" /></Field>
         {showLatin && <>
-          <div style={{ gridColumn: '1 / -1' }}><Button variant="secondary" size="sm" onClick={() => onChange({ ...p, latLast: p.latLast || translit(p.lastName), latFirst: p.latFirst || translit(p.firstName), latMiddle: p.latMiddle || translit(p.middleName) })}>Заполнить латиницу</Button><div className="hint">Заполним пустые поля. Проверьте написание по документу гостя.</div></div>
-          <Field label="Фамилия латиницей" required error={errors.latLast}><Input value={p.latLast || ''} onChange={(e) => set('latLast', e.target.value)} placeholder="IVANOV" /></Field>
-          <Field label="Имя латиницей" required error={errors.latFirst}><Input value={p.latFirst || ''} onChange={(e) => set('latFirst', e.target.value)} placeholder="IVAN" /></Field>
+          <Field label="Фамилия латиницей" required={latinRequired} error={errors.latLast}><Input value={p.latLast || ''} onChange={(e) => set('latLast', e.target.value)} placeholder="IVANOV" /></Field>
+          <Field label="Имя латиницей" required={latinRequired} error={errors.latFirst}><Input value={p.latFirst || ''} onChange={(e) => set('latFirst', e.target.value)} placeholder="IVAN" /></Field>
         </>}
         <UFDateField label="Дата рождения" required={compact} error={errors.dob} value={p.dob || null} onChange={(v) => set('dob', v)} placeholder="дд.мм.гггг" />
         <Field label="Пол" required={compact} error={errors.gender}><Select placeholder="Не указан" options={UF_GENDER} value={p.gender} onChange={(e) => set('gender', e.target.value)} /></Field>
@@ -336,6 +338,7 @@ function UnifiedPersonFields({ value, onChange, errors = {}, departments = [], s
         </>
       )}
 
+      {showLoyalty && <><PanelSub>Бонусные карты</PanelSub><div className="uf-doclist">{(p.loyaltyCards || []).map((card,index) => <div className="form-grid" key={card.id || index}><Field label="Программа"><Input disabled={!!card.id} value={card.provider || ''} maxLength={100} onChange={e => set('loyaltyCards',p.loyaltyCards.map((row,i)=>i===index?{...row,provider:e.target.value}:row))} /></Field><Field label="Номер карты"><Input disabled={!!card.id} value={card.number || ''} maxLength={64} onChange={e => set('loyaltyCards',p.loyaltyCards.map((row,i)=>i===index?{...row,number:e.target.value}:row))} /></Field><Button variant="secondary" size="sm" onClick={() => set('loyaltyCards',p.loyaltyCards.filter((_,i)=>i!==index))}>Убрать из формы</Button></div>)}<Button variant="secondary" size="sm" icon="plus" onClick={() => set('loyaltyCards',[...(p.loyaltyCards || []),{provider:'',number:'',program_type:'airline'}])}>Добавить бонусную карту</Button></div></>}
       <PanelSub>Дополнительно <span style={{ textTransform: 'none', fontWeight: 400, color: 'var(--faint)' }}>(необязательно)</span></PanelSub>
       <textarea className="input" rows={3} placeholder="Комментарий" value={p.comment} onChange={(e) => set('comment', e.target.value)} style={{ resize: 'vertical', width: '100%' }} />
       </>}
@@ -343,8 +346,11 @@ function UnifiedPersonFields({ value, onChange, errors = {}, departments = [], s
   );
 }
 
-function UnifiedPersonDrawer({ open, kind = 'person', mode = 'create', initial, company, departments = [], showRole = false, title, onClose, onSave }) {
+function UnifiedPersonDrawer({ open, kind = 'person', mode = 'create', initial, company, departments = [], showRole = false, showLoyalty = false, title, children, onClose, onSave }) {
   const toast = useToast();
+  const submitting = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const personId = initial?.person || initial?.personSource?.id || initial?.source?.id || initial?.id;
   const draft = useDraftControls(`Person/${kind}/${initial?.id || initial?.serverId || 'new'}/${(typeof company === 'string' ? company : company?.id || company?.name) || ''}`);
   const [p, setP] = useDraftState(`Person/${kind}/${initial?.id || initial?.serverId || 'new'}/${(typeof company === 'string' ? company : company?.id || company?.name) || ''}`, "p", ufBlankPerson(kind));
   const [errs, setErrs] = useState({});
@@ -360,13 +366,26 @@ function UnifiedPersonDrawer({ open, kind = 'person', mode = 'create', initial, 
     setErrs({});
     setIntakeMode(mode === 'edit' || initial ? 'manual' : 'ocr');
   }, [open, kind, initial, mode]);
+  useEffect(() => {
+    if (!open || !personId) return;
+    const controller=new AbortController();
+    Promise.all([clientsApi.personDocuments(personId,controller.signal),clientsApi.personLoyaltyCards(personId,controller.signal)]).then(([documents,cards]) => {
+      if(controller.signal.aborted)return;
+      const list=value=>Array.isArray(value)?value:value?.results || [];
+      setP(current=>({...current,documents:[...list(documents).map(doc=>({...doc,docType:UF_INTAKE_DOC_LABELS[doc.type] || doc.type,docNo:doc.number_masked || doc.number || '',docExpiry:doc.expires_at || ''})),...(current.documents || []).filter(doc=>!doc.id)],loyaltyCards:[...list(cards),...(current.loyaltyCards || []).filter(card=>!card.id)]}));
+    }).catch(error=>{if(!controller.signal.aborted)toast(error.message || 'Не удалось загрузить документы и бонусные карты','err');});
+    return()=>controller.abort();
+  },[open,personId]);
   if (!open) return null;
   const submit = async () => {
+    if (submitting.current) return;
     const er = ufValidatePerson(p);
     setErrs(er);
     if (Object.keys(er).length) { toast('Проверьте обязательные поля', 'err'); return; }
+    submitting.current = true; setSaving(true);
     try { if (onSave) { const result = await onSave(p, ufToClient(p)); if (result !== false) draft.clear(); } }
     catch (error) { toast(error.message || 'Не удалось сохранить данные', 'err'); }
+    finally { submitting.current = false; setSaving(false); }
   };
   const heading = title || (mode === 'edit'
     ? (kind === 'employee' ? 'Редактирование сотрудника' : 'Редактирование клиента')
@@ -374,19 +393,20 @@ function UnifiedPersonDrawer({ open, kind = 'person', mode = 'create', initial, 
   const sub = company ? ('Компания: ' + (company.name || company)) : (kind === 'employee' ? 'Сотрудник компании' : 'Единая карточка физического лица');
   return (
     <>
-      <Drawer open={open} onClose={onClose} title={heading} sub={sub} width="min(720px,96vw)"
+      <Drawer open={open} onClose={saving ? undefined : onClose} title={heading} sub={sub} width="min(960px,96vw)"
         footer={<>
-          <Button variant="secondary" onClick={onClose}>Отмена</Button>
+          <Button variant="secondary" disabled={saving} onClick={onClose}>Отмена</Button>
           <div style={{ flex: 1 }} />
-          <Button icon="check" onClick={submit}>{mode === 'edit' ? 'Сохранить изменения' : 'Сохранить'}</Button>
+          <Button icon="check" disabled={saving} onClick={submit}>{mode === 'edit' ? 'Сохранить изменения' : 'Сохранить'}</Button>
         </>}>
         <UnifiedPersonFields value={p} onChange={setP} errors={errs} departments={departments}
-          showRole={showRole} showDocuments onManageDocs={() => setDocFor(true)}
+          showRole={showRole} showLoyalty={showLoyalty} showLatin showDocuments onManageDocs={() => setDocFor(true)}
           intake={<UnifiedPersonIntake mode={intakeMode} onMode={setIntakeMode}
             onApply={(fields, meta) => {
               setP((current) => ufApplyRecognizedFields(current, { ...fields, file_name: meta?.file_name || '' }));
               setErrs({});
             }} />} />
+        {children}
       </Drawer>
       <UnifiedDocumentDrawer open={docFor} person={{ name: ufFullName(p), citizenship: p.citizenship }}
         onClose={() => setDocFor(false)}

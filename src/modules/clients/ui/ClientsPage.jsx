@@ -1,3 +1,4 @@
+import { saveLoyaltyCards, validateLoyaltyCards } from '../../../shared/lib/loyalty.js';
 import { countryCode } from '../../../shared/lib/countries.js';
 import { clientRegistry, filterClientRegistry } from '../model/client-registry.js';
 import { companiesApi } from '../../companies/api.js';
@@ -174,12 +175,15 @@ function ClientCard({ c: c0, orders: allOrders = ORDERS, onBack, onOpenOrder, on
   );
 }
 
-function ClientCreateModal({ open, initial, onClose, onCreated }) {
+function ClientCreateModal({ open, initial, onClose, onCreated, title, showRole = false, children }) {
+  const [savedProfile,setSavedProfile] = useState(null);
+  useEffect(() => { if(open) setSavedProfile(null); },[open,initial?.profileId]);
   const toast = useToast();
   const mode = initial ? 'edit' : 'create';
   const save = async (person) => {
     const payload = {
       surname: person.lastName, given_name: person.firstName, middle_name: person.middleName,
+      latin_surname: person.latLast || '', latin_given_name: person.latFirst || '', latin_middle_name: person.latMiddle || '',
       birth_date: ufDateIso(person.dob) || null,
       gender: { 'Мужской': 'male', 'Женский': 'female' }[person.gender] || '',
       citizenship: citizenshipCode(person.citizenship),
@@ -190,22 +194,26 @@ function ClientCreateModal({ open, initial, onClose, onCreated }) {
     if (person.docNo && !drafts.some((doc) => doc.docNo === person.docNo)) drafts.push({ docType: person.docType, docNo: person.docNo, docExpiry: person.docExpiry });
     const documents = drafts.map((doc) => doc.id ? { id: doc.id } : ({ type: { 'Загранпаспорт': 'foreign_passport', 'Общегражданский паспорт': 'national_passport', 'Паспорт РФ': 'national_passport', 'ID-карта': 'id_card', 'Свидетельство о рождении': 'birth_certificate', 'Виза': 'visa' }[doc.docType] || 'other', number: doc.docNo || '', expires_at: ufDateIso(doc.docExpiry) || null, issuing_country: payload.citizenship }));
     try {
+      validateLoyaltyCards(person.loyaltyCards);
       let profile;
-      if (initial) {
-        const updated = await clientsApi.updateClient(initial.profileId, { person_data: payload, status: payload.status, documents });
+      if (initial || savedProfile) {
+        const updated = await clientsApi.updateClient((initial || savedProfile).profileId, { person_data: payload, status: payload.status, documents });
         profile = toUiClient(updated);
       } else {
         const created = await clientsApi.createClient({ client_type: 'individual', status: payload.status, person_data: payload, documents });
         profile = toUiClient(created);
       }
-      onCreated(profile); toast('Клиент «' + profile.name + '» ' + (mode === 'edit' ? 'обновлён' : 'добавлен'), 'ok'); onClose();
+      setSavedProfile(profile);
+      await saveLoyaltyCards(clientsApi,profile.id,person.loyaltyCards);
+      if (await onCreated(profile, person) === false) return false;
+      toast('Клиент «' + profile.name + '» ' + (mode === 'edit' ? 'обновлён' : 'добавлен'), 'ok'); onClose();
     } catch (error) {
       toast(error.message || 'Не удалось сохранить клиента', 'err'); return false;
     }
   };
   return (
-    <UnifiedPersonDrawer open={open} kind="person" mode={mode} initial={initial}
-      onClose={onClose} onSave={save} />
+    <UnifiedPersonDrawer open={open} kind="person" title={title} showRole={showRole} showLoyalty mode={mode} initial={initial}
+      onClose={onClose} onSave={save}>{children}</UnifiedPersonDrawer>
   );
 }
 

@@ -1,3 +1,5 @@
+import { isReceiptEditorDocument } from '../model/registry.js';
+import { RegistryWorkspace } from '../../../shared/drafts/RegistryWorkspace.jsx';
 import { useAuth } from '../../../shared/auth/auth-context.jsx';
 import { DraftWorkspaceList } from '../../../shared/drafts/Drafts.jsx';
 import { DraftCloseDialog } from '../../../shared/ui/DraftCloseDialog.jsx';
@@ -1040,6 +1042,9 @@ function receiptBlankMissingFields(ticket, type = 'ЖД') {
 function ReceiptEditDrawer({ open, file, onClose, onChange, onSubChange, onBrand, onReview, groupInfo, pdfSyncStatus = '', orders = [], services = [], companies = [] }) {
   const [correctionMode, setCorrectionMode] = useState(false);
   const [previewExpanded, setPreviewExpanded] = useState(false);
+  const [previewScale, setPreviewScale] = useState(1);
+  const [previewWidth, setPreviewWidth] = useState(45);
+  const editorPanes = useRef(null);
   const [editPreviewMode, setEditPreviewMode] = useState('corrected');
   const [activeBlankIndex, setActiveBlankIndex] = useState(0);
   // Область применения выбирает оператор: 'current' — только открытый бланк,
@@ -1296,7 +1301,7 @@ function ReceiptEditDrawer({ open, file, onClose, onChange, onSubChange, onBrand
           ? `Последовательная проверка · ${reviewedCount} из ${groupTickets.length} бланков уже проверено`
           : groupInfo?.count > 1
             ? `Последовательная проверка группы · ${groupInfo.position} из ${groupInfo.count}`
-            : `${recType(file.type).doc} · исходный файл сохраняется без изменений`}
+            : `${recType(file.type).doc} · ${parsed.recognitionPending ? 'Требует проверки' : 'Проверка данных'} · ${parsed.crmOrderNo ? `Заказ ${parsed.crmOrderNo}` : 'Без заказа'}`}
         width="min(1280px,98vw)" className="receipt-editor-drawer"
         footer={<>
           {file.originalUrl && <Button variant="secondary" icon="eye" onClick={() => window.open(supplierPreviewUrl, '_blank', 'noopener,noreferrer')}>Оригинал поставщика с корректировками</Button>}
@@ -1414,7 +1419,7 @@ function ReceiptEditDrawer({ open, file, onClose, onChange, onSubChange, onBrand
                 ? <div className="receipt-sequential-validation is-ok"><Icon name="checkCircle" /> Общие исправления будут применены ко всем бланкам одним подтверждением: {receiptApplyPartsLabel(applyParts)}. Индивидуальные данные пассажиров сохранятся.</div>
                 : <div className="receipt-sequential-validation is-ok"><Icon name="checkCircle" /> Изменения применяются только к выбранному билету. После сохранения система откроет следующий автоматически.</div>}
           </section>}
-          <aside className="receipt-edit-preview">
+          <div className="receipt-edit-panes" ref={editorPanes} style={{gridTemplateColumns:`minmax(0,${previewWidth}fr) 10px minmax(0,${100-previewWidth}fr)`}}><aside className="receipt-edit-preview">
             <div className="receipt-edit-preview-head">
               <div><Icon name="eye" /><span><b>{showSupplierPreview ? 'Бланк поставщика' : (hasTicketGroup ? `Бланк ${safeBlankIndex + 1}` : 'Квитанция с корректировками')}</b><small>{showSupplierPreview ? 'Рабочая копия исходного PDF' : 'Живой предпросмотр'}</small></span></div>
               <button type="button" className="btn btn-secondary btn-sm"
@@ -1427,14 +1432,16 @@ function ReceiptEditDrawer({ open, file, onClose, onChange, onSubChange, onBrand
               <button type="button" role="tab" aria-selected={editPreviewMode === 'supplier'} className={editPreviewMode === 'supplier' ? 'is-active' : ''} onClick={() => setEditPreviewMode('supplier')}>Бланк поставщика</button>
               <button type="button" role="tab" aria-selected={editPreviewMode === 'corrected'} className={editPreviewMode === 'corrected' ? 'is-active' : ''} onClick={() => setEditPreviewMode('corrected')}>С корректировками</button>
             </div>}
+            <div className="receipt-preview-tools"><Button size="sm" variant="secondary" disabled={previewScale <= 0.5} aria-label="Уменьшить бланк" onClick={() => setPreviewScale(value => Math.max(0.5,value-0.1))}>−</Button><span>{Math.round(previewScale*100)}%</span><Button size="sm" variant="secondary" disabled={previewScale >= 1.5} aria-label="Увеличить бланк" onClick={() => setPreviewScale(value => Math.min(1.5,value+0.1))}>+</Button><Button size="sm" variant="ghost" onClick={() => setPreviewScale(1)}>По ширине</Button></div><div className="receipt-preview-canvas" style={{zoom:previewScale}}>
             {showSupplierPreview
               ? <iframe key={`${supplierPreviewKey}-inline`} className="receipt-edit-supplier-frame" title={`Бланк поставщика · страница ${supplierPageNumber}`} src={supplierPreviewUrl} />
               : <ReceiptDocumentPreview type={file.type} draft={editingParsed} />}
-            {!pdfSyncStatus && pdfSyncNote()}
+            </div>{!pdfSyncStatus && pdfSyncNote()}
           </aside>
-          <ReceiptSpecializedForm type={file.type} value={editingParsed} onChange={commitEditingReceipt}
+          <div className="receipt-pane-resizer" role="separator" aria-label="Ширина предпросмотра" aria-orientation="vertical" tabIndex={0} aria-valuemin={30} aria-valuemax={65} aria-valuenow={Math.round(previewWidth)} onKeyDown={event => { if (['ArrowLeft','ArrowRight'].includes(event.key)) {event.preventDefault();setPreviewWidth(value => Math.max(30,Math.min(65,value+(event.key==='ArrowLeft'?-2:2))));}}} onPointerDown={event => {event.currentTarget.setPointerCapture(event.pointerId);}} onPointerMove={event => {if (event.currentTarget.hasPointerCapture(event.pointerId)) {const rect=editorPanes.current.getBoundingClientRect();setPreviewWidth(Math.max(30,Math.min(65,(event.clientX-rect.left)/rect.width*100)));}}} onPointerUp={event => {if(event.currentTarget.hasPointerCapture(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId);}} />
+          <div className="receipt-edit-fields"><ReceiptSpecializedForm type={file.type} value={editingParsed} onChange={commitEditingReceipt}
             correctionMode={correctionMode} onToggleCorrection={() => setCorrectionMode((value) => !value)}
-            orders={orders} services={services} companies={companies} />
+            orders={orders} services={services} companies={companies} /><details className="receipt-technical-info"><summary>Техническая информация</summary><p>ID документа: {file.serverId || file.id || 'Не присвоен'}</p><p>Исходный файл сохранён без изменений.</p></details></div></div>
         </div>
       </Drawer>
       {pdfSyncStatus && typeof document !== 'undefined' && ReactDOM.createPortal(
@@ -4173,7 +4180,7 @@ function ReceiptEditorPage({ intent, onConsume, documents = [], orders = [], ser
   };
   const backendDocuments = documents
     .map((item) => item?.serverId ? item : toLegacyDocument(item, orders))
-    .filter((document) => ['Маршрутная квитанция', 'Ваучер', 'Билет'].includes(document.type));
+    .filter(isReceiptEditorDocument);
   const all = [...imported, ...backendDocuments]
     .filter((document, index, rows) => rows.findIndex((item) => String(item.serverId || item.no) === String(document.serverId || document.no)) === index)
     .map((document) => {
@@ -4419,12 +4426,12 @@ function ReceiptEditorPage({ intent, onConsume, documents = [], orders = [], ser
           setImporting(true);
         }}>Импорт документов</Button>
       </Topbar>
-      <div className="content">
-        <SectionInfo section="receipts" />
-        <DraftWorkspaceList route="receipts" extraEntries={[
+      <div className="content"><RegistryWorkspace route="receipts" extraEntries={[
           ...importDrafts.map(draft => ({ id: `receipt-import/${draft.id}`, title: receiptImportDraftTitle(draft), stage: 'form', services: ['Импорт документов'], count: draft.files?.length || 0, savedAt: draft.savedAt, onContinue: () => continueImportDraft(draft.id), onDelete: () => clearImportDraft(draft.id) })),
           ...all.filter(document => document.isReceiptDraft).map(document => ({ id: `receipt/${document.id}`, title: document.name || document.no, stage: 'form', services: [document.editorType], savedAt: new Date(document.updated_at || document.date || Date.now()).getTime(), onContinue: () => { editDirty.current = false; setEdit(document); }, onDelete: () => removeReceipt(document) })),
-        ]} />
+        ]}>
+        <SectionInfo section="receipts" />
+
         <div className="fade-in">
           <SearchToolbar>
             <div style={{ flex: 1 }} />
@@ -4531,7 +4538,7 @@ function ReceiptEditorPage({ intent, onConsume, documents = [], orders = [], ser
           ) : <EmptyState icon="route" title="Документы не найдены" sub="Импортируйте авиа, ЖД, отельный или трансферный документ." />}
         </div>
 
-      </div>
+      </RegistryWorkspace></div>
 
       <ReceiptEditDrawer open={!!edit} file={edit ? { ...edit, type: edit.editorType } : null} onClose={closeReceiptEditor}
         onChange={updateLocalReceipt} onReview={(fileId, parsed) => saveReceipt(fileId, parsed, false)}

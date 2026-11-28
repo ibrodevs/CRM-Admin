@@ -1,7 +1,7 @@
 
 
 const NAV_ITEMS = [
-  { key: 'dashboard', label: 'Главное', icon: 'home' },
+  { key: 'dashboard', label: 'Дашборд', icon: 'home' },
   { key: 'orders', label: 'Заказы', icon: 'orders' },
   { key: 'services', label: 'Подбор услуг', icon: 'route' },
   { key: 'clients', label: 'Клиенты', icon: 'user' },

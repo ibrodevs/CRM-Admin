@@ -10,7 +10,7 @@ import { Input } from '../../../shared/ui/Input.jsx';
 import { SearchBox } from '../../../shared/ui/SearchBox.jsx';
 import { Select } from '../../../shared/ui/Select.jsx';
 import { useToast } from '../../../shared/ui/Toast.jsx';
-import { UnifiedPersonDrawer } from '../../clients/index.js';
+import { ClientCreateModal, ufFromClient, UnifiedPersonDrawer } from '../../clients/index.js';
 import { PanelSub } from '../../locations/index.js';
 import { documentsApi } from '../../documents/api.js';
 import { getDefaultCurrency } from '../../../shared/lib/money.js';
@@ -151,23 +151,8 @@ function FeeDrawer({ open, onClose }) {
 
 
 function PassengerDrawer({ open, onClose, onAdd }) {
-  const toast = useToast();
-  return (
-    <UnifiedPersonDrawer open={open} kind="person" mode="create" showRole title="Добавить пассажира"
-      onClose={onClose}
-      onSave={async (person, client) => {
-        try {
-          if (onAdd) await onAdd(client, person);
-          toast('Пассажир добавлен', 'ok');
-          onClose();
-        } catch (error) {
-          toast(error.message || 'Не удалось добавить пассажира', 'err'); return false;
-        }
-      }} />
-  );
+  return <ClientCreateModal open={open} onClose={onClose} onCreated={async client => {if(onAdd) await onAdd(client,{...ufFromClient(client,'person'),person:client.id});}} />;
 }
-
-
 
 const ORG_REGISTRY = {
   '02208200512345': {

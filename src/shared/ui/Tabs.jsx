@@ -7,7 +7,7 @@ function Tabs({ tabs, value, onChange }) {
       {tabs.map((t) => (
         <button key={t.key} className={'tab' + (value === t.key ? ' active' : '')} onClick={() => onChange(t.key)}>
           {translate(t.label)}
-          {t.count != null && <span className="tab-count">{t.count}</span>}
+          {t.count != null && Number(t.count) !== 0 && <span className="tab-count">{t.count}</span>}
         </button>
       ))}
     </div>

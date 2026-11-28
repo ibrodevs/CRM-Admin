@@ -62,7 +62,7 @@ export function createDraftStore(storage, owner, now = Date.now) {
     status: () => status,
     setOpener(handler) { opener = handler; return () => { if (opener === handler) opener = null; }; },
     open(entry) { return opener ? opener(entry) : false; },
-    hasWork(scopePrefix = '', searchKind) {
+    hasWork(scopePrefix = '', searchKind, defaults = {}) {
       try {
         for (const name of Object.keys(storage)) {
           if (!name.startsWith(prefix)) continue;
@@ -70,7 +70,7 @@ export function createDraftStore(storage, owner, now = Date.now) {
           if (!scopePrefix || scope === scopePrefix || scope.startsWith(scopePrefix + '/')) load(scope);
         }
       } catch { /* Unsaved in-memory work still protects the active form. */ }
-      return [...cache].some(([scope, fields]) => (!scopePrefix || scope === scopePrefix || scope.startsWith(scopePrefix + '/')) && (searchKind ? hasSearchWork(searchKind, fields) : hasDraftWork(fields)));
+      return [...cache].some(([scope, fields]) => (!scopePrefix || scope === scopePrefix || scope.startsWith(scopePrefix + '/')) && (() => { const comparable = { ...fields }; for (const [key,value] of Object.entries(defaults)) if (JSON.stringify(comparable[key]) === JSON.stringify(value)) delete comparable[key]; return searchKind ? hasSearchWork(searchKind, comparable) : hasDraftWork(comparable); })());
     },
     workspaces() {
       const records = [];

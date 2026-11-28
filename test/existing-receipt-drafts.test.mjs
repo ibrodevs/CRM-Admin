@@ -8,7 +8,7 @@ const adapters = await readFile(new URL('../src/legacy/adapters/legacy-adapters.
 test('существующие квитанции показывают серверные черновики в отдельном списке', () => {
   assert.match(adapters, /isReceiptDraft: receiptImport\.stage === 'draft'/);
   assert.match(page, /'Черновик':\s+\{ tone: 'amber', action: 'Продолжить черновик' \}/);
-  assert.match(page, /<DraftWorkspaceList route="receipts"/);
+  assert.match(page, /<RegistryWorkspace route="receipts"/);
   assert.match(page, /all\.filter\(\(document\) => !document\.isReceiptDraft\)/);
   assert.match(page, /all\.filter\(document => document\.isReceiptDraft\)/);
   assert.match(page, /const savedDocument = await documentsApi\.updateReceipt/);
