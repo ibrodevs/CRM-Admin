@@ -63,11 +63,12 @@ function ufFromClient(c, kind) {
     ...ufBlankPerson(kind || (c.type === 'Организация' ? 'employee' : 'person')),
     ...nm,
     id: c.id,
+    personId: c.personId || c.person || c.personSource?.id || c.source?.person,
     latLast: c.latLast || c.source?.latin_surname || c.personSource?.latin_surname || '',
     latFirst: c.latFirst || c.source?.latin_given_name || c.personSource?.latin_given_name || '',
     latMiddle: c.latMiddle || c.source?.latin_middle_name || c.personSource?.latin_middle_name || '',
     dob: c.dob && c.dob !== '—' ? c.dob : '',
-    citizenship: countryName(c.citizenship) || c.citizenship || '',
+    citizenship: countryName(c.citizenship || c.personSource?.citizenship || c.source?.citizenship) || c.citizenship || c.personSource?.citizenship || c.source?.citizenship || '',
     gender: ({ male: 'Мужской', female: 'Женский' })[c.source?.gender || c.personSource?.gender] || c.gender || 'Не указан',
     comment: c.source?.notes || c.personSource?.notes || c.comment || '',
     docType: c.docType || 'Загранпаспорт',
@@ -79,7 +80,6 @@ function ufFromClient(c, kind) {
     role: c.role || 'Взрослый',
     position: c.position || '', dept: c.dept || '',
     documents: c.documents || [], loyaltyCards: c.loyaltyCards || [],
-    comment: c.comment || '',
   };
 }
 
@@ -350,7 +350,7 @@ function UnifiedPersonDrawer({ open, kind = 'person', mode = 'create', initial, 
   const toast = useToast();
   const submitting = useRef(false);
   const [saving, setSaving] = useState(false);
-  const personId = initial?.person || initial?.personSource?.id || initial?.source?.id || initial?.id;
+  const personId = initial?.personId || initial?.person || initial?.personSource?.id || initial?.source?.id || initial?.id;
   const draft = useDraftControls(`Person/${kind}/${initial?.id || initial?.serverId || 'new'}/${(typeof company === 'string' ? company : company?.id || company?.name) || ''}`);
   const [p, setP] = useDraftState(`Person/${kind}/${initial?.id || initial?.serverId || 'new'}/${(typeof company === 'string' ? company : company?.id || company?.name) || ''}`, "p", ufBlankPerson(kind));
   const [errs, setErrs] = useState({});

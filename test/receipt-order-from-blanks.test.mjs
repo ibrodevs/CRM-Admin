@@ -49,7 +49,9 @@ test('the drawer offers a new individual, an existing client or a company', () =
   assert.match(page, /\['company', 'Юридическое лицо'/);
   // Новое физлицо предзаполняется пассажиром из бланка.
   assert.match(page, /const parts = receiptPersonNameParts\(firstPassenger\?\.name\)/);
-  assert.match(page, /Укажите фамилию нового физлица/);
+  assert.match(page, /ClientCreateModal open=\{personOpen\} defaults=\{personDefaults\}/);
+  assert.match(page, /setExistingClientId\(String\(client.id\)\)/);
+  assert.doesNotMatch(page, /className="receipt-form-grid receipt-order-person"/);
 });
 
 test('the application creates the person, the order, its route and participants', () => {

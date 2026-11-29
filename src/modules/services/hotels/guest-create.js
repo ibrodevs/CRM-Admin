@@ -1,5 +1,6 @@
 import { resultsOf } from '../../../shared/api/client.js';
 import { hotelPersonToGuest } from './guests.js';
+import { savePersonDocuments } from '../../../shared/lib/person-documents.js';
 
 const FORM_FIELDS = { surname: 'lastName', given_name: 'firstName', latin_surname: 'latLast', latin_given_name: 'latFirst', birth_date: 'dob', gender: 'gender', citizenship: 'citizenship', number: 'docNo', expires_at: 'docExpiry' };
 
@@ -33,9 +34,7 @@ export async function persistHotelGuest({ payload, api, orderId, orderApi, saved
     if (editPersonId) {
       const { documents, ...body } = payload;
       person = await api.updatePerson(editPersonId, body);
-      for (const document of documents || []) {
-        if (!document.id) await api.addPersonDocument(editPersonId, document);
-      }
+      await savePersonDocuments(api, editPersonId, documents);
     } else {
       const { documents = [], ...person_data } = payload;
       const profile = await api.createClient({ client_type: 'individual', person_data, documents });

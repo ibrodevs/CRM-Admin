@@ -678,7 +678,7 @@ function HotelPicker({ participants, group = false, onApply, onCancel, currency,
       )}
 
       {panel === 'pax' && activeHotel && (
-        <PaxPlacementPanel selectionMode={selectionMode} hotel={activeHotel} room={selRoom} tariff={selTariff} pax={PAX} nights={nights}
+        <PaxPlacementPanel selectionMode={selectionMode === 'proposal' ? 'proposal' : orderId ? 'order' : 'booking'} hotel={activeHotel} room={selRoom} tariff={selTariff} pax={PAX} nights={nights}
           checkin={checkin} checkout={checkout} requestedGuests={searchGuests} requestedRooms={searchRooms}
           guestsLoading={guestsLoading} guestsError={guestsError} onCreateGuest={() => { setEditGuestPersonId(null); setCreateGuestOpen(true); }} onEditGuest={(guest) => { setEditGuestPersonId(guest.person); setCreateGuestOpen(true); }} addingOffer={addingOffer} guestBookingError={guestBookingError}
           bedType={bedType} setBedType={setBedType} mainGuest={mainGuest} setMainGuest={setMainGuest}
@@ -891,7 +891,7 @@ function PaxPlacementPanel({ selectionMode = 'booking', hotel, room, tariff, pax
         <Button variant="secondary" icon="chevLeft" onClick={onBack}>Назад</Button>
         <div style={{ flex: 1 }} />
         <SelectionSummary amount={total} currency={tariff.currency} caption={`Итого · гостей: ${requestedGuests}`}>Бронь ещё не создана</SelectionSummary>
-        <Button icon="check" disabled={!placementReady || guestsLoading || addingOffer} onClick={onAdd}>{selectionMode === 'proposal' ? 'Добавить в КП' : 'Добавить в заказ'}</Button>
+        <Button icon="check" disabled={!placementReady || guestsLoading || addingOffer} onClick={onAdd}>{selectionMode === 'proposal' ? 'Добавить в КП' : selectionMode === 'order' ? 'Добавить в заказ' : 'В подборку'}</Button>
       </>}>
       <HotelPanelHead hotel={hotel} checkin={checkin} checkout={checkout} nights={nights} guests={requestedGuests} rooms={requestedRooms} onEdit={onBack} />
 

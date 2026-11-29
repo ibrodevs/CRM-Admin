@@ -27,7 +27,7 @@ import { Th, useSort } from '../../../shared/ui/Table.jsx';
 import { Toggle } from '../../../shared/ui/Toggle.jsx';
 import { useToast } from '../../../shared/ui/Toast.jsx';
 import { AIRPORTS, CLIENT_STATUS, ORDER_STATUS, REQUEST_TYPE, SERVICE_TYPE } from '../../../legacy/data/index.jsx';
-import { ClientCreateModal, UnifiedDocumentDrawer, UnifiedPersonDrawer, UnifiedPersonFields, ufBlankPerson, ufToClient, ufValidatePerson } from '../../clients/index.js';
+import { ClientCreateModal, UnifiedDocumentDrawer } from '../../clients/index.js';
 import { ORDER_OPS_SECTIONS } from '../../../shared/constants/navigation.js';
 import { Topbar } from '../../../shared/ui/Topbar.jsx';
 import { OrderCard, OrderEditDrawer } from './OrderCard.jsx';
@@ -784,15 +784,15 @@ function EmployeePanel({ company, selected, onApply, onClose }) {
   const [deptFilter, setDeptFilter] = useState('');
   const [picked, setPicked] = useState(selected.map((c) => c.id));
   const [newMode, setNewMode] = useState(false);
-  const [np, setNp] = useState(null);
-  const [npErr, setNpErr] = useState({});
+  const [position, setPosition] = useState('');
   const [extra, setExtra] = useState([]);
   const [staff, setStaff] = useState({ departments: [], employees: [] });
   useEffect(() => {
     const controller = new AbortController();
     if (!company?.id) return;
-    companiesApi.companyEmployees(company.id, controller.signal).then((payload) => {
-      setStaff({ departments: [], employees: resultsOf(payload).map((employee) => {
+    Promise.all([companiesApi.companyEmployees(company.id, controller.signal), companiesApi.companyDepartments(company.id, controller.signal)]).then(([payload, departments]) => {
+      if (controller.signal.aborted) return;
+      setStaff({ departments: resultsOf(departments), employees: resultsOf(payload).map((employee) => {
         const person = employee.person_detail || {};
         return { ...employee, id: person.id || employee.person, name: person.full_name || '',
           phone: person.phone || '', email: person.email || '', dept: employee.department || '', source: employee };
@@ -813,24 +813,16 @@ function EmployeePanel({ company, selected, onApply, onClose }) {
     setPicked((p) => allIn ? p.filter((id) => !ids.includes(id)) : [...new Set([...p, ...ids])]);
   };
   const apply = () => onApply(allEmployees.filter((c) => picked.includes(c.id)));
-  const openNew = () => { setNp({ ...ufBlankPerson('employee'), dept: deptFilter || (departments[0] && departments[0].id) || '' }); setNpErr({}); setNewMode(true); };
-  const saveNew = () => {
-    const er = ufValidatePerson(np); setNpErr(er);
-    if (Object.keys(er).length) { toast('Проверьте обязательные поля', 'err'); return; }
-    const c = ufToClient(np);
-    const emp = { id: c.id, name: c.name, phone: np.phone || '—', email: np.email || '', doc: np.docNo || '—', dob: np.dob || '—', dept: np.dept, position: np.position, inPolicy: np.inPolicy, documents: np.documents || [] };
-    setExtra((l) => [...l, emp]); setPicked((p) => [...p, emp.id]); setNewMode(false);
-    toast('Сотрудник «' + emp.name + '» добавлен в подбор для черновика', 'info');
+  const openNew = () => { setPosition(''); setNewMode(true); };
+  const saveNew = async (client, draft) => {
+    const existing = resultsOf(await companiesApi.companyEmployees(company.id)).find(row => String(row.person) === String(client.id));
+    if (!existing) await companiesApi.createCompanyEmployee(company.id, { person: client.id, department: deptFilter || null, position, status: 'active' });
+    const emp = { ...client, id: client.id, personId: client.id, doc: draft.docNo || '—', dob: draft.dob || '—', dept: deptFilter, position, documents: draft.documents || [] };
+    setExtra(rows => [...rows.filter(row => row.id !== emp.id), emp]); setPicked(rows => [...new Set([...rows, emp.id])]); setNewMode(false);
   };
   return (
-    <StackPanel title={newMode ? 'Новый сотрудник' : 'Выбор сотрудников'} onClose={onClose}
-      footer={newMode
-        ? <><Button variant="secondary" style={{ flex: 1 }} onClick={() => setNewMode(false)}>Назад</Button><Button style={{ flex: 1 }} icon="check" onClick={saveNew}>Добавить</Button></>
-        : <><Button variant="secondary" style={{ flex: 1 }} onClick={onClose}>Отмена</Button><Button style={{ flex: 1 }} icon="check" onClick={apply}>Применить{picked.length ? ` (${picked.length})` : ''}</Button></>}>
-      {newMode ? (
-
-        <UnifiedPersonFields value={np} onChange={setNp} errors={npErr} departments={departments} />
-      ) : (
+    <><StackPanel title="Выбор сотрудников" onClose={onClose}
+      footer={<><Button variant="secondary" onClick={onClose}>Отмена</Button><div style={{ flex: 1 }} /><Button icon="check" onClick={apply}>Применить{picked.length ? ` (${picked.length})` : ''}</Button></>}>
         <>
           {staff.departments.length > 0 && (
             <>
@@ -869,8 +861,10 @@ function EmployeePanel({ company, selected, onApply, onClose }) {
           </div>
           <button className="oce-add" style={{ marginTop: 6 }} onClick={openNew}><Icon name="plus" style={{ width: 16, height: 16 }} />Новый сотрудник</button>
         </>
-      )}
     </StackPanel>
+    {newMode && <ClientCreateModal open title="Новый сотрудник" onClose={() => setNewMode(false)} onCreated={saveNew}>
+      <PanelSub>Место в компании · {company.name}</PanelSub><Field label="Должность"><Input value={position} onChange={event => setPosition(event.target.value)} placeholder="Должность в компании" /></Field>
+    </ClientCreateModal>}</>
   );
 }
 

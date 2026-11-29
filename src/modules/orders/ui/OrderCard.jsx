@@ -2083,7 +2083,7 @@ function FreeBookingFlightFarePanel({ offer, offers, params, onClose, onAdd, onO
     </StackPanel>
     {infoFare && <FlightFareRulesPanel fare={infoFare} route={routeTitle} rules={rules} loading={rulesBusy} error={rulesError} onRetry={() => inspect(infoFare)} onRefreshSearch={onSearchStay ? () => { rulesRequest.current += 1; rulesAbort.current?.abort(); setInfoFare(null); onSearchStay(params); } : undefined} onClose={() => { rulesRequest.current += 1; rulesAbort.current?.abort(); setInfoFare(null); }} onSelect={() => { rulesRequest.current += 1; rulesAbort.current?.abort(); setFareId(infoFare.id); setInfoFare(null); }} />}
     {extrasOpen && <FlightExtrasDrawer offer={selected} passengerCount={extrasPax.length} onClose={() => setExtrasOpen(false)} onRules={() => { setExtrasOpen(false); inspect(tier); }} onBackToFares={() => { setExtrasOpen(false); fareSelectorRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }} />}
-    {perPaxOpen && <PassengerFaresPanel offer={selected} params={params} onClose={() => setPerPaxOpen(false)} onAdd={(drafts) => { onAdd(drafts, { proceed: true }); }} />}
+    {perPaxOpen && <PassengerFaresPanel selectionMode={selectionMode} offer={selected} params={params} onClose={() => setPerPaxOpen(false)} onAdd={(drafts) => { onAdd(drafts); }} />}
   </>;
 }
 

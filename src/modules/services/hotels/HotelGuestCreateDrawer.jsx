@@ -26,7 +26,7 @@ export function HotelGuestCreateDrawer({ orderId, onClose, onCreated, documentRe
   const save = async (reusePerson) => {
     if (busy.current) return;
     const payload = personPayloadFromUnified(form);
-    if (!reusePerson && !savedPerson) {
+    if (!reusePerson) {
       const invalid = { ...ufValidatePerson(form), ...hotelGuestErrors(payload, { dob: form.dob }), ...hotelGuestDocumentErrors(payload, { required: documentRequired, checkout }) };
       setErrors(invalid);
       if (Object.keys(invalid).length) { setError('Проверьте обязательные данные гостя'); return; }
@@ -34,7 +34,7 @@ export function HotelGuestCreateDrawer({ orderId, onClose, onCreated, documentRe
     busy.current = true; setSaving(true); setError('');
     try {
       validateLoyaltyCards(form.loyaltyCards);
-      const guest = await persistHotelGuest({ payload, api: clientsApi, orderId, orderApi: ordersApi, documentRequired, checkout, savedPerson: reusePerson || savedPerson, editPersonId, onPersonSaved: setSavedPerson });
+      const guest = await persistHotelGuest({ payload, api: clientsApi, orderId, orderApi: ordersApi, documentRequired, checkout, savedPerson: reusePerson || (editPersonId ? null : savedPerson), editPersonId, onPersonSaved: person => { setSavedPerson(person); setEditPersonId(person.id); } });
       await saveLoyaltyCards(clientsApi,guest.person,form.loyaltyCards);
       await onCreated(guest);
       draft.clear();
@@ -74,8 +74,8 @@ export function HotelGuestCreateDrawer({ orderId, onClose, onCreated, documentRe
       <p>Возможно, этот человек уже есть в CRM. Выберите его, чтобы не создавать дубль.</p>
       {candidates.map((person) => <div key={person.id} className="hp-room-line"><span>{person.full_name || [person.surname, person.given_name].join(' ')} · {person.birth_date || 'Дата рождения не указана'}</span><Button size="sm" variant="secondary" disabled={saving} onClick={() => reuse(person)}>Использовать гостя</Button></div>)}
     </div>}
-    {form.documents.some((doc) => doc.id) && <InfoNotice icon="alertCircle">Действующий документ уже сохранён в CRM.</InfoNotice>}
-    <fieldset disabled={saving || !!savedPerson} style={{ border: 0, padding: 0, margin: 0 }}>
+    {form.documents.some((doc) => doc.id) && <InfoNotice icon="alertCircle">Документы загружены из CRM. Проверьте статус и срок действия перед бронированием.</InfoNotice>}
+    <fieldset disabled={saving} style={{ border: 0, padding: 0, margin: 0 }}>
       <UnifiedPersonFields value={form} onChange={(next) => { setForm(next); setErrors({}); setError(''); }} errors={errors} showLoyalty showDocuments onManageDocs={() => setDocumentOpen(true)} intake={<UnifiedPersonIntake mode={intakeMode} onMode={setIntakeMode} onApply={(fields,meta) => {setForm(current => ufApplyRecognizedFields(current,{...fields,file_name:meta?.file_name || ''}));setErrors({});}} />} showLatin latinRequired bookingDocumentRequired={documentRequired && !form.documents.some((doc) => doc.id)} showStatus={false} />
     </fieldset>
   </Drawer><UnifiedDocumentDrawer open={documentOpen} person={{name:[form.lastName,form.firstName].filter(Boolean).join(' '),citizenship:form.citizenship}} onClose={() => setDocumentOpen(false)} onSave={doc => {setForm(current=>({...current,documents:[...(current.documents || []),doc]}));setDocumentOpen(false);}} /></>;

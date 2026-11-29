@@ -24,7 +24,7 @@ import { TimeField } from '../../../shared/ui/DateFields.jsx';
 import { plural } from '../../../shared/ui/plural.js';
 import { useToast } from '../../../shared/ui/Toast.jsx';
 import { CURRENT_USER } from '../../../legacy/data/index.jsx';
-import { UnifiedBindField, UnifiedBindPicker } from '../../clients/index.js';
+import { ClientCreateModal, UnifiedBindField, UnifiedBindPicker, ufBlankPerson } from '../../clients/index.js';
 import { UFDateField } from '../../../shared/ui/UnifiedDateField.jsx';
 import { Topbar } from '../../../shared/ui/Topbar.jsx';
 import { toLegacyDocument } from '../../../legacy/adapters/legacy-adapters.js';
@@ -2141,7 +2141,9 @@ const RECEIPT_ROUTE_KIND_LABEL = {
 function ReceiptOrderCreateDrawer({ open, plan, clients = [], companies = [], onCancel, onSubmit }) {
   const toast = useToast();
   const [clientMode, setClientMode] = useState('new');
-  const [person, setPerson] = useState({ surname: '', givenName: '', middleName: '', dob: '', phone: '', email: '' });
+  const [personOpen, setPersonOpen] = useState(false);
+  const [personDefaults, setPersonDefaults] = useState(null);
+  const [createdClient, setCreatedClient] = useState(null);
   const [existingClientId, setExistingClientId] = useState('');
   const [companyId, setCompanyId] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -2153,10 +2155,12 @@ function ReceiptOrderCreateDrawer({ open, plan, clients = [], companies = [], on
     if (!open || !plan) return;
     const parts = receiptPersonNameParts(firstPassenger?.name);
     setClientMode('new');
-    setPerson({
-      surname: parts.surname, givenName: parts.givenName, middleName: parts.middleName,
+    setPersonDefaults({
+      ...ufBlankPerson('person'), lastName: parts.surname, firstName: parts.givenName, middleName: parts.middleName,
       dob: firstPassenger?.dob || '', phone: '', email: '',
     });
+    setPersonOpen(false);
+    setCreatedClient(null);
     setExistingClientId('');
     setCompanyId('');
     setPickerOpen(false);
@@ -2167,7 +2171,8 @@ function ReceiptOrderCreateDrawer({ open, plan, clients = [], companies = [], on
   if (!open || !plan) return null;
 
   const chosenPassengers = plan.passengers.filter((passenger) => selectedPassengers[passenger.name]);
-  const selectedClient = clients.find((c) => String(c.id) === String(existingClientId));
+  const clientOptions = createdClient ? [createdClient, ...clients.filter(c => c.id !== createdClient.id)] : clients;
+  const selectedClient = clientOptions.find((c) => String(c.id) === String(existingClientId));
   const selectedCompany = companies.find((c) => String(c.id) === String(companyId));
 
   const routeText = plan.points.length
@@ -2178,8 +2183,8 @@ function ReceiptOrderCreateDrawer({ open, plan, clients = [], companies = [], on
     : 'Даты не распознаны';
 
   const submit = async () => {
-    if (clientMode === 'new' && !person.surname.trim()) {
-      toast('Укажите фамилию нового физлица', 'err');
+    if (clientMode === 'new') {
+      setPersonOpen(true);
       return;
     }
     if (clientMode === 'existing' && !existingClientId) {
@@ -2194,14 +2199,7 @@ function ReceiptOrderCreateDrawer({ open, plan, clients = [], companies = [], on
     try {
       const created = await onSubmit({
         clientMode,
-        person: clientMode === 'new' ? {
-          surname: person.surname.trim(),
-          given_name: person.givenName.trim(),
-          middle_name: person.middleName.trim(),
-          birth_date: receiptIsoDate(person.dob) || null,
-          phone: person.phone.trim(),
-          email: person.email.trim(),
-        } : null,
+        person: null,
         clientPersonId: clientMode === 'existing' ? existingClientId : null,
         companyId: clientMode === 'company' ? companyId : null,
         plan,
@@ -2216,7 +2214,7 @@ function ReceiptOrderCreateDrawer({ open, plan, clients = [], companies = [], on
   };
 
   return (
-    <Drawer open={open} onClose={() => onCancel(null)} title="Создание заказа по бланкам"
+    <><Drawer open={open} onClose={() => onCancel(null)} title="Создание заказа по бланкам"
       sub={`${plan.blankCount} ${plural(plan.blankCount, ['бланк', 'бланка', 'бланков'])} · услуги создадутся по квитанциям, искать ничего не нужно`}
       width="min(720px,96vw)" className="receipt-order-create-drawer"
       footer={<>
@@ -2252,10 +2250,12 @@ function ReceiptOrderCreateDrawer({ open, plan, clients = [], companies = [], on
           <label key={mode} className={'receipt-apply-scope-option' + (clientMode === mode ? ' is-active' : '')}
             onClick={() => {
               setClientMode(mode);
+              if (mode === 'new') setPersonOpen(true);
               if (mode === 'existing' || mode === 'company') setPickerOpen(true);
             }}>
             <span className="receipt-apply-scope-control"><Radio on={clientMode === mode} onChange={() => {
               setClientMode(mode);
+              if (mode === 'new') setPersonOpen(true);
               if (mode === 'existing' || mode === 'company') setPickerOpen(true);
             }} /></span>
             <span><b>{label}</b><small>{hint}</small></span>
@@ -2263,14 +2263,7 @@ function ReceiptOrderCreateDrawer({ open, plan, clients = [], companies = [], on
         ))}
       </div>
 
-      {clientMode === 'new' && <div className="receipt-form-grid receipt-order-person">
-        <Field label="Фамилия" required><Input value={person.surname} onChange={(e) => setPerson((s) => ({ ...s, surname: e.target.value }))} /></Field>
-        <Field label="Имя"><Input value={person.givenName} onChange={(e) => setPerson((s) => ({ ...s, givenName: e.target.value }))} /></Field>
-        <Field label="Отчество"><Input value={person.middleName} onChange={(e) => setPerson((s) => ({ ...s, middleName: e.target.value }))} /></Field>
-        <UFDateField label="Дата рождения" value={person.dob && person.dob !== '—' ? person.dob : null} onChange={(v) => setPerson((s) => ({ ...s, dob: v }))} placeholder="дд.мм.гггг" />
-        <Field label="Телефон"><Input value={person.phone} onChange={(e) => setPerson((s) => ({ ...s, phone: e.target.value }))} /></Field>
-        <Field label="Электронная почта"><Input value={person.email} onChange={(e) => setPerson((s) => ({ ...s, email: e.target.value }))} /></Field>
-      </div>}
+      {clientMode === 'new' && <Button variant="secondary" icon="plus" onClick={() => setPersonOpen(true)}>Добавить физлицо из бланка</Button>}
 
       {clientMode === 'existing' && <Field label="Клиент из базы">
         <button type="button" className="select unified-bind-field" onClick={() => setPickerOpen(true)}
@@ -2299,12 +2292,12 @@ function ReceiptOrderCreateDrawer({ open, plan, clients = [], companies = [], on
         modes={[clientMode === 'company' ? 'company' : 'person']}
         title={clientMode === 'company' ? 'Выбор юридического лица' : 'Выбор клиента из базы'}
         sub={clientMode === 'company' ? 'Выберите компанию из CRM для оформления заказа' : 'Выберите клиента из CRM для оформления заказа'}
-        clientOptions={clients}
+        clientOptions={clientOptions}
         companyOptions={companies}
         onClose={() => setPickerOpen(false)}
         onPick={(target) => {
           if (target.mode === 'person') {
-            const found = clients.find((c) => String(c.person_detail?.id || c.person || c.id) === String(target.id || target.client?.id) || (!target.id && c.name === target.client));
+            const found = clientOptions.find((c) => String(c.person_detail?.id || c.person || c.id) === String(target.id || target.client?.id) || (!target.id && c.name === target.client));
             setExistingClientId(found ? String(found.id) : (target.client?.id ? String(target.client.id) : target.client || ''));
           } else if (target.mode === 'company') {
             setCompanyId(String(target.company?.id || target.id || ''));
@@ -2331,7 +2324,7 @@ function ReceiptOrderCreateDrawer({ open, plan, clients = [], companies = [], on
       <small className="receipt-order-plan-note">
         Участники добавятся в заказ вместе с бланками: {chosenPassengers.length} из {plan.passengers.length}.
       </small>
-    </Drawer>
+    </Drawer><ClientCreateModal open={personOpen} defaults={personDefaults} title="Новое физлицо из бланка" onClose={() => setPersonOpen(false)} onCreated={client => { setCreatedClient(client); setExistingClientId(String(client.id)); setClientMode('existing'); }} /></>
   );
 }
 

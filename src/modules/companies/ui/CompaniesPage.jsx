@@ -5,7 +5,7 @@ import { ordersApi } from '../../orders/api.js';
 import { toUiOrder } from '../../orders/model.js';
 import { companiesApi } from '../api/companiesApi.js';
 import { clientsApi } from '../../clients/api.js';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Icon } from '../../../shared/icons/index.jsx';
 import { ActionMenu } from '../../../shared/ui/ActionMenu.jsx';
 import { Avatar } from '../../../shared/ui/Avatar.jsx';
@@ -40,8 +40,12 @@ import { citizenshipCode, personPayloadFromUnified } from '../../clients/index.j
 import { currencySymbol, formatMoney } from '../../../shared/lib/money.js';
 import { shortCode, shortCodeSearchable } from '../../../shared/lib/short-id.js';
 import { companyLogoUrl, loadCompanyLogos } from '../model/company-logo.js';
+import { savePersonDocuments } from '../../../shared/lib/person-documents.js';
+import { saveLoyaltyCards, validateLoyaltyCards } from '../../../shared/lib/loyalty.js';
 
 function EmployeeCreateDrawer({ open, departments, defaultDept, coName, initial, onClose, onCreate }) {
+  const savedPersonId = useRef(null);
+  useEffect(() => { savedPersonId.current = null; }, [open, initial?.id]);
   const toast = useToast();
   const mode = initial ? 'edit' : 'create';
   const base = initial ? ufFromClient(initial, 'employee')
@@ -49,7 +53,7 @@ function EmployeeCreateDrawer({ open, departments, defaultDept, coName, initial,
   const save = async (person, client) => {
     const dep = departments.find((d) => d.id === person.dept);
     try {
-      const emp = await onCreate({ person, client, initial });
+      const emp = await onCreate({ person, client, initial: initial || (savedPersonId.current ? { personId: savedPersonId.current } : null), onPersonSaved: id => { savedPersonId.current = id; } });
       toast('Сотрудник «' + emp.name + '» ' + (mode === 'edit' ? 'обновлён' : 'добавлен')
         + (dep && mode !== 'edit' ? ' в «' + dep.name + '»' : '')
         + (person.inPolicy && mode !== 'edit' ? ' · включён в тревел-политику' : ''), 'ok');
@@ -59,7 +63,7 @@ function EmployeeCreateDrawer({ open, departments, defaultDept, coName, initial,
     }
   };
   return (
-    <UnifiedPersonDrawer open={open} kind="employee" mode={mode} initial={base}
+    <UnifiedPersonDrawer open={open} kind="employee" showLoyalty mode={mode} initial={base}
       company={coName} departments={departments} onClose={onClose} onSave={save} />
   );
 }
@@ -254,8 +258,9 @@ function CompanyCard({ co, logoUrl, orders: allOrders = ORDERS, onBack, onOpenOr
     loadStaff(controller.signal);
     return () => controller.abort();
   }, [co.id]);
-  const addEmployee = async ({ person, initial }) => {
-    const personPayload = personPayloadFromUnified(person);
+  const addEmployee = async ({ person, initial, onPersonSaved = () => {} }) => {
+    validateLoyaltyCards(person.loyaltyCards);
+    const { documents, ...personPayload } = personPayloadFromUnified(person);
     let personId = initial?.personId || initial?.person || null;
     if (personId) {
       await clientsApi.updatePerson(personId, personPayload);
@@ -263,14 +268,18 @@ function CompanyCard({ co, logoUrl, orders: allOrders = ORDERS, onBack, onOpenOr
       const createdPerson = await clientsApi.createPerson(personPayload);
       personId = createdPerson.id;
     }
+    onPersonSaved(personId);
+    await savePersonDocuments(clientsApi, personId, documents);
+    await saveLoyaltyCards(clientsApi, personId, person.loyaltyCards);
     const employeePayload = {
       person: personId,
       department: person.dept || null,
       position: person.position || '',
       status: 'active',
     };
-    const saved = initial?.id
-      ? await companiesApi.updateCompanyEmployee(co.id, initial.id, employeePayload)
+    const existing = initial?.id ? initial : resultsOf(await companiesApi.companyEmployees(co.id)).find(row => String(row.person) === String(personId));
+    const saved = existing?.id
+      ? await companiesApi.updateCompanyEmployee(co.id, existing.id, employeePayload)
       : await companiesApi.createCompanyEmployee(co.id, employeePayload);
     const ui = toUiEmployee(saved);
     setStaff((current) => ({

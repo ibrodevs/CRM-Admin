@@ -16,12 +16,13 @@ test('four adults receive distinct real individual quotes and CRM assignments wi
  const useState=initial=>{const i=cursor++;if(!(i in cells))cells[i]=initial;return[cells[i],next=>cells[i]=typeof next==='function'?next(cells[i]):next];};
  const useRef=initial=>{const i=cursor++;return cells[i]||=( {current:initial} );};
  const useEffect=fn=>{const i=cursor++;if(!ran.has(i)){ran.add(i);effects.push(fn);}};
- const bindings={useState,useRef,useEffect,freeFlightDraft,freeFlightFareOptions,freeFlightLocalPassengers,searchFreeFlightOffers,liveFlightOffer,formatMoney:n=>String(n),resultsOf:p=>p.results||p,setTimeout:fn=>{fn();return 1;},clearTimeout(){},servicesApi:{async search(payload){criteria=payload.criteria;return{search_id:'individual'};},async searchStatus(){return{status:'completed'};},async offers(){return{count:4,results:raw};}},clientsApi:{async persons(){return{results:people};}},...Object.fromEntries(['StackPanel','Button','Field','Select','SearchBox','InfoNotice'].map(n=>[n,n]))};
+ const bindings={useState,useRef,useEffect,freeFlightDraft,freeFlightFareOptions,freeFlightLocalPassengers,searchFreeFlightOffers,liveFlightOffer,formatMoney:n=>String(n),resultsOf:p=>p.results||p,setTimeout:fn=>{fn();return 1;},clearTimeout(){},servicesApi:{async search(payload){criteria=payload.criteria;return{search_id:'individual'};},async searchStatus(){return{status:'completed'};},async offers(){return{count:4,results:raw};}},clientsApi:{async persons(){return{results:people};}},...Object.fromEntries(['SelectionSummary','StackPanel','Button','Field','Select','SearchBox','InfoNotice'].map(n=>[n,n]))};
  const source=readFileSync(new URL('../src/modules/services/flights/PassengerFaresPanel.jsx',import.meta.url),'utf8'),ast=babel.parseSync(source,{filename:'PassengerFaresPanel.jsx',presets:['next/babel'],configFile:false,babelrc:false}),fn=ast.program.body.find(n=>n.type==='ExportNamedDeclaration'&&n.declaration?.id?.name==='PassengerFaresPanel').declaration;
  const m=new Module(import.meta.filename);m.require=n=>n==='bindings'?bindings:require(n);m._compile(babel.transformSync(`import {${Object.keys(bindings)}} from 'bindings';${source.slice(fn.start,fn.end)};export {PassengerFaresPanel};`,{filename:'Panel.jsx',presets:['next/babel'],configFile:false,babelrc:false,envName:'test'}).code,import.meta.filename);
  const params={trip:'ow',from:'SVO',to:'LED',depDate:new Date('2026-12-01T00:00:00'),pax:{adt:4,chd:0,infNoSeat:0,infSeat:0},cabin:'Эконом'};
- const render=()=>{cursor=0;return m.exports.PassengerFaresPanel({offer:original,params,onClose(){},onAdd:value=>added=value});};
- render();effects.forEach(fn=>fn());await new Promise(r=>setImmediate(r));await new Promise(r=>setImmediate(r));
+ const render=(selectionMode='booking')=>{cursor=0;return m.exports.PassengerFaresPanel({selectionMode,offer:original,params,onClose(){},onAdd:value=>added=value});};
+ assert.equal(nodes(render().props.footer).find(n=>n.type==='SelectionSummary').props.amount,null,'unassigned quotes are not a free service');
+ effects.forEach(fn=>fn());await new Promise(r=>setImmediate(r));await new Promise(r=>setImmediate(r));
  assert.equal(criteria.passengers,1,'individual price must come from a new one-person search');
  for(let i=0;i<4;i++){
   let selects=nodes(render()).filter(n=>n.type==='Select');
@@ -30,7 +31,10 @@ test('four adults receive distinct real individual quotes and CRM assignments wi
   selects[i*2+1].props.onChange({target:{value:'offer-'+i}});
  }
  const footer=render().props.footer;
+ assert.equal(nodes(footer).find(n=>n.type==='SelectionSummary').props.amount,4600);
+ assert.equal(nodes(render('proposal').props.footer).find(n=>n.type==='Button').props.children,'Добавить в КП');
  const button=nodes(footer).find(n=>n.type==='Button');
+ assert.equal(button.props.children,'В подборку');
  assert.equal(button.props.disabled,false);button.props.onClick();
  assert.equal(added.length,4);
  assert.deepEqual(added.map(s=>s.cost),[1000,1100,1200,1300]);

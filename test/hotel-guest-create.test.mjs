@@ -91,3 +91,18 @@ test('HBPRO missing person data and documents produce actionable errors before a
   await assert.rejects(validateHotelBookingGuests([{ name: 'Анна', person: person.id }], { person: async () => ({ ...person, gender: '' }) }), /Укажите пол/);
   await assert.rejects(validateHotelBookingGuests([{ name: 'Анна', person: person.id }], { person: async () => person, personDocuments: async () => [] }, { documentRequired: true }), /действующий документ/);
 });
+
+test('a guest saved without a suitable document can be corrected and retried without a second person', async () => {
+  let saved, creates = 0, updates = 0;
+  const docs = [];
+  const api = {
+    createClient: async () => { creates++; return { person_detail: person }; },
+    updatePerson: async (id, body) => { updates++; assert.equal(id, person.id); return { ...person, ...body }; },
+    personDocuments: async () => docs,
+    addPersonDocument: async (id, body) => { const doc = { ...body, id: 'corrected-doc' }; docs.push(doc); return doc; },
+  };
+  await assert.rejects(persistHotelGuest({ payload, api, documentRequired: true, checkout: '2026-12-01', onPersonSaved: p => { saved = p; } }), /действующий документ/);
+  const guest = await persistHotelGuest({ payload: { ...payload, documents: [{ type: 'foreign_passport', number: 'QA123', expires_at: '2030-01-01' }] }, api, editPersonId: saved.id, documentRequired: true, checkout: '2026-12-01' });
+  assert.equal(creates, 1); assert.equal(updates, 1);
+  assert.equal(guest.bookingDocument, 'corrected-doc');
+});

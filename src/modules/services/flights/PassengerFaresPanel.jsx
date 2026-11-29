@@ -7,12 +7,13 @@ import { Field } from '../../../shared/ui/Field.jsx';
 import { Select } from '../../../shared/ui/Select.jsx';
 import { SearchBox } from '../../../shared/ui/SearchBox.jsx';
 import { InfoNotice } from '../../../shared/ui/InfoNotice.jsx';
+import { SelectionSummary } from '../../../shared/ui/SelectionSummary.jsx';
 import { resultsOf } from '../../../shared/api/client.js';
 import { freeFlightDraft, freeFlightFareOptions, freeFlightLocalPassengers, searchFreeFlightOffers } from './free-flight-search.js';
 import { liveFlightOffer } from './live-flight-offer.js';
 import { formatMoney } from '../../../shared/lib/money.js';
 
-export function PassengerFaresPanel({ offer, params, onClose, onAdd }) {
+export function PassengerFaresPanel({ offer, params, onClose, onAdd, selectionMode = 'booking' }) {
   const pax = freeFlightLocalPassengers(params.pax);
   const adultsOnly = pax.length > 0 && pax.every(p=>p.id.startsWith('adt-'));
   const [offers,setOffers]=useState([]),[assignments,setAssignments]=useState({}),[people,setPeople]=useState([]),[query,setQuery]=useState(''),[loading,setLoading]=useState(true),[error,setError]=useState('');
@@ -38,8 +39,8 @@ export function PassengerFaresPanel({ offer, params, onClose, onAdd }) {
   const valid=adultsOnly&&!loading&&chosen.every(row=>row.person&&row.offer)&&new Set(chosen.map(row=>row.person?.id)).size===pax.length;
   const total=chosen.reduce((sum,row)=>sum+(row.offer?row.offer.fare+row.offer.fee:0),0);
   return <StackPanel title="Тарифы по пассажирам" className="free-booking passenger-fares-panel" width="min(900px,96vw)" closeOnBackdrop onClose={onClose}
-    footer={<><div className="flight-fare-total"><span>Индивидуальные предложения</span><b>{formatMoney(total,offer.currency)}</b></div><Button disabled={!valid} onClick={()=>onAdd(chosen.map(row=>({...freeFlightDraft(row.offer,individual),flightPersonIds:[row.person.id],passengers:[{person:row.person.id,name:[row.person.surname,row.person.given_name,row.person.middle_name].filter(Boolean).join(' ')}]})))}>Добавить тарифы</Button></>}>
-    <InfoNotice>Каждому пассажиру — отдельное предложение и отдельная бронь в одном заказе. Цены рассчитываются поставщиком на одного взрослого и перепроверяются перед добавлением.</InfoNotice>
+    footer={<><SelectionSummary amount={chosen.length && chosen.every(row=>row.offer) ? total : null} currency={offer.currency} caption={`Итого · пассажиров: ${pax.length}`}>Индивидуальные предложения · бронь ещё не создана</SelectionSummary><Button disabled={!valid} onClick={()=>onAdd(chosen.map(row=>({...freeFlightDraft(row.offer,individual),flightPersonIds:[row.person.id],passengers:[{person:row.person.id,name:[row.person.surname,row.person.given_name,row.person.middle_name].filter(Boolean).join(' ')}]})))}>{selectionMode === 'proposal' ? 'Добавить в КП' : 'В подборку'}</Button></>}>
+    <InfoNotice>Каждому пассажиру — отдельное предложение. Добавление в {selectionMode === 'proposal' ? 'КП' : 'подборку'} не создаёт бронь. Цены рассчитываются поставщиком на одного взрослого и перепроверяются перед оформлением.</InfoNotice>
     {!adultsOnly ? <p>Для детей и младенцев нужен совместный расчёт со взрослым. Используйте общий тариф на семью: самостоятельная детская бронь не создаётся.</p> : <>
       <SearchBox value={query} onChange={setQuery} placeholder="Найти пассажира в картотеке" />
       {loading&&<p role="status">Получаем индивидуальные тарифы поставщика…</p>}

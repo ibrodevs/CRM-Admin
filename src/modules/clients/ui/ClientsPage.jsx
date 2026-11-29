@@ -175,7 +175,7 @@ function ClientCard({ c: c0, orders: allOrders = ORDERS, onBack, onOpenOrder, on
   );
 }
 
-function ClientCreateModal({ open, initial, onClose, onCreated, title, showRole = false, children }) {
+function ClientCreateModal({ open, initial, defaults, onClose, onCreated, title, showRole = false, children }) {
   const [savedProfile,setSavedProfile] = useState(null);
   useEffect(() => { if(open) setSavedProfile(null); },[open,initial?.profileId]);
   const toast = useToast();
@@ -212,7 +212,7 @@ function ClientCreateModal({ open, initial, onClose, onCreated, title, showRole 
     }
   };
   return (
-    <UnifiedPersonDrawer open={open} kind="person" title={title} showRole={showRole} showLoyalty mode={mode} initial={initial}
+    <UnifiedPersonDrawer open={open} kind="person" title={title} showRole={showRole} showLoyalty mode={mode} initial={initial || defaults}
       onClose={onClose} onSave={save}>{children}</UnifiedPersonDrawer>
   );
 }
