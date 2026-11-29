@@ -106,7 +106,8 @@ function ufToClient(p) {
 
 function ufValidatePerson(p) {
   const er = {};
-  if (!p.lastName.trim() && !p.firstName.trim()) er.name = 'Укажите фамилию и имя';
+  if (!String(p.lastName || '').trim()) er.lastName = 'Укажите фамилию';
+  if (!String(p.firstName || '').trim()) er.firstName = 'Укажите имя';
   if (p.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.email)) er.email = 'Некорректный e-mail';
   if (p.kind === 'employee' && !p.position.trim()) er.position = 'Укажите должность';
   return er;
@@ -265,7 +266,7 @@ function UnifiedPersonFields({ value, onChange, errors = {}, departments = [], s
       <div className="uf-person-section-head"><PanelSub style={{ marginTop: 0 }}>Личные данные</PanelSub>{showLatin && <Button variant="secondary" size="sm" title="Заполним пустые поля. Проверьте написание по документу гостя." onClick={() => onChange({ ...p, latLast: p.latLast || translit(p.lastName), latFirst: p.latFirst || translit(p.firstName), latMiddle: p.latMiddle || translit(p.middleName) })}>Заполнить латиницу</Button>}</div>
       <div className="form-grid">
         <Field label="Фамилия" required error={errors.lastName || errors.name}><Input value={p.lastName} onChange={(e) => set('lastName', e.target.value)} placeholder="Иванов" error={errors.lastName || errors.name} /></Field>
-        <Field label="Имя" required error={errors.firstName}><Input value={p.firstName} onChange={(e) => set('firstName', e.target.value)} placeholder="Иван" /></Field>
+        <Field label="Имя" required error={errors.firstName}><Input value={p.firstName} onChange={(e) => set('firstName', e.target.value)} placeholder="Иван" error={errors.firstName} /></Field>
         <Field label="Отчество"><Input value={p.middleName} onChange={(e) => set('middleName', e.target.value)} placeholder="Иванович" /></Field>
         {showLatin && <>
           <Field label="Фамилия латиницей" required={latinRequired} error={errors.latLast}><Input value={p.latLast || ''} onChange={(e) => set('latLast', e.target.value)} placeholder="IVANOV" /></Field>
