@@ -1,3 +1,5 @@
+import { LoyaltyProgramField } from '../../../shared/ui/LoyaltyProgramField.jsx';
+import { LOYALTY_PROGRAMS } from '../../../shared/lib/loyalty-programs.js';
 import { orderCustomerFromSelection } from '../model/customer-choice.js';
 import { RegistryWorkspace } from '../../../shared/drafts/RegistryWorkspace.jsx';
 import { UnifiedBindPicker } from '../../clients/index.js';
@@ -676,15 +678,6 @@ function DocumentPanel({ client, onClose, onSave }) {
 }
 
 
-const LOYALTY_PROGRAMS = [
-  { name: 'Аэрофлот Бонус',       type: 'Авиакомпания', popular: true },
-  { name: 'S7 Priority',          type: 'Авиакомпания', popular: true },
-  { name: 'Miles & More',         type: 'Авиакомпания', popular: true },
-  { name: 'Turkish Miles&Smiles', type: 'Авиакомпания', popular: true },
-  { name: 'РЖД Бонус',            type: 'Ж/Д' },
-  { name: 'Marriott Bonvoy',      type: 'Отель' },
-  { name: 'Accor ALL',            type: 'Отель' },
-];
 function BonusCardPanel({ client, onClose, onSave }) {
   const toast = useToast();
   const [number, setNumber] = useState('');
@@ -694,25 +687,13 @@ function BonusCardPanel({ client, onClose, onSave }) {
   const save = async () => {
     if (!program || !number.trim()) { toast('Выберите программу и укажите номер карты', 'err'); return; }
     setSaving(true);
-    try { await onSave({ program_type: { 'Авиакомпания': 'airline', 'Ж/Д': 'rail', 'Отель': 'hotel' }[program.type], provider: program.name, number: number.trim(), status: cardStatus || 'active', auto_apply: auto, metadata: { comment } }); }
+    try { await onSave({ program_type: program.program_type, provider: program.name, number: number.trim(), status: cardStatus || 'active', auto_apply: auto, metadata: { comment } }); }
     catch (error) { toast(error.message, 'err'); }
     finally { setSaving(false); }
   };
   const [program, setProgram] = useState(null);
-  const [open, setOpen] = useState(false);
   const [auto, setAuto] = useState(true);
   const [extra, setExtra] = useState(false);
-  const ref = useRef(null);
-  useEffect(() => {
-    const h = (e) => { if (ref.current && !containsFloatingTarget(ref.current, e.target)) setOpen(false); };
-    document.addEventListener('mousedown', h);
-    return () => document.removeEventListener('mousedown', h);
-  }, []);
-  const Logo = ({ p }) => (
-    <span style={{ width: 30, height: 30, flex: '0 0 30px', borderRadius: 8, background: 'var(--surface-2)', color: 'var(--blue)', fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      {p.name.slice(0, 2).toUpperCase()}
-    </span>
-  );
   return (
     <StackPanel title="Добавление бонусной карты" onClose={onClose}
       footer={<><Button variant="secondary" style={{ flex: 1 }} onClick={onClose}>Отмена</Button><Button style={{ flex: 1 }} icon="check" disabled={saving} onClick={save}>Сохранить карту</Button></>}>
@@ -721,28 +702,7 @@ function BonusCardPanel({ client, onClose, onSave }) {
       </div>
 
       <Field label="1. Программа лояльности">
-        <div style={{ position: 'relative' }} ref={ref}>
-          <div className="input" style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10 }} onClick={() => setOpen((o) => !o)}>
-            <span style={{ flex: 1, color: program ? 'var(--ink)' : 'var(--faint)' }}>{program ? program.name : 'Выберите программу лояльности'}</span>
-            <Icon name="chevDown" style={{ width: 18, height: 18, color: 'var(--muted-2)' }} />
-          </div>
-          {open && (
-            <FloatingPanel anchorRef={ref} onClose={() => setOpen(false)} className="dropdown scroll" maxHeight={280} style={{ padding: 6 }}>
-              <PanelSub style={{ margin: '6px 8px 4px' }}>Популярные программы</PanelSub>
-              {LOYALTY_PROGRAMS.filter((p) => p.popular).map((p) => (
-                <div key={p.name} className="dropdown-item" style={{ gap: 10 }} onClick={() => { setProgram(p); setOpen(false); }}>
-                  <Logo p={p} /><span style={{ flex: 1, fontWeight: 600 }}>{p.name}</span><Pill tone="blue">{p.type}</Pill>
-                </div>
-              ))}
-              <div className="dropdown-sep" />
-              {LOYALTY_PROGRAMS.filter((p) => !p.popular).map((p) => (
-                <div key={p.name} className="dropdown-item" style={{ gap: 10 }} onClick={() => { setProgram(p); setOpen(false); }}>
-                  <Logo p={p} /><span style={{ flex: 1, fontWeight: 600 }}>{p.name}</span><Pill tone="gray">{p.type}</Pill>
-                </div>
-              ))}
-            </FloatingPanel>
-          )}
-        </div>
+        <LoyaltyProgramField value={program?.name || ''} programType={program?.program_type || 'airline'} onChange={setProgram} />
       </Field>
 
       <Field label="2. Тип программы">

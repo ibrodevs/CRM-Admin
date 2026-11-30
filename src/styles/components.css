@@ -4589,3 +4589,19 @@ button.oc-fact:hover{border-color:#d3dbe8;background:#fff}
 .flight-fare-drawer .flight-fare-section-head h4{font-size:14px}
 .flight-fare-drawer .flight-fare-section-head span{font-size:12px}
 @container(max-width:620px){.flight-fare-drawer .flight-fare-selector{grid-template-columns:1fr}}
+
+/* Shared program selection for clients, guests and order passengers. */
+.loyalty-program-field{display:flex;align-items:center;gap:12px;width:100%;text-align:left;cursor:pointer}
+.loyalty-program-field>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.loyalty-program-field>svg{flex-shrink:0;width:18px;height:18px;color:var(--muted)}
+.loyalty-program-placeholder{color:var(--faint)}
+.loyalty-program-field:disabled{cursor:not-allowed}
+.loyalty-program-types{flex-wrap:wrap;gap:6px;margin:16px 0}
+.loyalty-program-types>.seg-btn{flex:1 1 auto;white-space:nowrap}
+.loyalty-program-category{margin:20px 0}
+.loyalty-program-category>h3{display:flex;gap:8px;align-items:center;font-size:14px;margin:0 0 10px}
+.loyalty-program-category>h3>span{font-size:12px;color:var(--muted);font-weight:400}
+.loyalty-program-drawer .entity-picker-row.is-selected{border-color:var(--blue);background:var(--blue-soft)}
+.loyalty-program-manual{border-top:1px solid var(--line);padding-top:16px;margin-top:16px}
+.loyalty-program-custom{display:grid;gap:14px;margin-top:14px}
+.loyalty-program-hint{color:var(--muted);font-size:14px;line-height:1.5}

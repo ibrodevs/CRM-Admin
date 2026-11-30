@@ -1,5 +1,6 @@
 import { EntityPicker } from './EntityPicker.jsx';
 import { CountryField } from '../../../shared/ui/CountryField.jsx';
+import { LoyaltyProgramField } from '../../../shared/ui/LoyaltyProgramField.jsx';
 import { COUNTRY_OPTIONS, countryName } from '../../../shared/lib/countries.js';
 import { useDraftState, useDraftControls } from '../../../shared/drafts/Drafts.jsx';
 import { clientsApi } from '../api/clientsApi.js';
@@ -339,7 +340,7 @@ function UnifiedPersonFields({ value, onChange, errors = {}, departments = [], s
         </>
       )}
 
-      {showLoyalty && <><PanelSub>Бонусные карты</PanelSub><div className="uf-doclist">{(p.loyaltyCards || []).map((card,index) => <div className="form-grid" key={card.id || index}><Field label="Программа"><Input disabled={!!card.id} value={card.provider || ''} maxLength={100} onChange={e => set('loyaltyCards',p.loyaltyCards.map((row,i)=>i===index?{...row,provider:e.target.value}:row))} /></Field><Field label="Номер карты"><Input disabled={!!card.id} value={card.number || ''} maxLength={64} onChange={e => set('loyaltyCards',p.loyaltyCards.map((row,i)=>i===index?{...row,number:e.target.value}:row))} /></Field><Button variant="secondary" size="sm" onClick={() => set('loyaltyCards',p.loyaltyCards.filter((_,i)=>i!==index))}>Убрать из формы</Button></div>)}<Button variant="secondary" size="sm" icon="plus" onClick={() => set('loyaltyCards',[...(p.loyaltyCards || []),{provider:'',number:'',program_type:'airline'}])}>Добавить бонусную карту</Button></div></>}
+      {showLoyalty && <><PanelSub>Бонусные карты</PanelSub><div className="uf-doclist">{(p.loyaltyCards || []).map((card,index) => <div className="form-grid" key={card.id || index}><Field label="Программа"><LoyaltyProgramField disabled={!!card.id} value={card.provider || ''} programType={card.program_type || 'airline'} onChange={program => set('loyaltyCards',p.loyaltyCards.map((row,i)=>i===index?{...row,provider:program.name,program_type:program.program_type}:row))} /></Field><Field label="Номер карты"><Input disabled={!!card.id} value={card.number || ''} maxLength={64} onChange={e => set('loyaltyCards',p.loyaltyCards.map((row,i)=>i===index?{...row,number:e.target.value}:row))} /></Field><Button variant="secondary" size="sm" onClick={() => set('loyaltyCards',p.loyaltyCards.filter((_,i)=>i!==index))}>Убрать из формы</Button></div>)}<Button variant="secondary" size="sm" icon="plus" onClick={() => set('loyaltyCards',[...(p.loyaltyCards || []),{provider:'',number:'',program_type:'airline'}])}>Добавить бонусную карту</Button></div></>}
       <PanelSub>Дополнительно <span style={{ textTransform: 'none', fontWeight: 400, color: 'var(--faint)' }}>(необязательно)</span></PanelSub>
       <textarea className="input" rows={3} placeholder="Комментарий" value={p.comment} onChange={(e) => set('comment', e.target.value)} style={{ resize: 'vertical', width: '100%' }} />
       </>}

@@ -115,7 +115,7 @@ test('shared date wrappers retain string formats, historical use and birth-date 
 test('a completed transport period permits same-day travel while hotels require another night', () => {
   for (const allowSameDay of [false, true]) {
     const chosen = [];
-    const picker = mount({ mode: 'range', minDate: today, requireComplete: true, allowSameDay, autoConfirm: true, onConfirm: (...dates) => chosen.push(dates) });
+    const picker = mount({ mode: 'range', minDate: today, startVal: today, requireComplete: true, allowSameDay, autoConfirm: true, onConfirm: (...dates) => chosen.push(dates) });
     picker.control('13 ноября 2026 г.').props.onClick();
     picker.control('13 ноября 2026 г.').props.onClick();
     assert.equal(chosen.length, allowSameDay ? 1 : 0);
