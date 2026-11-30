@@ -1165,7 +1165,9 @@ function KPCreateModal({ open, onClose, onCreated, orders = [] }) {
       setCreatedId(created.id);
       const workspace = await interactiveApi.get(created.id);
       await interactiveApi.save(created.id, workspace.version, { ...workspace.draft, title: title.trim() || route.trim() || 'Предложение поездки', recipient: (recipient || selected?.client || '').trim(), route: route.trim(), travel_start: ufDateIso(start), travel_end: ufDateIso(end), intro: note.trim(), currency, recipient_ref: recipientRef });
-      onCreated?.(toLegacyProposal(await proposalsApi.detail(created.id), selected ? [selected] : []), 'builder');
+      // The draft is already persisted. Open its constructor immediately;
+      // a redundant detail refresh must not strand the user in creation.
+      onCreated?.(toLegacyProposal(created, selected ? [selected] : []), 'builder');
       controls.clear(); onClose();
     } catch (error) { toast(error.message || 'Не удалось создать КП', 'err'); }
     finally { setBusy(false); }
