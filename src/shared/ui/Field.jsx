@@ -10,13 +10,13 @@ function normalizedFieldLabel(label) {
   return label;
 }
 
-function Field({ label, required, hint, error, children }) {
+function Field({ label, labelAction, required, hint, error, children }) {
   const id = useId();
   const safeLabel = normalizedFieldLabel(label);
   const controls = Children.map(children, (child) => isValidElement(child) && (typeof child.type !== 'string' || ['input', 'select', 'textarea'].includes(child.type)) ? cloneElement(child, { id: child.props.id || id, 'aria-label': child.props['aria-label'] || (typeof safeLabel === 'string' ? safeLabel : undefined) }) : child);
   return (
     <div className="field">
-      {safeLabel && <label className="label" htmlFor={id}>{translate(safeLabel)}{required && <span className="req"> *</span>}</label>}
+      {safeLabel && (labelAction ? <div className="field-heading"><label className="label" htmlFor={id}>{translate(safeLabel)}{required && <span className="req"> *</span>}</label>{labelAction}</div> : <label className="label" htmlFor={id}>{translate(safeLabel)}{required && <span className="req"> *</span>}</label>)}
       {hint && <div className="hint">{hint}</div>}
       {controls}
       {error && <div className="err-text"><Icon name="alertCircle" style={{ width: 14, height: 14 }} />{error}</div>}

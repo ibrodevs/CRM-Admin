@@ -49,6 +49,7 @@
 .pill-blue{background:var(--blue-soft);color:var(--blue-soft-text)}
 .pill-gray{background:var(--gray-bg);color:var(--gray-text)}
 .field{display:flex;flex-direction:column;gap:7px}
+.field-heading{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;min-width:0}
 .label{font-size:14px;font-weight:500;color:var(--body)}
 .label .req{color:var(--red-strong)}
 .hint{font-size:13px;color:var(--muted)}
