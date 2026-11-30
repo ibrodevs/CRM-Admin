@@ -13,8 +13,6 @@ import { ProposalRouteFields } from './ProposalRouteFields.jsx';
 import { proposalContext, readableServiceTitle, splitProposalRoute } from '../model/presentation.js';
 import { InteractiveProposal } from './InteractiveProposal.jsx';
 import { PageActionProvider, PageActions } from '../../../shared/ui/PageActions.jsx';
-import { RegistryStats } from '../../../shared/ui/RegistryStats.jsx';
-import { SearchToolbar } from '../../../shared/ui/SearchToolbar.jsx';
 import { SectionInfo } from '../../../shared/ui/SectionInfo.jsx';
 import { useState, useEffect, useRef } from 'react';
 import { BrandMark, ChannelIcon, Icon } from '../../../shared/icons/index.jsx';
@@ -1490,20 +1488,14 @@ function OffersRegistry({ onOpenOrder, intent, onConsume, initialProposals = [],
   const STATS = [['Всего', counts()], ['Ссылка создана', counts('Отправлено клиенту')], ['На согласовании', counts('На согласовании')], ['Согласовано', counts('Согласовано')]];
 
   return (
-    <RegistryWorkspace route="offers" extraEntries={proposalDraftEntries(proposals, setEditTarget)} renderToolbar={({ tabs, view }) => view === 'drafts' ? tabs : (
-      <RegistryStats className="proposal-registry-controls" renderToolbar={summaryButton => (
-        <SearchToolbar className="proposal-registry-toolbar">
-          {tabs}
-          {summaryButton}
+    <RegistryWorkspace route="offers" extraEntries={proposalDraftEntries(proposals, setEditTarget)} stats={<div className="grid-4">
+          {STATS.map(([l, v]) => (<div className="stat-card" key={l}><div className="s-label">{l}</div><div className="s-value">{v}</div></div>))}
+        </div>} toolbarItems={<>
+
+
           <FilterChip label="Статус" value={fStatus} onChange={setFStatus} options={KP_STATUS_FLOW} />
           <SearchBox value={q} onChange={setQ} placeholder="Поиск: № КП, клиент, заказ…" />
-        </SearchToolbar>
-      )}>
-        <div className="grid-4">
-          {STATS.map(([l, v]) => (<div className="stat-card" key={l}><div className="s-label">{l}</div><div className="s-value">{v}</div></div>))}
-        </div>
-      </RegistryStats>
-    )}><div className="fade-in proposals-registry">
+        </>}><div className="fade-in proposals-registry">
       <PageActions><Button icon="plus" onClick={() => setCreateOpen(true)}>Создать КП</Button></PageActions>
       <section className="section-workspace" aria-label="Рабочая область списка"><div className="table-card">
         {rows.length ? (

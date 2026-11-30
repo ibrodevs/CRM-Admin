@@ -12,7 +12,7 @@ function AppShell({ route, onNavigate, onLogout, role, user, topbar, overlays, c
       <main className="main scroll">
         {topbar}
         <DraftSaveWarning />
-        {['dashboard','offers','receipts','orders'].includes(route.split('/')[0]) ? children : <RegistryWorkspace key={route} route={route}>{children}</RegistryWorkspace>}
+        {['dashboard','offers','receipts','orders','clients','companies','suppliers','returns','flights','rail','transfers','buses','tours','notifications','finance','documents'].includes(route.split('/')[0]) ? children : <RegistryWorkspace key={route} route={route}>{children}</RegistryWorkspace>}
       </main>
       {overlays}
     </div>

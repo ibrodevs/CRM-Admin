@@ -1,6 +1,5 @@
+import { RegistryWorkspace } from '../../../shared/drafts/RegistryWorkspace.jsx';
 import { PageActionProvider, PageActions } from '../../../shared/ui/PageActions.jsx';
-import { RegistryStats } from '../../../shared/ui/RegistryStats.jsx';
-import { SearchToolbar } from '../../../shared/ui/SearchToolbar.jsx';
 import { ReturnQuoteDrawer } from './ReturnQuoteDrawer.jsx';
 import { participantsForService, validateManualQuote } from '../model/request-context.js';
 import { SectionInfo } from '../../../shared/ui/SectionInfo.jsx';
@@ -678,17 +677,17 @@ function ReturnsModule({ scopeOrder, onOpenOrder, compact, order, initialCases, 
 
   return (
     <div className="fade-in">
-      <RegistryStats><div className="grid-4" style={{ marginBottom: 22 }}>
-        {STATS.map(([l, v]) => (<div className="stat-card" key={l}><div className="s-label">{l}</div><div className="s-value">{v}</div></div>))}
-      </div></RegistryStats>
+
       <PageActions><Button icon="plus" onClick={() => setNewOpen(true)}>Новый запрос</Button></PageActions>
-      <SearchToolbar>
+      <RegistryWorkspace route="returns" stats={<><div className="grid-4" style={{ marginBottom: 22 }}>
+        {STATS.map(([l, v]) => (<div className="stat-card" key={l}><div className="s-label">{l}</div><div className="s-value">{v}</div></div>))}
+      </div></>} toolbarItems={<>
         <SearchBox value={q} onChange={setQ} placeholder="Поиск: №, заказ, клиент…" style={{ width: 260 }} />
         <FilterChip label="Тип" value={fType} onChange={setFType} options={Object.keys(RETURN_TYPE)} />
         <FilterChip label="Статус" value={fStatus} onChange={setFStatus} options={Object.keys(RETURN_STATUS)} />
         <div style={{ flex: 1 }} />
 
-      </SearchToolbar>
+      </>}>
 
       {sel.length > 0 && (
         <div className="cmp-tray" style={{ position: 'static', marginBottom: 16, marginTop: 0 }}>
@@ -738,6 +737,8 @@ function ReturnsModule({ scopeOrder, onOpenOrder, compact, order, initialCases, 
         ) : <EmptyState icon="refund" title="Операций не найдено" sub="Измените фильтры или создайте запрос" />}
       </div></section>
       <NewReturnModal open={newOpen} order={order} services={availableServices} participants={participants} preset={initialNew} onClose={closeNew} onCreate={createOp} />
+
+      </RegistryWorkspace>
     </div>
   );
 }

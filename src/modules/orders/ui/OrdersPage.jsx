@@ -1,7 +1,6 @@
 import { orderCustomerFromSelection } from '../model/customer-choice.js';
 import { RegistryWorkspace } from '../../../shared/drafts/RegistryWorkspace.jsx';
 import { UnifiedBindPicker } from '../../clients/index.js';
-import { SearchToolbar } from '../../../shared/ui/SearchToolbar.jsx';
 import { useDraftState, useDraftControls, DraftScope } from '../../../shared/drafts/Drafts.jsx';
 import { FloatingPanel, containsFloatingTarget } from '../../../shared/ui/FloatingPanel.jsx';
 import { Select } from '../../../shared/ui/Select.jsx';
@@ -921,9 +920,7 @@ function OrdersList({ orders, onOpen, onCreate, onNavigate, currentUser }) {
         <Button variant="secondary" icon="docs" onClick={createAndSendProposal}>Сформировать КП</Button>
         <Button variant="primary" icon="plus" onClick={onCreate}>Добавить заказ</Button>
       </Topbar>
-      <div className="content"><RegistryWorkspace route="orders" completed onViewChange={value => {setRegistryView(value);setVisibleCount(PAGE_SIZE);setSelected(null);}}>
-
-        <SearchToolbar className="orders-filters" >
+      <div className="content"><RegistryWorkspace route="orders" toolbarClassName="orders-filters" completed onViewChange={value => {setRegistryView(value);setVisibleCount(PAGE_SIZE);setSelected(null);}} toolbarItems={<>
           <FilterChip label={`Все доступные · ${orders.length}`} allLabel={`Все доступные · ${orders.length}`} title="Доступно по роли и назначено вам" icon="chev"
             options={[{ value: 'mine', label: `Назначены мне · ${ownOrders}` }]} value={assignment === 'mine' ? 'mine' : ''} onChange={(value) => setAssignment(value || 'all')} />
 
@@ -933,7 +930,9 @@ function OrdersList({ orders, onOpen, onCreate, onNavigate, currentUser }) {
           <FilterChip label="Тип услуги" icon="chev" options={Object.keys(SERVICE_TYPE)} value={filters.service} onChange={(v) => setFilters((f) => ({ ...f, service: v }))} />
           <div className="topbar-spacer" />
           <SearchBox value={search} onChange={setSearch} style={{ width: 280 }} />
-        </SearchToolbar>
+        </>}>
+
+
 
         <section className="section-workspace" aria-label="Рабочая область списка"><div className="table-card">
           <table className="tbl orders-registry">

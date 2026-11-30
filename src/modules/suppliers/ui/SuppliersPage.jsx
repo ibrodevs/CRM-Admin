@@ -1,4 +1,4 @@
-import { SearchToolbar } from '../../../shared/ui/SearchToolbar.jsx';
+import { RegistryWorkspace } from '../../../shared/drafts/RegistryWorkspace.jsx';
 import { Statistics, Statistic } from '../../../shared/ui/Statistics.jsx';
 import { SectionInfo } from '../../../shared/ui/SectionInfo.jsx';
 import { InfoNotice } from '../../../shared/ui/InfoNotice.jsx';
@@ -1534,13 +1534,13 @@ function SuppliersPage({ intent, onConsume, suppliers, addSupplier, onNavigate, 
       </Topbar>
       <div className="content">
         <SectionInfo section="suppliers" />
-        <SearchToolbar>
+        <RegistryWorkspace route="suppliers" toolbarItems={<>
           <FilterChip label="Типы поставщиков" options={SUPPLIER_TYPES} value={filters.supType} onChange={(v) => setFilters((f) => ({ ...f, supType: v }))} />
           <FilterChip label="Статусы" options={Object.keys(SUPPLIER_STATUS)} value={filters.status} onChange={(v) => setFilters((f) => ({ ...f, status: v }))} />
           <FilterChip label="Типы услуг" options={SUP_SERVICE_KINDS} value={filters.service} onChange={(v) => setFilters((f) => ({ ...f, service: v }))} />
           <div className="topbar-spacer" />
           <SearchBox value={search} onChange={setSearch} style={{ width: 280 }} />
-        </SearchToolbar>
+        </>}>
         <section className="section-workspace" aria-label="Рабочая область списка"><div className="table-card">
           <table className="tbl">
             <thead>
@@ -1574,6 +1574,7 @@ function SuppliersPage({ intent, onConsume, suppliers, addSupplier, onNavigate, 
           <Pagination page={page} pages={pages} onPage={setPage} />
         </div></section>
 
+        </RegistryWorkspace>
       </div>
 
       <SupplierAddDrawer open={addOpen} onClose={() => setAddOpen(false)} onCreated={addSupplier} />

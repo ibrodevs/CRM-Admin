@@ -1,5 +1,4 @@
-import { RegistryStats } from '../../../shared/ui/RegistryStats.jsx';
-import { SearchToolbar } from '../../../shared/ui/SearchToolbar.jsx';
+import { RegistryWorkspace } from '../../../shared/drafts/RegistryWorkspace.jsx';
 import { SectionInfo } from '../../../shared/ui/SectionInfo.jsx';
 import { ordersApi } from '../../orders/api.js';
 import { toUiOrder } from '../../orders/model.js';
@@ -561,11 +560,11 @@ function CompaniesPage({ initialCompanies = [], orders = [], onCompaniesChange, 
       <NewOrgDrawer open={createOpen} onClose={() => setCreateOpen(false)} onCreated={createCompany} onLogoUploaded={applyLogo} />
       <div className="content fade-in">
         <SectionInfo section="companies" />
-        <RegistryStats><div className="grid-4" style={{ marginBottom: 22 }}>{STATS.map(([l, v]) => (<div className="stat-card" key={l}><div className="s-label">{l}</div><div className="s-value">{v}</div></div>))}</div></RegistryStats>
-        <SearchToolbar>
+
+        <RegistryWorkspace route="companies" stats={<><div className="grid-4" style={{ marginBottom: 22 }}>{STATS.map(([l, v]) => (<div className="stat-card" key={l}><div className="s-label">{l}</div><div className="s-value">{v}</div></div>))}</div></>} toolbarItems={<>
           <SearchBox value={q} onChange={setQ} placeholder="Поиск: название, ИНН, директор…" style={{ width: 300 }} />
           <FilterChip label="Статус" value={fStatus} onChange={setFStatus} options={Object.keys(COMPANY_STATUS)} />
-        </SearchToolbar>
+        </>}>
         <section className="section-workspace" aria-label="Рабочая область списка"><div className="table-card">
           {rows.length ? (
             <table className="tbl">
@@ -597,6 +596,8 @@ function CompaniesPage({ initialCompanies = [], orders = [], onCompaniesChange, 
             </table>
           ) : <EmptyState icon="building" title="Компаний не найдено" />}
         </div></section>
+
+      </RegistryWorkspace>
 
       </div>
     </>

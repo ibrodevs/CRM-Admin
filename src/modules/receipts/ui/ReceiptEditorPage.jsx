@@ -3,7 +3,6 @@ import { RegistryWorkspace } from '../../../shared/drafts/RegistryWorkspace.jsx'
 import { useAuth } from '../../../shared/auth/auth-context.jsx';
 import { DraftWorkspaceList } from '../../../shared/drafts/Drafts.jsx';
 import { DraftCloseDialog } from '../../../shared/ui/DraftCloseDialog.jsx';
-import { SearchToolbar } from '../../../shared/ui/SearchToolbar.jsx';
 import { SectionInfo } from '../../../shared/ui/SectionInfo.jsx';
 import { serviceFeeApi } from '../../finance/api.js';
 import React from 'react';
@@ -4419,19 +4418,19 @@ function ReceiptEditorPage({ intent, onConsume, documents = [], orders = [], ser
           setImporting(true);
         }}>Импорт документов</Button>
       </Topbar>
-      <div className="content"><RegistryWorkspace route="receipts" extraEntries={[
+      <div className="content"><SectionInfo section="receipts" />
+        <RegistryWorkspace route="receipts" extraEntries={[
           ...importDrafts.map(draft => ({ id: `receipt-import/${draft.id}`, title: receiptImportDraftTitle(draft), stage: 'form', services: ['Импорт документов'], count: draft.files?.length || 0, savedAt: draft.savedAt, onContinue: () => continueImportDraft(draft.id), onDelete: () => clearImportDraft(draft.id) })),
           ...all.filter(document => document.isReceiptDraft).map(document => ({ id: `receipt/${document.id}`, title: document.name || document.no, stage: 'form', services: [document.editorType], savedAt: new Date(document.updated_at || document.date || Date.now()).getTime(), onContinue: () => { editDirty.current = false; setEdit(document); }, onDelete: () => removeReceipt(document) })),
-        ]}>
-        <SectionInfo section="receipts" />
-
-        <div className="fade-in">
-          <SearchToolbar>
+        ]} toolbarItems={<>
             <div style={{ flex: 1 }} />
             <SearchBox value={q} onChange={setQ} placeholder="Документ, участник, маршрут…" style={{ width: 280 }} />
 
 
-          </SearchToolbar>
+          </>}>
+
+        <div className="fade-in">
+
 
 
 

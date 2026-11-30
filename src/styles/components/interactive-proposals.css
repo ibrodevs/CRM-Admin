@@ -24,14 +24,6 @@
 .proposals-registry{display:flex;flex-direction:column;gap:20px;min-width:0}
 .proposals-registry>.registry-stats,.proposals-registry>.workspace-search-toolbar{margin:0}
 .proposals-registry>.workspace-search-toolbar{align-items:center}
-.proposal-registry-controls{container:proposal-registry / inline-size}
-.proposal-registry-toolbar{align-items:center;gap:12px;margin:0;grid-template-columns:minmax(0,1fr)}
-.proposal-registry-toolbar>.workspace-search-controls{gap:12px}
-.proposal-registry-toolbar .registry-view-tabs{margin:0;flex-shrink:0;height:48px;box-sizing:border-box}
-.proposal-registry-toolbar .registry-view-tabs .seg-btn{padding:8px 12px}
-.proposal-registry-toolbar .workspace-search-controls>.btn{padding-inline:14px;white-space:nowrap}
-@container proposal-registry (min-width:900px){.proposal-registry-toolbar{grid-template-columns:max-content minmax(220px,1fr)}.proposal-registry-toolbar>.workspace-search-controls{flex-wrap:nowrap}.proposal-registry-toolbar>.workspace-search-query{grid-row:1;grid-column:2;max-width:340px}}
-@container proposal-registry (max-width:480px){.proposal-registry-toolbar>.workspace-search-controls{gap:10px}.proposal-registry-toolbar .registry-view-tabs{flex-basis:100%}}
 
 .kp-context-card{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;padding:18px 20px;border:1px solid var(--kp-line);border-radius:14px;background:var(--surface)}
 .kp-context-card>div,.kp-publication-state,.kp-public-context,.kp-publish-summary{display:grid;gap:6px;min-width:0}

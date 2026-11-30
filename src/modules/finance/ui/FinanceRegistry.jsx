@@ -1,5 +1,4 @@
-import { RegistryStats } from '../../../shared/ui/RegistryStats.jsx';
-import { SearchToolbar } from '../../../shared/ui/SearchToolbar.jsx';
+import { RegistryWorkspace } from '../../../shared/drafts/RegistryWorkspace.jsx';
 import { Statistics, Statistic } from '../../../shared/ui/Statistics.jsx';
 import React from 'react';
 import { useState } from 'react';
@@ -170,11 +169,6 @@ function FinanceRegistry({ scopeOrder, onOpenOp, initialOps }) {
 
   return (
     <div className="fade-in">
-      {!scopeOrder && (
-        <RegistryStats><div className="grid-4" style={{ marginBottom: 22 }}>
-          {STATS.map((s) => (<div className="stat-card" key={s.l}><div className="s-label">{s.l}</div><div className="s-value" style={s.tone === 'red' ? { color: 'var(--red)' } : s.tone === 'teal' ? { color: 'var(--teal)' } : null}>{s.v}</div></div>))}
-        </div></RegistryStats>
-      )}
       {scopeOrder && (() => {
 
         const curs = [...new Set(ops.map((o) => o.currency))];
@@ -196,12 +190,14 @@ function FinanceRegistry({ scopeOrder, onOpenOp, initialOps }) {
           </div>
         );
       })()}
-      <SearchToolbar>
+      <RegistryWorkspace route={scopeOrder ? null : "finance"} stats={!scopeOrder && <><div className="grid-4" style={{ marginBottom: 22 }}>
+          {STATS.map((s) => (<div className="stat-card" key={s.l}><div className="s-label">{s.l}</div><div className="s-value" style={s.tone === 'red' ? { color: 'var(--red)' } : s.tone === 'teal' ? { color: 'var(--teal)' } : null}>{s.v}</div></div>))}
+        </div></>} toolbarItems={<>
         <Tabs tabs={TABS} value={tab} onChange={setTab} />
         <div style={{ flex: 1 }} />
         <SearchBox value={q} onChange={setQ} placeholder="Поиск: №, заказ…" style={{ width: 230 }} />
         <FilterChip label="Источник" value={fSource} onChange={setFSource} options={['Авиа', 'Гостиница', 'Трансфер', 'ЖД', 'Группа']} />
-      </SearchToolbar>
+      </>}>
       <section className="section-workspace" aria-label="Рабочая область списка"><div className="table-card">
         {rows.length ? (
           <table className="tbl">
@@ -232,6 +228,7 @@ function FinanceRegistry({ scopeOrder, onOpenOp, initialOps }) {
         ) : <EmptyState icon="finance" title="Операций не найдено" />}
       </div></section>
       {card && <FinanceOpCard op={card} onClose={() => setCard(null)} onChange={updateOp} />}
+      </RegistryWorkspace>
     </div>
   );
 }

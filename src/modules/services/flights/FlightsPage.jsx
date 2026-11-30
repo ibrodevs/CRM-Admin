@@ -1,7 +1,6 @@
+import { RegistryWorkspace } from '../../../shared/drafts/RegistryWorkspace.jsx';
 import { liveFlightLeg, liveFlightOffer } from './live-flight-offer.js';
 import { countryCode } from '../../../shared/lib/countries.js';
-import { RegistryStats } from '../../../shared/ui/RegistryStats.jsx';
-import { SearchToolbar } from '../../../shared/ui/SearchToolbar.jsx';
 import { useDraftState, useRecentLocations } from '../../../shared/drafts/Drafts.jsx';
 import { PassengerPickerField } from '../search/PassengerPickerField.jsx';
 import { validateFreeFlightSearch, searchFreeFlightOffers } from './free-flight-search.js';
@@ -2276,22 +2275,22 @@ function FlightsRegistry({ onNew, onOpen, onFormKp, onReturn, liveRows = [] }) {
 
   return (
     <div className="fade-in">
-      <RegistryStats><div className="grid-4" style={{ marginBottom: 22 }}>
+
+
+      <RegistryWorkspace route="flights" stats={<><div className="grid-4" style={{ marginBottom: 22 }}>
         {AIR_STATS.map((s, index) => ({ ...s, value: [liveRows.filter((r) => ['Забронировано', 'Согласование'].includes(r.status)).length, liveRows.filter((r) => r.status === 'Забронировано').length, liveRows.filter((r) => r.status === 'Согласование').length, liveRows.filter((r) => r.status === 'Возврат').length][index] || 0 })).map((s) => (
           <div className="stat-card" key={s.label}>
             <div className="s-label">{s.label}</div>
             <div className="s-value" style={s.tone === 'red' ? { color: 'var(--red)' } : null}>{s.value}</div>
           </div>
         ))}
-      </div></RegistryStats>
-
-      <SearchToolbar>
+      </div></>} toolbarItems={<>
         <Tabs tabs={TABS} value={tab} onChange={setTab} />
         <div style={{ flex: 1 }} />
         <SearchBox value={q} onChange={setQ} placeholder="Поиск: №, маршрут, PNR…" style={{ width: 260 }} />
         <FilterChip label="Поставщик" value={fSup} onChange={setFSup}
           options={[...new Set(liveRows.map((r) => r.supplier))]} />
-      </SearchToolbar>
+      </>}>
 
       <section className="section-workspace" aria-label="Список авиаперелётов"><div className="table-card">
         {rows.length ? (
@@ -2327,6 +2326,8 @@ function FlightsRegistry({ onNew, onOpen, onFormKp, onReturn, liveRows = [] }) {
           </table>
         ) : <EmptyState icon="plane" title="Авиауслуг не найдено" sub="Создайте новый поиск или измените фильтры" />}
       </div></section>
+
+      </RegistryWorkspace>
     </div>
   );
 }

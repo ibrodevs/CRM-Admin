@@ -28,3 +28,17 @@ test('registry search keeps its value and handler in a separate trailing column,
     assert.equal(tree.props.role, 'search');
   }
 });
+
+test('nested list controls keep search in its own column and preserve filter handlers', () => {
+  let status = '';
+  const search = React.createElement(SearchBox, { value: 'ORD-123', onChange: () => {} });
+  const filter = React.createElement('button', { onClick: () => { status = 'active'; } }, 'Статус');
+  const items = React.createElement(React.Fragment, null, filter, React.createElement(React.Fragment, null, search));
+  const tree = mod.exports.SearchToolbar({ children: [React.createElement('div', { role: 'tablist' }, 'Список / Черновики'), items] });
+  const [controls, query] = tree.props.children;
+  assert.equal(controls.props.children.length, 2);
+  assert.equal(query.props.children.length, 1);
+  assert.equal(query.props.children[0].props.value, 'ORD-123');
+  controls.props.children[1].props.onClick();
+  assert.equal(status, 'active');
+});

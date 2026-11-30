@@ -1,3 +1,4 @@
+import { RegistryWorkspace } from '../../../shared/drafts/RegistryWorkspace.jsx';
 import { PageActionProvider, PageActions } from '../../../shared/ui/PageActions.jsx';
 import { serviceSummary } from '../../../shared/lib/service-presentation.js';
 import { SectionInfo } from '../../../shared/ui/SectionInfo.jsx';
@@ -12,7 +13,6 @@ import { Field } from '../../../shared/ui/Field.jsx';
 import { Input } from '../../../shared/ui/Input.jsx';
 import { Pill } from '../../../shared/ui/Pill.jsx';
 import { SearchBox } from '../../../shared/ui/SearchBox.jsx';
-import { SearchToolbar } from '../../../shared/ui/SearchToolbar.jsx';
 import { Select } from '../../../shared/ui/Select.jsx';
 import { Tabs } from '../../../shared/ui/Tabs.jsx';
 import { plural } from '../../../shared/ui/plural.js';
@@ -674,11 +674,11 @@ function DocCenter({ scopeOrder, participants, services, onOpenDoc, initialDocum
   return (
     <div className="fade-in">
       <PageActions><Button icon="plus" onClick={() => setUploadFor({})}>Загрузить</Button></PageActions>
-      <SearchToolbar className="documents-toolbar" label="Поиск и фильтры документов">
+      <RegistryWorkspace route={scopeOrder ? null : "documents"} toolbarClassName="documents-toolbar" toolbarLabel="Поиск и фильтры документов" toolbarItems={<>
         <SearchBox value={q} onChange={setQ} placeholder={view === 'byType' ? 'Поиск документа…' : 'Поиск пассажира или документа…'} />
         <Select aria-label="Статус документов" value={fStatus} onChange={(event) => setFStatus(event.target.value)} options={[{ value: '', label: 'Все статусы' }, ...Object.keys(DOC_STATUS2).map((status) => ({ value: status, label: status }))]} />
 
-      </SearchToolbar>
+      </>}>
 
       <div className={scopeOrder ? 'order-document-workspace' : 'documents-content section-workspace'}>
       <div className="documents-view-switch">
@@ -801,6 +801,7 @@ function DocCenter({ scopeOrder, participants, services, onOpenDoc, initialDocum
       <ReceiptBrandDocumentDrawer open={!!receiptBrand} type={receiptBrand?.editorType} draft={receiptBrand?.parsed}
         originalUrl={receiptBrand?.originalUrl} sourceOriginalUrl={receiptBrand?.sourceOriginalUrl}
         onClose={() => setReceiptBrand(null)} />
+      </RegistryWorkspace>
     </div>
   );
 }

@@ -1,8 +1,8 @@
+import { RegistryWorkspace } from '../../../shared/drafts/RegistryWorkspace.jsx';
 import { ClientCreateModal } from '../../clients/index.js';
 import { SelectionSummary } from '../../../shared/ui/SelectionSummary.jsx';
 import { OfferSearchExtras, TransferSearchExtras } from '../search/SearchExtras.jsx';
 import { offerSearchExtras } from '../search/search-extras.js';
-import { SearchToolbar } from '../../../shared/ui/SearchToolbar.jsx';
 import { useDraftState } from '../../../shared/drafts/Drafts.jsx';
 import { PassengerCountField } from '../search/PassengerPickerField.jsx';
 import { PassengerCompositionField } from '../search/PassengerCompositionField.jsx';
@@ -1863,10 +1863,10 @@ function ServiceFlow({ routeKey, searchIntent, onConsumeSearch }) {
         <SectionInfo section={routeKey} />
         {view === 'registry' && (
           <div className="fade-in">
-            <SearchToolbar>
+            <RegistryWorkspace route={routeKey} toolbarItems={<>
               <SearchBox value={q} onChange={setQ} placeholder="Поиск: №, маршрут, заказ…" style={{ width: 280 }} />
               <FilterChip label="Статус" value={fStatus} onChange={setFStatus} options={[...new Set(liveRegistry.map((r) => r.status))]} />
-            </SearchToolbar>
+            </>}>
             <div className="table-card">
               {rows.length ? (
                 <table className="tbl">
@@ -1889,6 +1889,7 @@ function ServiceFlow({ routeKey, searchIntent, onConsumeSearch }) {
                 </table>
               ) : <EmptyState icon={k.icon} title="Услуг не найдено" sub="Создайте новый поиск или измените фильтры" />}
             </div>
+            </RegistryWorkspace>
           </div>
         )}
 

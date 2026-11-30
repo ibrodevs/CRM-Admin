@@ -1,9 +1,10 @@
-import { Children, cloneElement, isValidElement } from 'react';
+import { Children, Fragment, cloneElement, isValidElement } from 'react';
 import { SearchBox } from './SearchBox.jsx';
 
 // Registry filters always precede a separate, consistently sized search field.
 export function SearchToolbar({ children, label = 'Поиск и фильтры', className = '', style }) {
-  const items = Children.toArray(children);
+  const flatten = nodes => Children.toArray(nodes).flatMap(child => isValidElement(child) && child.type === Fragment ? flatten(child.props.children) : [child]);
+  const items = flatten(children);
   const searches = items.filter((child) => isValidElement(child) && child.type === SearchBox);
   const controls = items.filter((child) => !searches.includes(child) && !(isValidElement(child) && child.type === 'div' && !child.props.children && (child.props.className === 'topbar-spacer' || child.props.style?.flex === 1)));
   return <div className={'workspace-search-toolbar' + (className ? ' ' + className : '')} role="search" aria-label={label} style={{ marginBottom: style?.marginBottom }}>

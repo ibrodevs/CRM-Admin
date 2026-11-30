@@ -1,6 +1,5 @@
 import { RegistryWorkspace } from '../../../shared/drafts/RegistryWorkspace.jsx';
 import { useDraftState, DraftScope } from '../../../shared/drafts/Drafts.jsx';
-import { SearchToolbar } from '../../../shared/ui/SearchToolbar.jsx';
 import { SectionInfo } from '../../../shared/ui/SectionInfo.jsx';
 import { matchesOrderSearch, orderAssignedTo } from '../model/order-search.js';
 import { useEffect, useState } from 'react';
@@ -155,9 +154,7 @@ function OrdersMultiSelectList({ orders, onOpen, onCreate, onNavigate, currentUs
 
       <div className="content">
         <SectionInfo section="orders" />
-        <RegistryWorkspace route="orders" completed onViewChange={value => { setRegistryView(value); setVisibleCount(PAGE_SIZE); setSelectedIds(new Set()); }}>
-
-        <SearchToolbar className="orders-filters" >
+        <RegistryWorkspace route="orders" toolbarClassName="orders-filters" completed onViewChange={value => { setRegistryView(value); setVisibleCount(PAGE_SIZE); setSelectedIds(new Set()); }} toolbarItems={<>
           <FilterChip label={`Все доступные · ${orders.length}`} allLabel={`Все доступные · ${orders.length}`} title="Доступно по роли и назначено вам" icon="chev"
             options={[{ value: 'mine', label: `Назначены мне · ${ownOrders}` }]} value={assignment === 'mine' ? 'mine' : ''} onChange={(value) => setAssignment(value || 'all')} />
 
@@ -168,7 +165,9 @@ function OrdersMultiSelectList({ orders, onOpen, onCreate, onNavigate, currentUs
           <div className="topbar-spacer" />
           <SearchBox value={search} onChange={setSearch} style={{ width: 280 }} />
 
-        </SearchToolbar>
+        </>}>
+
+
 
           {selectedCount > 0 && (
             <div role="status" aria-live="polite" style={{

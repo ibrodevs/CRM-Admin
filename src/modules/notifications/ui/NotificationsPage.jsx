@@ -1,6 +1,6 @@
+import { RegistryWorkspace } from '../../../shared/drafts/RegistryWorkspace.jsx';
 import { notificationPresentation } from '../../../shared/lib/notification-presentation.js';
 import { PageActionProvider, PageActions } from '../../../shared/ui/PageActions.jsx';
-import { RegistryStats } from '../../../shared/ui/RegistryStats.jsx';
 import { SearchToolbar } from '../../../shared/ui/SearchToolbar.jsx';
 import { SectionInfo } from '../../../shared/ui/SectionInfo.jsx';
 import { useState, useEffect } from 'react';
@@ -251,18 +251,14 @@ function NotificationsCenter({ notifications = [], orders = [], onChange, onNavi
   return (
     <div className={`fade-in notifications-center${compact ? ' is-compact' : ''}`}>
 
-      {!compact && (
-        <RegistryStats><div className="grid-4" style={{ marginBottom: 22 }}>
+      <RegistryWorkspace route={compact ? null : "notifications"} toolbarClassName="notification-search-toolbar" stats={!compact && <><div className="grid-4" style={{ marginBottom: 22 }}>
           {STATS.map((s) => (<div className="stat-card" key={s.l}><div className="s-label">{s.l}</div><div className="s-value" style={s.tone === 'red' && s.v ? { color: 'var(--red)' } : null}>{s.v}</div></div>))}
-        </div></RegistryStats>
-      )}
-
-      <Tabs tabs={TABS} value={tab} onChange={setTab} />
-      <SearchToolbar className="notification-search-toolbar">
+        </div></>} toolbarItems={<>
+        <Tabs tabs={TABS} value={tab} onChange={setTab} />
         <SearchBox value={q} onChange={setQ} placeholder="Поиск уведомлений" />
         <div className={`notification-filter${fPrio ? ' is-active' : ''}`}><FilterChip label="Приоритет" value={fPrio} onChange={setFPrio} options={Object.keys(NOTIF_PRIORITY)} /></div>
         <div className={`notification-filter${fSource ? ' is-active' : ''}`}><FilterChip label="Источник" value={fSource} onChange={setFSource} options={Object.keys(NOTIF_SOURCE)} /></div>
-      </SearchToolbar>
+      </>}>
 
       <Actions className={compact ? 'notification-drawer-actions' : undefined}>
         <Button variant="secondary" icon="check" onClick={async () => { try { await notificationsApi.readAll(); commit((l) => l.map((n) => ({ ...n, read: true }))); toast('Все отмечены прочитанными', 'ok'); } catch (error) { toast(error.message, 'err'); } }}>Прочитать все</Button>
@@ -279,6 +275,7 @@ function NotificationsCenter({ notifications = [], orders = [], onChange, onNavi
       </section>
       <NotifSettingsDrawer open={setOpen} onClose={() => setSetOpen(false)} />
       <ErrorCodesDrawer open={errOpen !== null} focusCode={errOpen} onClose={() => setErrOpen(null)} />
+      </RegistryWorkspace>
     </div>
   );
 }

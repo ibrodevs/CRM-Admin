@@ -1,6 +1,6 @@
+import { RegistryWorkspace } from '../../../shared/drafts/RegistryWorkspace.jsx';
 import { UnifiedBindPicker } from '../../clients/index.js';
 import { PageActionProvider, PageActions } from '../../../shared/ui/PageActions.jsx';
-import { SearchToolbar } from '../../../shared/ui/SearchToolbar.jsx';
 import { Statistics, Statistic } from '../../../shared/ui/Statistics.jsx';
 import { SectionInfo } from '../../../shared/ui/SectionInfo.jsx';
 import { useState, useEffect, useMemo, useCallback } from 'react';
@@ -624,13 +624,13 @@ function FinPayments({ payments = [], obligations = [], onPaymentCreated, onPaym
   return (
     <div className="fade-in fin-view">
       <PageActions><Button icon="plus" onClick={() => setCreating(true)}>Новый платёж</Button></PageActions>
-      <SearchToolbar>
+      <RegistryWorkspace route="finance" toolbarItems={<>
         <Tabs tabs={[{ key: 'all', label: 'Все' }, { key: 'in', label: 'Входящие' }, { key: 'out', label: 'Исходящие' }]} value={dir} onChange={setDir} />
         <SearchBox value={q} onChange={setQ} placeholder="Поиск: №, контрагент, заказ, назначение" style={{ flex: '1 1 260px', minWidth: 0 }} />
 
         <FilterChip label="Статус" value={status} onChange={setStatus} options={Object.keys(FIN_PAY_STATUS)} />
 
-      </SearchToolbar>
+      </>}>
       {!list.length ? <EmptyState icon="finance" title="Платежей не найдено" /> : <div className="table-card fin-table-wrap">
         <table className="tbl fin-payments-table">
           <thead><tr><th>№</th><th>Дата</th><th>Направление</th><th>Контрагент</th><th>Заказ</th><th>Назначение</th><th style={{ textAlign: 'right' }}>Сумма</th><th>Статус</th></tr></thead>
@@ -662,6 +662,7 @@ function FinPayments({ payments = [], obligations = [], onPaymentCreated, onPaym
       <NewPaymentDrawer open={creating} onClose={() => setCreating(false)} clientRows={clientRows} supplierRows={supplierRows} orderRows={orderRows} onCreate={async (p) => {
         return onPaymentCreated(p);
       }} />
+      </RegistryWorkspace>
     </div>
   );
 }
@@ -1024,7 +1025,7 @@ function FinSettlements({ counterparties = [], receipts = [], meta }) {
 
   return (
     <div className="fade-in">
-      <SearchToolbar>
+      <RegistryWorkspace route="finance" toolbarItems={<>
         <Tabs tabs={[{ key: 'client', label: 'Клиенты' }, { key: 'supplier', label: 'Поставщики' }]} value={type} onChange={setType} />
         <SearchBox value={q} onChange={setQ} placeholder="Поиск по контрагенту или заказу" style={{ minWidth: 260 }} />
         <button type="button" onClick={() => setOnlyOverdue((value) => !value)}
@@ -1033,7 +1034,7 @@ function FinSettlements({ counterparties = [], receipts = [], meta }) {
         </button>
         <div style={{ flex: 1 }} />
         <span style={{ fontSize: 12.5, color: 'var(--muted)' }}>Найдено: <b>{list.length}</b> · задолженность: <b style={{ color: 'var(--amber)' }}>{debtText}</b></span>
-      </SearchToolbar>
+      </>}>
 
       {!list.length ? <EmptyState icon="finance" title="Взаиморасчётов не найдено" /> : (
         <div className="table-card">
@@ -1075,6 +1076,7 @@ function FinSettlements({ counterparties = [], receipts = [], meta }) {
         </div>
       )}
       {open && <FinCounterpartyDrawer cp={open} meta={meta} onClose={() => setOpen(null)} />}
+      </RegistryWorkspace>
     </div>
   );
 }

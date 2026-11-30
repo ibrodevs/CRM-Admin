@@ -1,11 +1,10 @@
+import { RegistryWorkspace } from '../../../shared/drafts/RegistryWorkspace.jsx';
 import { saveLoyaltyCards, validateLoyaltyCards } from '../../../shared/lib/loyalty.js';
 import { countryCode } from '../../../shared/lib/countries.js';
 import { clientRegistry, filterClientRegistry } from '../model/client-registry.js';
 import { companiesApi } from '../../companies/api.js';
 import { toUiCompany } from '../../companies/model.js';
 import { resultsOf } from '../../../shared/api/client.js';
-import { RegistryStats } from '../../../shared/ui/RegistryStats.jsx';
-import { SearchToolbar } from '../../../shared/ui/SearchToolbar.jsx';
 import { useDraftState } from '../../../shared/drafts/Drafts.jsx';
 import { SectionInfo } from '../../../shared/ui/SectionInfo.jsx';
 import { ordersApi } from '../../orders/api.js';
@@ -261,12 +260,12 @@ function ClientsPage({ initialClients = [], orders = [], onClientsChange, onOpen
       <Topbar title="Клиенты"><div className="topbar-spacer" /><Button icon="plus" onClick={() => setCreateOpen(true)}>Добавить клиента</Button></Topbar>
       <div className="content fade-in">
         <SectionInfo section="clients" />
-        <RegistryStats><div className="grid-4" style={{ marginBottom: 22 }}>{STATS.map(([l, v]) => (<div className="stat-card" key={l}><div className="s-label">{l}</div><div className="s-value">{v}</div></div>))}</div></RegistryStats>
-        <SearchToolbar>
+
+        <RegistryWorkspace route="clients" stats={<><div className="grid-4" style={{ marginBottom: 22 }}>{STATS.map(([l, v]) => (<div className="stat-card" key={l}><div className="s-label">{l}</div><div className="s-value">{v}</div></div>))}</div></>} toolbarItems={<>
           <SearchBox value={q} onChange={setQ} placeholder="Имя, компания, ИНН, телефон, ID…" style={{ width: 280 }} />
           <FilterChip label="Тип клиента" value={fType} onChange={setFType} options={[{ value: 'individual', label: 'Физлица' }, { value: 'legal', label: 'Юрлица' }]} />
           <FilterChip label="Статус" value={fStatus} onChange={setFStatus} options={Object.keys(CLIENT_STATUS)} />
-        </SearchToolbar>
+        </>}>
         {fType !== 'individual' && companiesLoading && <p role="status">Загрузка юридических лиц…</p>}
         {fType !== 'individual' && companiesError && <div role="alert"><p>{companiesError}</p><Button variant="secondary" onClick={() => setRetry((n) => n + 1)}>Повторить загрузку</Button></div>}
         <section className="section-workspace" aria-label="Рабочая область списка"><div className="table-card">
@@ -288,6 +287,8 @@ function ClientsPage({ initialClients = [], orders = [], onClientsChange, onOpen
             </table>
           ) : <EmptyState icon="user" title="Клиентов не найдено" />}
         </div></section>
+
+      </RegistryWorkspace>
 
       </div>
       <ClientCreateModal open={createOpen} onClose={() => setCreateOpen(false)} onCreated={addClient} />
