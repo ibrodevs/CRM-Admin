@@ -1490,17 +1490,21 @@ function OffersRegistry({ onOpenOrder, intent, onConsume, initialProposals = [],
   const STATS = [['Всего', counts()], ['Ссылка создана', counts('Отправлено клиенту')], ['На согласовании', counts('На согласовании')], ['Согласовано', counts('Согласовано')]];
 
   return (
-    <RegistryWorkspace route="offers" extraEntries={proposalDraftEntries(proposals, setEditTarget)}><div className="fade-in proposals-registry">
-      <RegistryStats><div className="grid-4" style={{ marginBottom: 22 }}>
-        {STATS.map(([l, v]) => (<div className="stat-card" key={l}><div className="s-label">{l}</div><div className="s-value">{v}</div></div>))}
-      </div></RegistryStats>
+    <RegistryWorkspace route="offers" extraEntries={proposalDraftEntries(proposals, setEditTarget)} renderToolbar={({ tabs, view }) => view === 'drafts' ? tabs : (
+      <RegistryStats className="proposal-registry-controls" renderToolbar={summaryButton => (
+        <SearchToolbar className="proposal-registry-toolbar">
+          {tabs}
+          {summaryButton}
+          <FilterChip label="Статус" value={fStatus} onChange={setFStatus} options={KP_STATUS_FLOW} />
+          <SearchBox value={q} onChange={setQ} placeholder="Поиск: № КП, клиент, заказ…" />
+        </SearchToolbar>
+      )}>
+        <div className="grid-4">
+          {STATS.map(([l, v]) => (<div className="stat-card" key={l}><div className="s-label">{l}</div><div className="s-value">{v}</div></div>))}
+        </div>
+      </RegistryStats>
+    )}><div className="fade-in proposals-registry">
       <PageActions><Button icon="plus" onClick={() => setCreateOpen(true)}>Создать КП</Button></PageActions>
-      <SearchToolbar>
-        <SearchBox value={q} onChange={setQ} placeholder="Поиск: № КП, клиент, заказ…" style={{ width: 300 }} />
-        <FilterChip label="Статус" value={fStatus} onChange={setFStatus} options={KP_STATUS_FLOW} />
-        <div style={{ flex: 1 }} />
-
-      </SearchToolbar>
       <section className="section-workspace" aria-label="Рабочая область списка"><div className="table-card">
         {rows.length ? (
           <table className="tbl">
