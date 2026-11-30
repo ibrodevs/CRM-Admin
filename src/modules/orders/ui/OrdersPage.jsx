@@ -3,6 +3,7 @@ import { RegistryWorkspace } from '../../../shared/drafts/RegistryWorkspace.jsx'
 import { UnifiedBindPicker } from '../../clients/index.js';
 import { useDraftState, useDraftControls, DraftScope } from '../../../shared/drafts/Drafts.jsx';
 import { FloatingPanel, containsFloatingTarget } from '../../../shared/ui/FloatingPanel.jsx';
+import { useOverlayLayer, useOverlayZIndex, overlayBackdropClose } from '../../../shared/ui/Overlays.jsx';
 import { Select } from '../../../shared/ui/Select.jsx';
 import { InfoNotice } from '../../../shared/ui/InfoNotice.jsx';
 import { matchesOrderSearch, orderAssignedTo } from '../model/order-search.js';
@@ -321,6 +322,8 @@ function OceSec({ n, title, children }) {
 }
 
 function OrderCreateModal({ open, onClose, onCreated, initialGroup = false, initialCustomer = null, clientOptions = [], companyOptions = [], draftScope = null, submitLabel = 'Найти услуги' }) {
+  useOverlayLayer(open, onClose);
+  const zIndex = useOverlayZIndex(open);
   const scope = draftScope || `OrderCreateModal/${initialCustomer?.id || 'new'}/${initialGroup}`;
   const saved = useDraftControls(scope);
   const toast = useToast();
@@ -378,14 +381,6 @@ function OrderCreateModal({ open, onClose, onCreated, initialGroup = false, init
     setSelClients(initialCustomer?.kind === 'person' ? availableClients.filter((client) => String(client.id) === String(initialCustomer.id)) : firstClient ? [firstClient] : []); setCompany(initialCustomer?.kind === 'company' ? availableCompanies.find((company) => String(company.id) === String(initialCustomer.id)) || null : firstCompany); setCompanyQuery(''); setCompanyOpen(false); setEmployees([]); setCreating(false);
     setTrip('rt'); setPts(['', '']); setPtNames({}); setDepDate(null); setRetDate(null); setSvc({}); setIsGroup(initialGroup);
     setCityPick(null); setDocFor(null); setBonusFor(null); setEmpPick(false);
-  }, [open]);
-
-
-  useEffect(() => {
-    if (!open) return;
-    const h = (e) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', h);
-    return () => window.removeEventListener('keydown', h);
   }, [open]);
 
 
@@ -484,8 +479,8 @@ function OrderCreateModal({ open, onClose, onCreated, initialGroup = false, init
 
   const orderCreateNode = (
     <>
-      <div className="drawer-overlay order-create-overlay" style={{ display: 'flex', justifyContent: 'flex-end' }}
-        onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="drawer-overlay order-create-overlay" style={{ display: 'flex', justifyContent: 'flex-end', zIndex }}
+        onMouseDown={(e) => overlayBackdropClose(e, onClose)}>
         <div className="scroll" style={{ background: 'var(--surface)', width: 'min(640px, 60vw)', height: '100%',
           overflow: 'auto', boxShadow: 'var(--shadow-modal)', animation: 'slidein .26s cubic-bezier(.2,.9,.3,1)',
           display: 'flex', flexDirection: 'column' }}>
