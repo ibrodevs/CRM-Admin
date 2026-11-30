@@ -921,6 +921,7 @@ function OrdersList({ orders, onOpen, onCreate, onNavigate, currentUser }) {
         <Button variant="primary" icon="plus" onClick={onCreate}>Добавить заказ</Button>
       </Topbar>
       <div className="content"><RegistryWorkspace route="orders" toolbarClassName="orders-filters" completed onViewChange={value => {setRegistryView(value);setVisibleCount(PAGE_SIZE);setSelected(null);}} toolbarItems={<>
+          <div className="orders-filter-group" role="group" aria-label="Фильтры заказов">
           <FilterChip label={`Все доступные · ${orders.length}`} allLabel={`Все доступные · ${orders.length}`} title="Доступно по роли и назначено вам" icon="chev"
             options={[{ value: 'mine', label: `Назначены мне · ${ownOrders}` }]} value={assignment === 'mine' ? 'mine' : ''} onChange={(value) => setAssignment(value || 'all')} />
 
@@ -928,7 +929,7 @@ function OrdersList({ orders, onOpen, onCreate, onNavigate, currentUser }) {
           <FilterChip label="Заказчик" icon="chev" options={[...new Set(orders.map((order) => order.client).filter(Boolean))]} value={filters.client} onChange={(v) => setSearch(v === '' ? '' : v)} />
           <FilterChip label="Тип заявки" icon="chev" options={REQUEST_TYPE} value={filters.requestType} onChange={(v) => setFilters((f) => ({ ...f, requestType: v }))} />
           <FilterChip label="Тип услуги" icon="chev" options={Object.keys(SERVICE_TYPE)} value={filters.service} onChange={(v) => setFilters((f) => ({ ...f, service: v }))} />
-          <div className="topbar-spacer" />
+          </div>
           <SearchBox value={search} onChange={setSearch} style={{ width: 280 }} />
         </>}>
 

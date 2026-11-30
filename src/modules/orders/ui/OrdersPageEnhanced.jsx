@@ -155,6 +155,7 @@ function OrdersMultiSelectList({ orders, onOpen, onCreate, onNavigate, currentUs
       <div className="content">
         <SectionInfo section="orders" />
         <RegistryWorkspace route="orders" toolbarClassName="orders-filters" completed onViewChange={value => { setRegistryView(value); setVisibleCount(PAGE_SIZE); setSelectedIds(new Set()); }} toolbarItems={<>
+          <div className="orders-filter-group" role="group" aria-label="Фильтры заказов">
           <FilterChip label={`Все доступные · ${orders.length}`} allLabel={`Все доступные · ${orders.length}`} title="Доступно по роли и назначено вам" icon="chev"
             options={[{ value: 'mine', label: `Назначены мне · ${ownOrders}` }]} value={assignment === 'mine' ? 'mine' : ''} onChange={(value) => setAssignment(value || 'all')} />
 
@@ -162,7 +163,7 @@ function OrdersMultiSelectList({ orders, onOpen, onCreate, onNavigate, currentUs
           <FilterChip label="Заказчик" icon="chev" options={[...new Set(orders.map((order) => order.client).filter(Boolean))]} value="" onChange={(v) => setSearch(v === '' ? '' : v)} />
           <FilterChip label="Тип заявки" icon="chev" options={requestTypeOptions} value={filters.requestType} onChange={(v) => setFilters((f) => ({ ...f, requestType: v }))} />
           <FilterChip label="Тип услуги" icon="chev" options={serviceOptions} value={filters.service} onChange={(v) => setFilters((f) => ({ ...f, service: v }))} />
-          <div className="topbar-spacer" />
+          </div>
           <SearchBox value={search} onChange={setSearch} style={{ width: 280 }} />
 
         </>}>
