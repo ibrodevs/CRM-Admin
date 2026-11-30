@@ -4550,6 +4550,23 @@ button.oc-fact:hover{border-color:#d3dbe8;background:#fff}
 
 .selection-summary{display:grid;gap:3px;min-width:0;margin-right:auto;line-height:1.3}.selection-summary>span,.selection-summary>small{font-size:12px;color:var(--muted)}.selection-summary>strong{font-size:21px;color:var(--ink);font-variant-numeric:tabular-nums;font-weight:700}
 
+/* Notifications: keep navigation, summary and search above wrapping view filters. */
+.registry-list-toolbar.notification-search-toolbar{grid-template-columns:max-content max-content minmax(220px,1fr);align-items:center;gap:12px}
+.registry-list-toolbar.notification-search-toolbar>.workspace-search-controls{display:contents}
+.registry-list-toolbar.notification-search-toolbar .registry-view-tabs{grid-row:1;grid-column:1;height:auto;min-height:48px;flex-wrap:wrap}
+.registry-list-toolbar.notification-search-toolbar>.workspace-search-controls>.btn{grid-row:1;grid-column:2;justify-self:start}
+.registry-list-toolbar.notification-search-toolbar>.workspace-search-query{grid-row:1;grid-column:3;max-width:340px}
+.notification-toolbar-filters{display:flex;align-items:center;flex-wrap:wrap;gap:10px;grid-row:2;grid-column:1/-1;min-width:0}
+.notification-toolbar-filters>.tabs{display:flex;flex-wrap:wrap;max-width:100%;gap:8px;margin:0;overflow:visible}
+.notification-toolbar-filters>.tabs>.tab{min-height:40px;height:auto;white-space:normal;overflow-wrap:anywhere}
+.notification-toolbar-filters .notification-filter{max-width:100%}
+.notification-toolbar-filters .notification-filter .chip{height:auto;min-height:40px;white-space:normal;overflow-wrap:anywhere;text-align:left}
+@container registry-controls (max-width:800px){.registry-list-toolbar.notification-search-toolbar{grid-template-columns:minmax(0,1fr) max-content}.registry-list-toolbar.notification-search-toolbar>.workspace-search-query{grid-row:2;grid-column:1/-1;max-width:100%}.notification-toolbar-filters{grid-row:3}}
+@container registry-controls (max-width:480px){.registry-list-toolbar.notification-search-toolbar{grid-template-columns:minmax(0,1fr)}.registry-list-toolbar.notification-search-toolbar .registry-view-tabs{width:100%;flex-basis:auto}.registry-list-toolbar.notification-search-toolbar .registry-view-tabs .seg-btn{flex:1 1 auto}.registry-list-toolbar.notification-search-toolbar>.workspace-search-controls>.btn{grid-row:2;grid-column:1}.registry-list-toolbar.notification-search-toolbar>.workspace-search-query{grid-row:3}.notification-toolbar-filters{grid-row:4}}
+.notifications-center.is-compact .registry-list-toolbar.notification-search-toolbar{grid-template-columns:minmax(0,1fr)}
+.notifications-center.is-compact .registry-list-toolbar.notification-search-toolbar>.workspace-search-query{grid-row:1;grid-column:1;max-width:100%}
+.notifications-center.is-compact .notification-toolbar-filters{grid-row:2}
+
 .uf-person-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:16px 0 10px}.uf-person-section-head .panel-sub{margin:0}
 
 /* Keep route, class, tariff and actions visible together in the flight workspace. */

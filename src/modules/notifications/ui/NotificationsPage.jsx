@@ -254,10 +254,12 @@ function NotificationsCenter({ notifications = [], orders = [], onChange, onNavi
       <RegistryWorkspace route={compact ? null : "notifications"} toolbarClassName="notification-search-toolbar" stats={!compact && <><div className="grid-4" style={{ marginBottom: 22 }}>
           {STATS.map((s) => (<div className="stat-card" key={s.l}><div className="s-label">{s.l}</div><div className="s-value" style={s.tone === 'red' && s.v ? { color: 'var(--red)' } : null}>{s.v}</div></div>))}
         </div></>} toolbarItems={<>
-        <Tabs tabs={TABS} value={tab} onChange={setTab} />
         <SearchBox value={q} onChange={setQ} placeholder="Поиск уведомлений" />
+        <div className="notification-toolbar-filters" role="group" aria-label="Фильтры уведомлений">
+        <Tabs tabs={TABS} value={tab} onChange={setTab} />
         <div className={`notification-filter${fPrio ? ' is-active' : ''}`}><FilterChip label="Приоритет" value={fPrio} onChange={setFPrio} options={Object.keys(NOTIF_PRIORITY)} /></div>
         <div className={`notification-filter${fSource ? ' is-active' : ''}`}><FilterChip label="Источник" value={fSource} onChange={setFSource} options={Object.keys(NOTIF_SOURCE)} /></div>
+        </div>
       </>}>
 
       <Actions className={compact ? 'notification-drawer-actions' : undefined}>
