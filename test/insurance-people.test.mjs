@@ -35,48 +35,40 @@ test('insured CRM people attach to an order using existing participants and crea
   assert.deepEqual(added, [{ order: 'order', person: 'new', role: 'passenger' }]);
 });
 
-function harness(fail = false) {
-  const values = [], dependencies = [], effects = [];
-  let cursor = 0, calls = 0;
-  const props = { open: true, travellers: [{ birth_date: null }], onClose() {}, onChange: (rows) => { props.travellers = rows; } };
-  const react = { ...require('react'), useState: (initial) => { const i = cursor++; if (!(i in values)) values[i] = initial; return [values[i], (next) => { values[i] = typeof next === 'function' ? next(values[i]) : next; }]; }, useEffect: (effect, deps) => { const i = cursor++; if (!dependencies[i] || deps.some((value, j) => value !== dependencies[i][j])) { dependencies[i] = deps; effects.push(effect); } } };
-  const mod = new Module(import.meta.filename);
-  mod.require = (name) => name === 'react' ? react : name.includes('clients/api') ? { clientsApi: { async persons() { calls++; if (fail) throw new Error('Нет доступа к картотеке'); return { results: Array.from({ length: 12 }, (_, i) => ({ id: `person-${i}`, full_name: `Иванов Пётр ${i}`, birth_date: i === 0 ? '1990-03-15' : null, phone: `+799900000${i}`, email: `person${i}@example.test` })) }; } } }
-    : name.includes('insurance-search.js') ? { insurancePerson, addInsurancePerson } : name.includes('client.js') ? { resultsOf: (data) => data.results || data }
-    : name.includes('Overlays') ? { Drawer: 'Drawer' } : name.includes('DateFields') ? { DateField: 'DateField' } : name.includes('icons') ? { Icon: 'Icon' }
-    : Object.fromEntries(['Button', 'Input', 'Field', 'SearchBox'].map((key) => [key, key]))[name.split('/').at(-1).replace('.jsx', '')] ? { [name.split('/').at(-1).replace('.jsx', '')]: name.split('/').at(-1).replace('.jsx', '') } : require(name);
-  mod._compile(babel.transformSync(readFileSync(new URL('../src/modules/services/insurance/InsuranceTravellersDrawer.jsx', import.meta.url), 'utf8'), { filename: 'InsuranceTravellersDrawer.jsx', presets: ['next/babel'], configFile: false, babelrc: false, envName: 'test' }).code, import.meta.filename);
-  return { render: () => { cursor = 0; return nodes(mod.exports.InsuranceTravellersDrawer(props)); }, async load() { effects.splice(0).forEach((effect) => effect()); await new Promise(setImmediate); }, props, calls: () => calls };
+function harness() {
+  const values=[];let cursor=0;
+  const props={open:true,travellers:[{birth_date:null}],onClose(){},onChange:rows=>{props.travellers=rows;}};
+  const mod=new Module(import.meta.filename);
+  mod.require=name=>name==='react'?{...require('react'),useState:initial=>{const i=cursor++;if(!(i in values))values[i]=initial;return[values[i],next=>values[i]=typeof next==='function'?next(values[i]):next];}}
+    :name.includes('clients/index')?{PeoplePickerDrawer:'PeoplePickerDrawer'}:name.includes('insurance-search.js')?{addInsurancePerson}
+    :name.includes('Overlays')?{Drawer:'Drawer'}:name.includes('DateFields')?{DateField:'DateField'}:name.includes('icons')?{Icon:'Icon'}
+    :Object.fromEntries(['Button','Input','Field'].map(key=>[key,key]))[name.split('/').at(-1).replace('.jsx','')]?{[name.split('/').at(-1).replace('.jsx','')]:name.split('/').at(-1).replace('.jsx','')}:require(name);
+  mod._compile(babel.transformSync(readFileSync(new URL('../src/modules/services/insurance/InsuranceTravellersDrawer.jsx',import.meta.url),'utf8'),{filename:'InsuranceTravellersDrawer.jsx',presets:['next/babel'],configFile:false,babelrc:false,envName:'test'}).code,import.meta.filename);
+  return{props,render:()=>{cursor=0;return nodes(mod.exports.InsuranceTravellersDrawer(props));}};
 }
 
-test('cart search paginates, selects DOB, blocks duplicates and retains identity when DOB is corrected', async () => {
-  const h = harness(); let tree = h.render(); await h.load(); assert.equal(h.calls(), 0);
-  tree.find((node) => node.type === 'Button' && node.props.children === 'Из картотеки').props.onClick();
-  h.render(); await h.load(); tree = h.render();
-  const options = () => tree.filter((node) => node.props.className === 'insurance-person-option');
-  assert.equal(options().length, 8);
-  options()[0].props.onClick(); tree = h.render();
-  assert.equal(h.props.travellers.length, 1);
-  assert.equal(h.props.travellers[0].birth_date, '1990-03-15');
-  assert.equal(options()[0].props.disabled, true);
-  tree.find((node) => node.type === 'DateField').props.onChange('1991-04-16'); tree = h.render();
-  assert.equal(h.props.travellers[0].person_id, 'person-0');
-  assert.equal(h.props.travellers[0].name, 'Иванов Пётр 0');
-  tree.find((node) => node.type === 'SearchBox').props.onChange('person11@example.test'); tree = h.render();
-  assert.equal(options().length, 1); assert.match(content(options()[0]), /Пётр 11/);
-  options()[0].props.onClick(); tree = h.render();
-  assert.equal(h.props.travellers.length, 2);
-  assert.match(content(tree), /Укажите дату рождения для расчёта/);
-  tree.find((node) => node.type === 'Button' && node.props.children === 'Ввести вручную').props.onClick(); tree = h.render();
-  assert.equal(h.props.travellers.length, 3);
-  assert.ok(tree.some((node) => node.type === 'Input' && node.props.placeholder === 'Фамилия Имя Отчество'));
+test('insurance uses the shared multi-picker, preserves DOB/CRM IDs and keeps manual entry',()=>{
+  const h=harness();let tree=h.render();
+  tree.find(n=>n.type==='Button'&&n.props.children==='Из картотеки').props.onClick();
+  const picker=h.render().find(n=>n.type==='PeoplePickerDrawer');
+  assert.equal(picker.props.multiple,true);
+  picker.props.onApply([{personId:'p1',name:'Иванов Пётр',person:{birth_date:'1990-03-15'}},{personId:'p2',name:'Иванова Анна',person:{birth_date:null}}]);picker.props.onClose();
+  assert.equal(h.props.travellers.length,2);assert.equal(h.props.travellers[0].person_id,'p1');
+  assert.equal(h.props.travellers[0].birth_date,'1990-03-15');
+  tree=h.render();tree.find(n=>n.type==='DateField').props.onChange('1991-04-16');
+  assert.equal(h.props.travellers[0].person_id,'p1');
+  tree=h.render();assert.match(content(tree),/Укажите дату рождения для расчёта/);
+  tree.find(n=>n.type==='Button'&&n.props.children==='Ввести вручную').props.onClick();
+  assert.equal(h.props.travellers.length,3);
+  assert.ok(h.render().some(n=>n.type==='Input'&&n.props.placeholder==='Фамилия Имя Отчество'));
 });
 
-test('cart failure keeps manual insured entry available', async () => {
-  const h = harness(true); let tree = h.render();
-  tree.find((node) => node.type === 'Button' && node.props.children === 'Из картотеки').props.onClick();
-  h.render(); await h.load(); tree = h.render();
-  assert.match(content(tree), /Нет доступа к картотеке/);
-  assert.ok(tree.some((node) => node.type === 'Button' && node.props.children === 'Повторить'));
-  assert.ok(tree.some((node) => node.type === 'Button' && node.props.children === 'Ввести вручную'));
+test('replacement uses a single shared picker and cancellation leaves the insured roster unchanged',()=>{
+  const h=harness();h.props.travellers=[{person_id:'p1',name:'Первый',birth_date:'1990-01-01'},{person_id:'p2',name:'Второй',birth_date:'1991-01-01'}];
+  let tree=h.render();tree.find(n=>n.props.className==='flight-fare-rules-link').props.onClick();
+  let picker=h.render().find(n=>n.type==='PeoplePickerDrawer');assert.equal(picker.props.multiple,false);assert.deepEqual(picker.props.excludeIds,['p2']);
+  const initial=h.props.travellers;picker.props.onClose();assert.equal(h.props.travellers,initial);
+  h.render().find(n=>n.props.className==='flight-fare-rules-link').props.onClick();picker=h.render().find(n=>n.type==='PeoplePickerDrawer');
+  picker.props.onApply([{personId:'p3',name:'Третий',person:{birth_date:null}}]);
+  assert.equal(h.props.travellers[0].person_id,'p3');assert.equal(h.props.travellers[0].birth_date,null);assert.equal(h.props.travellers[1].person_id,'p2');
 });

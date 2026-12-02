@@ -52,3 +52,18 @@ export function remapHotelDraft(previousIds, guests, draft) {
   return { selection: remap(draft.selection), assignments: remap(draft.assignments), mainGuest: index(draft.mainGuest),
     groups: (draft.groups || []).map((group) => ({ ...group, members: (group.members || []).map(index).filter((id) => id >= 0) })) };
 }
+
+// Seed an editable room composition from the chosen roster, rather than two unrelated default guests.
+export function hotelRoomsForPeople(people, travelDate) {
+  const day = new Date(`${travelDate}T12:00:00`);
+  const ages = people.map(person => {
+    const raw = person.birth_date || person.dob || '';
+    const born = new Date(`${raw}T12:00:00`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(raw) || !Number.isFinite(born.getTime()) || !Number.isFinite(day.getTime()) || born > day) return null;
+    return day.getFullYear()-born.getFullYear()-(day.getMonth()<born.getMonth() || day.getMonth()===born.getMonth() && day.getDate()<born.getDate() ? 1 : 0);
+  });
+  const adults=ages.filter(age=>age===null || age>=18).length;
+  const rooms=Array.from({length:Math.max(1,Math.ceil(adults/2))},(_,i)=>({adults:Math.min(2,Math.max(0,adults-i*2)),childrenAges:[]}));
+  ages.filter(age=>age!==null && age<18).forEach((age,i)=>rooms[i%rooms.length].childrenAges.push(age));
+  return rooms;
+}

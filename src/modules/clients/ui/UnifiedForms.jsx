@@ -1,4 +1,5 @@
 import { EntityPicker } from './EntityPicker.jsx';
+import { PeoplePickerDrawer } from './PeoplePickerDrawer.jsx';
 import { CountryField } from '../../../shared/ui/CountryField.jsx';
 import { LoyaltyProgramField } from '../../../shared/ui/LoyaltyProgramField.jsx';
 import { COUNTRY_OPTIONS, countryName } from '../../../shared/lib/countries.js';
@@ -604,6 +605,9 @@ function ufBindLabel(t) {
 }
 
 function UnifiedBindPicker(props) {
+  if (props.modes?.length === 1 && props.modes[0] === 'person') return <PeoplePickerDrawer open={props.open} onClose={props.onClose} title={props.title} sub={props.sub} multiple={false} options={props.clientOptions} onApply={rows => {
+    const row=rows[0];return props.onPick({mode:'person',id:row.personId,personId:row.personId,label:row.name,client:row.name,person:row.person});
+  }} />;
   return <EntityPicker {...props} />;
 }
 

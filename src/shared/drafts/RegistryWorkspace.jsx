@@ -5,7 +5,7 @@ import { RegistryToolbar } from '../ui/RegistryToolbar.jsx';
 export function RegistryWorkspace({ route, extraEntries = [], completed = false, onViewChange, renderToolbar, toolbarItems, toolbarClassName = '', toolbarLabel, stats, children }) {
   const [view, setView] = useState('work');
   const change = value => { setView(value); onViewChange?.(value); };
-  const row = tabs => <RegistryToolbar tabs={tabs} stats={stats} className={toolbarClassName} label={toolbarLabel}>{toolbarItems}</RegistryToolbar>;
+  const row = tabs => <RegistryToolbar tabs={tabs} stats={stats} tabsOnly={view === 'drafts'} className={toolbarClassName} label={toolbarLabel}>{toolbarItems}</RegistryToolbar>;
 
   // Embedded tables use the same filters without adding page-level draft views.
   if (!route) return <>{row(null)}{children}</>;
@@ -15,7 +15,7 @@ export function RegistryWorkspace({ route, extraEntries = [], completed = false,
     {completed && <button type="button" role="tab" aria-selected={view === 'completed'} className={'seg-btn' + (view === 'completed' ? ' active' : '')} onClick={() => change('completed')}>Завершённые</button>}
     <button type="button" role="tab" aria-selected={view === 'drafts'} className={'seg-btn' + (view === 'drafts' ? ' active' : '')} onClick={() => change('drafts')}>Черновики</button>
   </div>;
-  const toolbar = renderToolbar ? renderToolbar({ tabs, view }) : toolbarItems && view !== 'drafts' ? row(tabs) : tabs;
+  const toolbar = renderToolbar ? renderToolbar({ tabs, view }) : toolbarItems ? row(tabs) : tabs;
 
   return <div className="registry-workspace">
     {toolbar}

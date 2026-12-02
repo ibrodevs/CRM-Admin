@@ -2016,7 +2016,7 @@ function FreeBookingAviaResultRow({ opt, onView, embedded, onFlightFilter, onAir
 
 
 // FlightFarePanel presentation from 61593b4c, adapted to actual backend offers.
-function FreeBookingFlightFarePanel({ offer, offers, params, onClose, onAdd, onOfferUpdated, onSearchStay, searching, selectionMode = 'booking' }) {
+function FreeBookingFlightFarePanel({ offer, offers, params, onClose, onAdd, onOfferUpdated, onSearchStay, searching, selectionMode = 'booking', participants }) {
   const [searchEditing, setSearchEditing] = useState(false);
   const alternatives = freeFlightFareOptions(offer, offers);
   const [fareId, setFareId] = useDraftState(`FreeBookingFlightFarePanel/${offer.id}`, "fareId", offer.id);
@@ -2083,12 +2083,12 @@ function FreeBookingFlightFarePanel({ offer, offers, params, onClose, onAdd, onO
     </StackPanel>
     {infoFare && <FlightFareRulesPanel fare={infoFare} route={routeTitle} rules={rules} loading={rulesBusy} error={rulesError} onRetry={() => inspect(infoFare)} onRefreshSearch={onSearchStay ? () => { rulesRequest.current += 1; rulesAbort.current?.abort(); setInfoFare(null); onSearchStay(params); } : undefined} onClose={() => { rulesRequest.current += 1; rulesAbort.current?.abort(); setInfoFare(null); }} onSelect={() => { rulesRequest.current += 1; rulesAbort.current?.abort(); setFareId(infoFare.id); setInfoFare(null); }} />}
     {extrasOpen && <FlightExtrasDrawer offer={selected} passengerCount={extrasPax.length} onClose={() => setExtrasOpen(false)} onRules={() => { setExtrasOpen(false); inspect(tier); }} onBackToFares={() => { setExtrasOpen(false); fareSelectorRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }} />}
-    {perPaxOpen && <PassengerFaresPanel selectionMode={selectionMode} offer={selected} params={params} onClose={() => setPerPaxOpen(false)} onAdd={(drafts) => { onAdd(drafts); }} />}
+    {perPaxOpen && <PassengerFaresPanel participants={participants} selectionMode={selectionMode} offer={selected} params={params} onClose={() => setPerPaxOpen(false)} onAdd={(drafts) => { onAdd(drafts); }} />}
   </>;
 }
 
 // AviaSearchPanel mask from 61593b4cee50157943f8a004864e4885ab2c8d7c (before cfcc01e), with current provider offers.
-function FreeBookingFlightPanel({ params, setParams, onAdd, selectionMode = 'booking' }) {
+function FreeBookingFlightPanel({ params, setParams, onAdd, selectionMode = 'booking', participants }) {
   const toast = useToast();
   const [airportCode, setAirportCode] = useState(null);
   const p = params;
@@ -2243,12 +2243,12 @@ function FreeBookingFlightPanel({ params, setParams, onAdd, selectionMode = 'boo
       </div>
 
       {airportCode && <AirportDetailsDrawer code={airportCode} onClose={() => setAirportCode(null)} />}
-      {selected && <FreeBookingFlightFarePanel selectionMode={selectionMode} key={`${selected.id}:${JSON.stringify(p)}`} searching={loading} onSearchStay={async (draft) => { const version = selectionVersion.current; const found = await runSearch(draft); if (found !== false && found != null) { setParams(draft); if (version === selectionVersion.current) setSelected(found[0] || null); } return found; }} onOfferUpdated={(updated) => { setLiveOffers((current) => current.map((item) => item.id === updated.id ? updated : item)); setSelected((current) => current?.id === updated.id ? updated : current); }} offer={selected} offers={liveOffers} params={p} onClose={() => { selectionVersion.current += 1; setSelected(null); }} onAdd={(draft, options) => { const accepted = onAdd(draft, options); if (accepted !== false) setSelected(null); return accepted; }} />}
+      {selected && <FreeBookingFlightFarePanel participants={participants} selectionMode={selectionMode} key={`${selected.id}:${JSON.stringify(p)}`} searching={loading} onSearchStay={async (draft) => { const version = selectionVersion.current; const found = await runSearch(draft); if (found !== false && found != null) { setParams(draft); if (version === selectionVersion.current) setSelected(found[0] || null); } return found; }} onOfferUpdated={(updated) => { setLiveOffers((current) => current.map((item) => item.id === updated.id ? updated : item)); setSelected((current) => current?.id === updated.id ? updated : current); }} offer={selected} offers={liveOffers} params={p} onClose={() => { selectionVersion.current += 1; setSelected(null); }} onAdd={(draft, options) => { const accepted = onAdd(draft, options); if (accepted !== false) setSelected(null); return accepted; }} />}
     </div>;
 }
 
 // Specialized forms and category order from 82f6c623. Keep current Hotelbook/data logic.
-function FreeBookingPanel({ kind, setKind, aviaParams, setAviaParams, onAddAvia, onAddOther, selectionMode = 'booking', allowedKinds, tripContext }) {
+function FreeBookingPanel({ kind, setKind, aviaParams, setAviaParams, onAddAvia, onAddOther, selectionMode = 'booking', allowedKinds, tripContext, participants = [] }) {
   const [visited, setVisited] = useState(() => new Set([kind]));
   useEffect(() => { setVisited((current) => current.has(kind) ? current : new Set([...current, kind])); }, [kind]);
   const currency = resolveCurrency(aviaParams.currency);
@@ -2260,12 +2260,12 @@ function FreeBookingPanel({ kind, setKind, aviaParams, setAviaParams, onAddAvia,
       </button>)}
     </div>
     {ADD_SVC_CATS.filter((cat) => visited.has(cat.kind)).map((cat) => <div className="free-booking-service-pane" key={cat.kind} hidden={kind !== cat.kind}>
-      {cat.kind === 'Авиа' ? <FreeBookingFlightPanel selectionMode={selectionMode} params={aviaParams} setParams={setAviaParams} onAdd={onAddAvia} />
-        : cat.kind === 'Гостиница' ? <HotelPicker selectionMode={selectionMode} initialSearch={tripContext ? { destination:tripContext.route?.split('→').at(-1)?.trim(), start:tripContext.travel_start, end:tripContext.travel_end } : undefined} currency={currency} onApply={(offer) => onAddOther(offer, cat.kind)} onCancel={() => {}} />
+      {cat.kind === 'Авиа' ? <FreeBookingFlightPanel participants={participants} selectionMode={selectionMode} params={aviaParams} setParams={setAviaParams} onAdd={onAddAvia} />
+        : cat.kind === 'Гостиница' ? <HotelPicker participants={participants} selectionMode={selectionMode} initialSearch={tripContext ? { guests:participants.length, destination:tripContext.route?.split('→').at(-1)?.trim(), start:tripContext.travel_start, end:tripContext.travel_end } : undefined} currency={currency} onApply={(offer) => onAddOther(offer, cat.kind)} onCancel={() => {}} />
         : cat.kind === 'ЖД' ? <FreeBookingRailFlow selectionMode={selectionMode} currency={currency} onAdd={onAddOther} />
         : cat.kind === 'Аэроэкспресс' ? <FreeBookingAeroAddFlow selectionMode={selectionMode} onAdd={onAddOther} />
-        : cat.routeKey ? <FreeBookingServiceAddFlow selectionMode={selectionMode} routeKey={cat.routeKey} currency={currency} paxCount={1} onAdd={onAddOther} />
-        : <QuickAddForm strict addLabel={selectionMode === 'proposal' ? 'Добавить в КП' : 'В подборку'} currency={currency} kind={cat.kind} onAdd={onAddOther} />}
+        : cat.routeKey ? <FreeBookingServiceAddFlow selectionMode={selectionMode} routeKey={cat.routeKey} currency={currency} paxCount={participants.length || 1} participants={participants} onAdd={onAddOther} />
+        : <QuickAddForm participants={participants} strict addLabel={selectionMode === 'proposal' ? 'Добавить в КП' : 'В подборку'} currency={currency} kind={cat.kind} onAdd={onAddOther} />}
     </div>)}
   </div>;
 }
@@ -3382,7 +3382,7 @@ function OrderCard({ order, company, clients = [], onBack, initTab, initSvc, ini
         onNewBooking={() => { setHotelActionService(null); setTab('main'); goAddType('Гостиница'); }} />}
       <ReassignOperatorDrawer open={reassignOpen} current={operator} options={operatorOptions} onClose={() => setReassignOpen(false)}
         onPick={reassignOperator} />
-      {paxOpen && <PassengerDrawer open={paxOpen} onClose={() => setPaxOpen(false)}
+      {paxOpen && <PassengerDrawer open={paxOpen} participants={participants} orderId={orderId} onClose={() => setPaxOpen(false)}
         onAdd={addParticipantToOrder} />}
       {passport && <PassportModal passenger={passport} participants={participants} onClose={() => setPassport(null)}
         onAddDoc={(p) => { setPassport(null); setDocPax(p || { name: passport }); }} />}

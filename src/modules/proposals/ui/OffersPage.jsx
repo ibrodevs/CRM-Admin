@@ -1,3 +1,5 @@
+import { ProposalPeopleSection } from './ProposalPeopleSection.jsx';
+import { travellerPeople, proposalPassengerCounts } from '../model/travellers.js';
 import { SelectionSummary } from '../../../shared/ui/SelectionSummary.jsx';
 import { RegistryWorkspace } from '../../../shared/drafts/RegistryWorkspace.jsx';
 import { proposalSearchPlan } from '../model/auto-search.js';
@@ -366,11 +368,20 @@ function KpServicePicker({ scopeId = 'standalone', ...props }) {
 function KpServicePickerContent({ participants = [], currency = getDefaultCurrency(), scopeId, items = [], initialKind, allowedKinds, tripContext, onRemove, onEdit, onAdd, onClose, onSaveDraft, onDiscardSelection }) {
   const toast = useToast();
   const [kind, setKind] = useDraftState('picker', 'kind', initialKind || 'Авиа');
+  const selectedTravellers = tripContext?.travellers;
+  const serviceParticipants = selectedTravellers ? travellerPeople(selectedTravellers) : participants;
+  let selectedCounts, peopleError = '';
+  if (selectedTravellers?.length) { try { selectedCounts = proposalPassengerCounts(selectedTravellers, tripContext.travel_start); } catch (error) { peopleError = error.message; } }
   const defaultParams = { trip: 'rt', from: 'FRU', to: 'IST', depDate: null, retDate: null, pax: { adt: 1, chd: 0, infNoSeat: 0, infSeat: 0, special: {}, subsidized: {} }, currency, cabin: 'Эконом', baggage: false, flex: false, direct: false, airline: '', ...(typeof PAX_DEFAULT_OPTIONS !== 'undefined' ? PAX_DEFAULT_OPTIONS : {}) };
   if (tripContext?.route && tripContext.travel_start && tripContext.travel_end) {
-    try { const planned = proposalSearchPlan({ ...tripContext, groups:[{kind:'avia'}] }).find(row => row.kind === 'avia'); if (planned?.criteria) Object.assign(defaultParams, { from:planned.criteria.origin, to:planned.criteria.destination, depDate:new Date(`${tripContext.travel_start}T12:00:00`), retDate:new Date(`${tripContext.travel_end}T12:00:00`) }); } catch { /* Keep the editable mask when route is incomplete. */ }
+    try { const planned = proposalSearchPlan({ ...tripContext, travellers:undefined, groups:[{kind:'avia'}] }).find(row => row.kind === 'avia'); if (planned?.criteria) Object.assign(defaultParams, { from:planned.criteria.origin, to:planned.criteria.destination, depDate:new Date(`${tripContext.travel_start}T12:00:00`), retDate:new Date(`${tripContext.travel_end}T12:00:00`) }); } catch { /* Keep the editable mask when route is incomplete. */ }
   }
+  if (selectedCounts) defaultParams.pax = selectedCounts;
   const [aviaParams, setAviaParams] = useDraftState('picker', 'aviaParams', defaultParams);
+  if (selectedTravellers?.length) {
+    try { selectedCounts = proposalPassengerCounts(selectedTravellers, ufDateIso(aviaParams.depDate) || tripContext.travel_start); peopleError = ''; }
+    catch (error) { selectedCounts = null; peopleError = error.message; }
+  }
   useEffect(() => { if (initialKind && initialKind !== kind) setKind(initialKind); }, [initialKind]);
   const [added, setAdded] = useState(0);
   const [confirmClose, setConfirmClose] = useState(false);
@@ -394,8 +405,9 @@ function KpServicePickerContent({ participants = [], currency = getDefaultCurren
     } catch (error) { setCloseError(error.message); }
     finally { setSaving(false); }
   };
-  const norm = (o, k) => ({ kind: KP_KIND_CODE[k] || k, offer: o._backendOfferId || o.offerId || o.backendOfferId || o.selectedOffer?.id || null, currency: resolveCurrency(o.currency), title: o.title || o.main || o.route || (o.from && o.to ? o.from + ' → ' + o.to : k), sub: o.sub || o.fareName || (typeof o.fare === 'string' ? o.fare : '') || '', cost: Number(o.cost ?? o.total ?? o.price?.amount ?? o.price ?? o.sum), fee: Number(o.fee || 0) });
+  const norm = (o, k) => ({ kind: KP_KIND_CODE[k] || k, offer: o._backendOfferId || o.offerId || o.backendOfferId || o.selectedOffer?.id || null, currency: resolveCurrency(o.currency), title: o.title || o.main || o.route || (o.from && o.to ? o.from + ' → ' + o.to : k), traveller_ids: o.flightPersonIds || o.guestPersonIds || o.insuredPersonIds || selectedTravellers?.map(person=>person.person_id) || [], sub: o.sub || o.fareName || (typeof o.fare === 'string' ? o.fare : '') || '', cost: Number(o.cost ?? o.total ?? o.price?.amount ?? o.price ?? o.sum), fee: Number(o.fee || 0) });
   const add = (value, k) => {
+    if (selectedTravellers && !selectedTravellers.length) {toast('Выберите командируемых в КП','warn');return false;}
     const items = (Array.isArray(value) ? value : [value]).map(item => norm(item, k));
     if (items.some(item => item.currency !== currency || !Number.isFinite(item.cost) || !Number.isFinite(item.fee))) { toast('Проверьте стоимость и валюту: выбранные услуги должны быть в валюте КП', 'warn'); return false; }
     let accepted = 0;
@@ -410,9 +422,11 @@ function KpServicePickerContent({ participants = [], currency = getDefaultCurren
         <Button icon="check" onClick={requestClose}>Готово</Button>
       </>}>
       <ProposalComposition items={items} currency={currency} onEdit={onEdit} onRemove={onRemove} />
+      {selectedTravellers && <p className="kp-explanation">Командируемые: {selectedTravellers.length} · {selectedTravellers.map(person=>person.name).join(', ')}</p>}
+      {kind === 'Авиа' && peopleError && <p className="kp-error" role="alert">{peopleError}. Дополните карточку перед поиском авиа.</p>}
       <p className="kp-picker-hint">Выберите услуги через общую форму поиска. Они добавятся в черновик КП; бронирование не запускается.</p>
 
-        <FreeBookingPanel selectionMode="proposal" tripContext={tripContext} allowedKinds={allowedKinds} kind={kind} setKind={setKind} aviaParams={aviaParams} setAviaParams={setAviaParams}
+        <FreeBookingPanel selectionMode="proposal" participants={serviceParticipants} tripContext={tripContext} allowedKinds={allowedKinds} kind={kind} setKind={setKind} aviaParams={selectedTravellers?.length ? {...aviaParams, pax:selectedCounts || {adt:0,chd:0,infNoSeat:0,infSeat:0,special:{},subsidized:{}}} : aviaParams} setAviaParams={setAviaParams}
           onAddAvia={item => add(item, 'Авиа')} onAddOther={(item, serviceKind) => add(item, serviceKind)} />
       <DraftCloseDialog open={confirmClose} title="Закрыть подбор для КП?" description="Сохранить параметры поиска и изменения предложения перед закрытием?"
         saveDisabled={saving || draftStatus.failed}
@@ -1113,6 +1127,9 @@ function kpDefaultValidDate() {
 }
 function KPCreateModal({ open, onClose, onCreated, orders = [] }) {
   const toast = useToast();
+  const [travellers, setTravellers] = useDraftState('proposal-create', 'travellers', []);
+  const [contact, setContact] = useDraftState('proposal-create', 'contact_ref', null);
+  const [payer, setPayer] = useDraftState('proposal-create', 'payer_ref', null);
   const [recipientRef, setRecipientRef] = useDraftState('proposal-create', 'recipientRef', null);
   const [recipient, setRecipient] = useDraftState('proposal-create', 'recipient', '');
   const [title, setTitle] = useDraftState('proposal-create', 'title', '');
@@ -1130,7 +1147,7 @@ function KPCreateModal({ open, onClose, onCreated, orders = [] }) {
   const [createdId, setCreatedId] = useDraftState('proposal-create', 'createdId', '');
   const controls = useDraftControls('proposal-create');
   const [closePrompt, setClosePrompt] = useState(false);
-  const close = () => { if (busy) return; if (recipient || title || route || start || end || orderNo || note) setClosePrompt(true); else onClose(); };
+  const close = () => { if (busy) return; if (travellers.length || recipient || title || route || start || end || orderNo || note) setClosePrompt(true); else onClose(); };
   const selected = orders.find(order => String(order.no) === String(orderNo)) || (orderChoice && String(orderChoice.no) === String(orderNo) ? orderChoice : null);
   const unlinkOrder = () => { setOrderNo(''); setOrderChoice(null); };
   const pickRecipient = value => {
@@ -1148,6 +1165,7 @@ function KPCreateModal({ open, onClose, onCreated, orders = [] }) {
     if (busy) return;
     const invalid = {};
     if (!recipient.trim() && !selected?.client) invalid.recipient = 'Выберите клиента или укажите получателя';
+    if (!travellers.length) invalid.travellers = 'Выберите хотя бы одного командируемого';
     if (!title.trim()) invalid.title = 'Укажите название предложения';
     const points = splitProposalRoute(route);
     if (route && !points.from.trim()) invalid.from = 'Укажите город отправления';
@@ -1161,10 +1179,10 @@ function KPCreateModal({ open, onClose, onCreated, orders = [] }) {
     setBusy(true);
     try {
       // Retain the created ID if the second request fails, so Retry cannot duplicate a proposal.
-      const created = createdId ? await proposalsApi.detail(createdId) : await proposalsApi.create({ order: selected?.id || null, currency, recipient: (recipient || selected?.client || '').trim(), purpose: title.trim() || route.trim() || 'Предложение поездки', source: selected ? 'order' : 'manual', source_text: note.trim(), variants: [] });
+      const created = createdId ? await proposalsApi.detail(createdId) : await proposalsApi.create({ order: selected?.id || null, currency, recipient: (recipient || selected?.client || '').trim(), purpose: title.trim() || route.trim() || 'Предложение поездки', source: selected ? 'order' : 'manual', source_text: note.trim(), brief: { travellers, contact_ref: contact, payer_ref: payer }, variants: [] });
       setCreatedId(created.id);
       const workspace = await interactiveApi.get(created.id);
-      await interactiveApi.save(created.id, workspace.version, { ...workspace.draft, title: title.trim() || route.trim() || 'Предложение поездки', recipient: (recipient || selected?.client || '').trim(), route: route.trim(), travel_start: ufDateIso(start), travel_end: ufDateIso(end), intro: note.trim(), currency, recipient_ref: recipientRef });
+      await interactiveApi.save(created.id, workspace.version, { ...workspace.draft, title: title.trim() || route.trim() || 'Предложение поездки', recipient: (recipient || selected?.client || '').trim(), route: route.trim(), travel_start: ufDateIso(start), travel_end: ufDateIso(end), intro: note.trim(), currency, recipient_ref: recipientRef, travellers, contact_ref: contact, payer_ref: payer });
       // The draft is already persisted. Open its constructor immediately;
       // a redundant detail refresh must not strand the user in creation.
       onCreated?.(toLegacyProposal(created, selected ? [selected] : []), 'builder');
@@ -1193,6 +1211,7 @@ function KPCreateModal({ open, onClose, onCreated, orders = [] }) {
           <Field label="Валюта предложения"><Select value={currency} options={CURRENCIES.map(item => ({ value: item.code, label: `${item.code} · ${item.name}` }))} onChange={e => setCurrency(e.target.value)} /></Field>
         </div>
       </section>
+      <ProposalPeopleSection value={travellers} onChange={rows => {setTravellers(rows);setErrors(current=>({...current,travellers:''}));}} error={errors.travellers} companyId={recipientRef?.type === 'company' ? recipientRef.id : undefined} orderId={selected?.id} disabled={busy} contact={contact} payer={payer} onRoleChange={(role,value)=>(role==='contact'?setContact:setPayer)(value)} />
       <section className="kp-section"><Field label="Комментарий для клиента" hint="Необязательно, попадёт в предложение"><textarea className="input" rows={3} maxLength={4000} value={note} onChange={e => setNote(e.target.value)} placeholder="Цель поездки и важные условия…" /></Field></section>
       <p className="kp-explanation">Сейчас создаётся только черновик в CRM. В конструкторе добавьте варианты услуг и создайте ссылку для клиента. Письмо не отправляется, бронирование не запускается.</p>
     </div>

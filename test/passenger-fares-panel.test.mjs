@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire,Module} from 'node:module';
 import {readFileSync} from 'node:fs';
-import {freeFlightDraft,freeFlightFareOptions,freeFlightLocalPassengers,searchFreeFlightOffers} from '../src/modules/services/flights/free-flight-search.js';
+import {freeFlightDraft,freeFlightFareDetails,freeFlightFareOptions,freeFlightLocalPassengers,searchFreeFlightOffers} from '../src/modules/services/flights/free-flight-search.js';
 import {liveFlightOffer} from '../src/modules/services/flights/live-flight-offer.js';
 const require=createRequire(import.meta.url),babel=require('next/dist/compiled/babel/core');
 const nodes=n=>Array.isArray(n)?n.flatMap(nodes):n?.props?[n,...nodes(n.props.children)]:[];
 test('four adults receive distinct real individual quotes and CRM assignments without booking',async()=>{
  const segments=[{origin:'SVO',destination:'LED',departure:'2026-12-01T12:00:00',arrival:'2026-12-01T13:30:00',airline:'SU',flight_number:'100',journey_index:0}];
- const raw=Array.from({length:4},(_,i)=>({id:'offer-'+i,provider:'provider-1',provider_adapter:'ttbooking',itinerary:{segments},price:{amount:String(1000+i*100),currency:'RUB'},fare:{booking_class:'Y'}}));
+ const raw=Array.from({length:4},(_,i)=>({id:'offer-'+i,provider:'provider-1',provider_adapter:'ttbooking',itinerary:{segments},price:{amount:String(1000+i*100),currency:'RUB'},fare:{booking_class:'Y',name:`Тариф ${i+1}`,baggage:'1PC',refundable:i===0}}));
  const original={...liveFlightOffer({...raw[0],id:'group',price:{amount:'4000',currency:'RUB'}}),backendOffer:{...raw[0],provider:'provider-1'}};
  const people=Array.from({length:4},(_,i)=>({id:'person-'+i,surname:'Пассажир',given_name:String(i+1)}));
  let cursor=0,effects=[],added,criteria;
@@ -16,7 +16,8 @@ test('four adults receive distinct real individual quotes and CRM assignments wi
  const useState=initial=>{const i=cursor++;if(!(i in cells))cells[i]=initial;return[cells[i],next=>cells[i]=typeof next==='function'?next(cells[i]):next];};
  const useRef=initial=>{const i=cursor++;return cells[i]||=( {current:initial} );};
  const useEffect=fn=>{const i=cursor++;if(!ran.has(i)){ran.add(i);effects.push(fn);}};
- const bindings={useState,useRef,useEffect,freeFlightDraft,freeFlightFareOptions,freeFlightLocalPassengers,searchFreeFlightOffers,liveFlightOffer,formatMoney:n=>String(n),resultsOf:p=>p.results||p,setTimeout:fn=>{fn();return 1;},clearTimeout(){},servicesApi:{async search(payload){criteria=payload.criteria;return{search_id:'individual'};},async searchStatus(){return{status:'completed'};},async offers(){return{count:4,results:raw};}},clientsApi:{async persons(){return{results:people};}},...Object.fromEntries(['SelectionSummary','StackPanel','Button','Field','Select','SearchBox','InfoNotice'].map(n=>[n,n]))};
+ let rulesResolve;
+ const bindings={useState,useRef,useEffect,freeFlightDraft,freeFlightFareDetails,freeFlightFareOptions,freeFlightLocalPassengers,searchFreeFlightOffers,liveFlightOffer,formatMoney:n=>String(n),servicesApi:{async search(payload){criteria=payload.criteria;return{search_id:'individual'};},async searchStatus(){return{status:'completed'};},async offers(){return{count:4,results:raw};},fareRules:()=>new Promise(resolve=>rulesResolve=resolve)},...Object.fromEntries(['SelectionSummary','StackPanel','Button','Field','PeoplePickerDrawer','Drawer','FlightFareSelector','FlightFareRulesPanel','InfoNotice'].map(n=>[n,n]))};
  const source=readFileSync(new URL('../src/modules/services/flights/PassengerFaresPanel.jsx',import.meta.url),'utf8'),ast=babel.parseSync(source,{filename:'PassengerFaresPanel.jsx',presets:['next/babel'],configFile:false,babelrc:false}),fn=ast.program.body.find(n=>n.type==='ExportNamedDeclaration'&&n.declaration?.id?.name==='PassengerFaresPanel').declaration;
  const m=new Module(import.meta.filename);m.require=n=>n==='bindings'?bindings:require(n);m._compile(babel.transformSync(`import {${Object.keys(bindings)}} from 'bindings';${source.slice(fn.start,fn.end)};export {PassengerFaresPanel};`,{filename:'Panel.jsx',presets:['next/babel'],configFile:false,babelrc:false,envName:'test'}).code,import.meta.filename);
  const params={trip:'ow',from:'SVO',to:'LED',depDate:new Date('2026-12-01T00:00:00'),pax:{adt:4,chd:0,infNoSeat:0,infSeat:0},cabin:'Эконом'};
@@ -24,11 +25,23 @@ test('four adults receive distinct real individual quotes and CRM assignments wi
  assert.equal(nodes(render().props.footer).find(n=>n.type==='SelectionSummary').props.amount,null,'unassigned quotes are not a free service');
  effects.forEach(fn=>fn());await new Promise(r=>setImmediate(r));await new Promise(r=>setImmediate(r));
  assert.equal(criteria.passengers,1,'individual price must come from a new one-person search');
+ const rows=()=>nodes(render()).filter(n=>n.props.className==='passenger-fare-row');
+ const fieldButton=(index,label)=>nodes(rows()[index]).find(n=>n.type==='Field'&&n.props.label===label).props.children;
+ assert.equal(fieldButton(0,'Тариф для этого пассажира').props.disabled,true,'a quote cannot be assigned to an unnamed slot');
  for(let i=0;i<4;i++){
-  let selects=nodes(render()).filter(n=>n.type==='Select');
-  selects[i*2].props.onChange({target:{value:'person-'+i}});
-  selects=nodes(render()).filter(n=>n.type==='Select');
-  selects[i*2+1].props.onChange({target:{value:'offer-'+i}});
+  fieldButton(i,'Пассажир').props.onClick();
+  let picker=nodes(render()).find(n=>n.type==='PeoplePickerDrawer');
+  assert.equal(picker.props.multiple,false);
+  assert.deepEqual(picker.props.excludeIds,people.slice(0,i).map(person=>person.id));
+  if(i===1){picker.props.onApply([{person:people[0],personId:people[0].id}]);assert.ok(nodes(render()).find(n=>n.type==='PeoplePickerDrawer'),'duplicate passenger is rejected');}
+  picker.props.onApply([{person:people[i],personId:people[i].id}]);picker.props.onClose();
+  fieldButton(i,'Тариф для этого пассажира').props.onClick();
+  const chooser=nodes(render()).find(n=>n.type==='FlightFareSelector');
+  assert.equal(chooser.props.inline,true);
+  assert.equal(chooser.props.passengerCount,1);
+  assert.match(chooser.props.priceCaption,/одного взрослого/);
+  assert.equal(chooser.props.tiers[i].rules.find(rule=>rule.k==='Багаж').v,'1 место');
+  chooser.props.onSelect('offer-'+i);
  }
  const footer=render().props.footer;
  assert.equal(nodes(footer).find(n=>n.type==='SelectionSummary').props.amount,4600);
@@ -40,4 +53,22 @@ test('four adults receive distinct real individual quotes and CRM assignments wi
  assert.deepEqual(added.map(s=>s.cost),[1000,1100,1200,1300]);
  assert.deepEqual(added.map(s=>s.flightPersonIds[0]),people.map(p=>p.id));
  assert.ok(added.every(s=>s.searchCriteria.passengers===1));
+ assert.ok(nodes(rows()[0]).some(n=>n.type==='strong'&&n.props.children==='Пассажир 1'),'the assigned quote shows who receives it');
+ assert.ok(nodes(rows()[0]).some(n=>n.type==='dt'&&n.props.children==='Ручная кладь'));
+ nodes(rows()[0]).find(n=>n.type==='Button'&&n.props.children==='Подробные условия тарифа').props.onClick();
+ let rulesPanel=nodes(render()).find(n=>n.type==='FlightFareRulesPanel');
+ assert.match(rulesPanel.props.priceCaption,/одного взрослого/);
+ assert.match(rulesPanel.props.route,/Пассажир 1/);
+ const closed=rulesPanel.props.onClose;closed();
+ rulesResolve({fare_rules:{refund:'Отменённый ответ'},offer:{...raw[0],price:{amount:'9999',currency:'RUB'}}});
+ await new Promise(r=>setImmediate(r));
+ assert.equal(nodes(render()).some(n=>n.type==='FlightFareRulesPanel'),false,'late supplier response must not reopen a closed layer');
+ assert.equal(nodes(render().props.footer).find(n=>n.type==='SelectionSummary').props.amount,4600);
+ nodes(rows()[0]).find(n=>n.type==='Button'&&n.props.children==='Подробные условия тарифа').props.onClick();
+ rulesResolve({fare_rules:{refund:'Штраф 500 RUB'},offer:{...raw[0],price:{amount:'1500',currency:'RUB'}}});
+ await new Promise(r=>setImmediate(r));
+ rulesPanel=nodes(render()).find(n=>n.type==='FlightFareRulesPanel');
+ assert.equal(rulesPanel.props.rules.refund,'Штраф 500 RUB');
+ assert.equal(rulesPanel.props.fare.priceChanged,true);
+ assert.equal(nodes(render().props.footer).find(n=>n.type==='SelectionSummary').props.amount,5100,'revalidation updates the actual assigned total');
 });

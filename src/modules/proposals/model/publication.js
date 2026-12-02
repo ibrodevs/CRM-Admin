@@ -4,6 +4,7 @@ export function publicationErrors(draft, now = Date.now()) {
   if (!draft) return ['Дождитесь загрузки КП'];
   const errors = [];
   const options = optionsOf(draft);
+  if (!draft.travellers?.length) errors.push('Выберите хотя бы одного командируемого');
   if (!draft.title?.trim()) errors.push('Укажите название предложения');
   if (!options.length) errors.push('Добавьте варианты услуг через подбор или вручную. Выбор разделов ещё не добавляет предложения.');
   for (const group of draft.groups || []) {

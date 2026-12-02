@@ -24,9 +24,13 @@ test('inline filters and draft tabs share a toolbar without unmounting entered w
   assert.equal(toolbar.props.stats, 'reference totals');
   nodes(toolbar.props.tabs).find(node => node.props.children === 'Черновики').props.onClick();
   tree = render('clients');
+  const draftToolbar = nodes(tree).find(node => node.type === 'RegistryToolbar');
+  assert.ok(draftToolbar, 'draft view keeps tabs in the same toolbar instead of changing their layout context');
+  assert.equal(draftToolbar.props.tabsOnly, true);
+  assert.equal(toolbar.props.tabsOnly, false);
   assert.equal(nodes(tree).find(node => node.type === 'DraftWorkspaceList').props.route, 'clients');
   assert.equal(nodes(tree).find(node => node.props.children === work).props.hidden, true);
-  nodes(tree).find(node => node.props.children === 'Рабочий список').props.onClick();
+  nodes(draftToolbar.props.tabs).find(node => node.props.children === 'Рабочий список').props.onClick();
   assert.equal(nodes(render('clients')).find(node => node.type === 'RegistryToolbar').props.children, filters);
   assert.equal(nodes(render('clients')).find(node => node.type === 'form'), work);
   assert.equal(nodes(render(null)).some(node => node.type === 'DraftWorkspaceList' || node.props.role === 'tablist'), false);

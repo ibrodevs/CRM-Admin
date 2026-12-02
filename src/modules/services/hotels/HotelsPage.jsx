@@ -11,7 +11,7 @@ import { HotelRemarks } from './HotelRemarks.jsx';
 import { HotelOccupancyPicker } from './HotelOccupancyPicker.jsx';
 import { HotelMap } from './HotelMap.jsx';
 import { clientsApi } from '../../clients/api.js';
-import { hotelPersonToGuest, hotelGuestSelection, hotelRoomAssignments, remapHotelDraft } from './guests.js';
+import { hotelRoomsForPeople, hotelPersonToGuest, hotelGuestSelection, hotelRoomAssignments, remapHotelDraft } from './guests.js';
 import { hotelPlainText, hotelBedDescription, hotelPaymentDescription, hotelCancellationDescription } from './presentation.js';
 import { hotelProviderCriteria, hotelDateOnly, hotelDateError, hotelOccupancy, hotelCitizenship, hotelBreakfastIncluded, revalidationNeedsConfirmation, hotelCancellationDeadline, hotelMatchesQuery } from './search-criteria.js';
 import { useEffect, useRef, useState } from 'react';
@@ -31,7 +31,8 @@ import { useToast } from '../../../shared/ui/Toast.jsx';
 import { HOTEL_MEALS } from '../../../legacy/data/index.jsx';
 import { Topbar } from '../../../shared/ui/Topbar.jsx';
 import { StackPanel, usePanelVisibility } from '../../locations/index.js';
-import { UnifiedBindPicker } from '../../clients/index.js';
+import { UnifiedBindPicker, PeoplePickerDrawer } from '../../clients/index.js';
+import { peopleOption } from '../../clients/model.js';
 import { servicesApi } from '../api/servicesApi.js';
 import { resultsOf } from '../../../shared/api/client.js';
 import { currencySymbol, resolveCurrency } from '../../../shared/lib/money.js';
@@ -214,7 +215,7 @@ function HotelPicker({ participants, group = false, onApply, onCancel, currency,
   const [checkout, setCheckout] = useDraftState(`HotelPicker/${orderId || 'free'}`, "checkout", initialSearch?.end ? new Date(`${initialSearch.end}T12:00:00`) : null);
   const [earlyArrivalTime, setEarlyArrivalTime] = useDraftState(`HotelPicker/${orderId || 'free'}`, "earlyArrivalTime", '');
   const [lateDepartureTime, setLateDepartureTime] = useDraftState(`HotelPicker/${orderId || 'free'}`, "lateDepartureTime", '');
-  const [occupancyRooms, setOccupancyRooms] = useDraftState(`HotelPicker/${orderId || 'free'}`, "occupancyRooms", () => Array.from({ length: group ? Math.max(1, Math.ceil(PAX.length / 2)) : 1 }, (_, i) => ({ adults: group ? Math.max(1, Math.min(2, PAX.length - i * 2)) : 2, childrenAges: [] })));
+  const [occupancyRooms, setOccupancyRooms] = useDraftState(`HotelPicker/${orderId || 'free'}`, "occupancyRooms", () => initialSearch?.guests && participants?.length ? hotelRoomsForPeople(participants, initialSearch.start) : Array.from({ length: group ? Math.max(1, Math.ceil(PAX.length / 2)) : 1 }, (_, i) => ({ adults: group ? Math.max(1, Math.min(2, PAX.length - i * 2)) : 2, childrenAges: [] })));
   const occupancy = hotelOccupancy(occupancyRooms);
   const searchRooms = occupancyRooms.length;
   const searchGuests = occupancy.guests;
@@ -678,7 +679,7 @@ function HotelPicker({ participants, group = false, onApply, onCancel, currency,
       )}
 
       {panel === 'pax' && activeHotel && (
-        <PaxPlacementPanel selectionMode={selectionMode === 'proposal' ? 'proposal' : orderId ? 'order' : 'booking'} hotel={activeHotel} room={selRoom} tariff={selTariff} pax={PAX} nights={nights}
+        <PaxPlacementPanel orderId={orderId} selectionMode={selectionMode === 'proposal' ? 'proposal' : orderId ? 'order' : 'booking'} hotel={activeHotel} room={selRoom} tariff={selTariff} pax={PAX} nights={nights}
           checkin={checkin} checkout={checkout} requestedGuests={searchGuests} requestedRooms={searchRooms}
           guestsLoading={guestsLoading} guestsError={guestsError} onCreateGuest={() => { setEditGuestPersonId(null); setCreateGuestOpen(true); }} onEditGuest={(guest) => { setEditGuestPersonId(guest.person); setCreateGuestOpen(true); }} addingOffer={addingOffer} guestBookingError={guestBookingError}
           bedType={bedType} setBedType={setBedType} mainGuest={mainGuest} setMainGuest={setMainGuest}
@@ -872,7 +873,8 @@ function RoomPanel({ hotel, selRoom, selTariff, onPickRoom, checkin, checkout, g
 }
 
 
-function PaxPlacementPanel({ selectionMode = 'booking', hotel, room, tariff, pax, nights, checkin, checkout, requestedGuests, requestedRooms, guestsLoading, guestsError, onCreateGuest, onEditGuest, addingOffer, guestBookingError, bedType, setBedType, mainGuest, setMainGuest, guestSel, setGuestSel, guestRooms, setGuestRooms, specialReq, setSpecialReq, hotelRemarks, setHotelRemarks, onClose, onBack, onAdd }) {
+function PaxPlacementPanel({ orderId, selectionMode = 'booking', hotel, room, tariff, pax, nights, checkin, checkout, requestedGuests, requestedRooms, guestsLoading, guestsError, onCreateGuest, onEditGuest, addingOffer, guestBookingError, bedType, setBedType, mainGuest, setMainGuest, guestSel, setGuestSel, guestRooms, setGuestRooms, specialReq, setSpecialReq, hotelRemarks, setHotelRemarks, onClose, onBack, onAdd }) {
+  const [peopleOpen, setPeopleOpen] = useState(false);
   const selected = pax.map((_, i) => i).filter((i) => guestSel[i]);
   const cap = Math.min(room.cap || requestedGuests, requestedGuests);
   const fixedBeds = hotel.provider_adapter === 'hotelbook';
@@ -923,23 +925,12 @@ function PaxPlacementPanel({ selectionMode = 'booking', hotel, room, tariff, pax
           {guestsLoading && <div className="hp-hint" role="status">Загружаем гостей из CRM…</div>}
           {guestsError && <div className="hp-hint" role="alert">{guestsError}</div>}
           {!guestsLoading && !guestsError && !pax.length && <InfoNotice icon="alertCircle">Гостей пока нет. Добавьте нового гостя здесь — выбранный отель и тариф сохранятся.</InfoNotice>}
-          <Button variant="secondary" size="sm" icon="plus" disabled={guestsLoading || addingOffer || selected.length >= cap} onClick={onCreateGuest}>Добавить нового гостя</Button>
-          {selected.length >= cap && <InfoNotice icon="alertCircle">Чтобы выбрать нового гостя, сначала снимите выбор с одного из текущих.</InfoNotice>}
+          <Button variant="secondary" icon="users" iconRight="chevRight" disabled={guestsLoading || addingOffer} onClick={()=>setPeopleOpen(true)}>Выбрать гостей · {selected.length} из {requestedGuests}</Button>
           {guestBookingError && <div className="hp-placement-alert" role="alert">{guestBookingError}</div>}
           <div className="hp-guest-list">
-            {pax.map((p, i) => {
-              const on = !!guestSel[i]; const dis = !on && selected.length >= cap;
-              return (
-                <label key={i} className={'hp-guest-row' + (on ? ' sel' : '') + (dis ? ' dis' : '')}>
-                  <input type="checkbox" aria-label={p.name} checked={on} disabled={dis} onChange={() => toggleGuest(i)} />
-                  <Avatar name={p.name} size={32} />
-                  <div className="hp-guest-info"><div className="nm">{p.name}</div><div className="mt">{p.docType ? `${p.docType} ${p.docNo || p.doc || ''}` : p.dob ? `Дата рождения: ${String(p.dob).replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3.$2.$1')}` : 'Данные гостя из CRM'}</div></div>
-                  <span className="hp-guest-role">{p.role}</span>
-                  {p.person && <Button variant="ghost" size="sm" icon="edit" title="Данные гостя" aria-label={`Изменить данные ${p.name}`} disabled={addingOffer} onClick={(event) => { event.preventDefault(); event.stopPropagation(); onEditGuest(p); }} />}
-                </label>
-              );
-            })}
+            {selected.map(i=><div key={i} className="hp-guest-row sel"><Avatar name={pax[i].name} size={32} /><div className="hp-guest-info"><div className="nm">{pax[i].name}</div><div className="mt">{pax[i].dob?`Дата рождения: ${pax[i].dob}`:'Данные гостя из CRM'}</div></div>{pax[i].person&&<Button variant="ghost" size="sm" icon="edit" aria-label={`Изменить данные ${pax[i].name}`} disabled={addingOffer} onClick={()=>onEditGuest(pax[i])} />}<Button variant="ghost" size="sm" icon="x" aria-label={`Убрать ${pax[i].name}`} disabled={addingOffer} onClick={()=>toggleGuest(i)} /></div>)}
           </div>
+          {peopleOpen&&<PeoplePickerDrawer open title="Выбор гостей номера" orderId={orderId} participants={pax} options={pax} optionsAreParticipants allowAnonymous value={selected.map(i=>peopleOption(pax[i],{participant:true}))} maxSelected={cap} minSelected={0} onClose={()=>setPeopleOpen(false)} onCreate={onCreateGuest} onEdit={row=>{if(row.source.person)onEditGuest(row.source);}} onApply={rows=>setGuestSel(Object.fromEntries(rows.map(row=>[pax.findIndex(person=>peopleOption(person,{participant:true}).id===row.id),true]).filter(([i])=>i>=0)))} />}
           {room.cap != null && selected.length >= room.cap && <div className="hp-cap-note"><Icon name="alertCircle" />Максимальное размещение — {room.cap} гостя</div>}
         </div>
 
@@ -1389,12 +1380,10 @@ function RoomGroupEditor({ title, hotel, onClose, onSave }) {
 
 function GroupCompositionEditor({ hotel, pax, roomGroups, group, catById, onClose, onSave, onRemove }) {
   const [members, setMembers] = useDraftState(`group-editor/${hotel.id}/${group.id}`, "members", [...group.members]);
-  const [q, setQ] = useDraftState(`group-editor/${hotel.id}/${group.id}`, "q", '');
+  const [peopleOpen, setPeopleOpen] = useState(false);
   const cat = catById(group.cat);
   const otherRoomOf = (i) => roomGroups.find((g) => g.id !== group.id && g.members.includes(i));
   const toggle = (i) => setMembers((m) => m.includes(i) ? m.filter((x) => x !== i) : [...m, i]);
-  const s = q.trim().toLowerCase();
-  const list = pax.map((p, i) => ({ p, i })).filter(({ p }) => !s || p.name.toLowerCase().includes(s));
   return (
     <StackPanel title={'Изменение состава · ' + cat.name} width="min(900px,94vw)" onClose={onClose}
       footer={<>
@@ -1407,18 +1396,13 @@ function GroupCompositionEditor({ hotel, pax, roomGroups, group, catById, onClos
       <div className="hp-group-grid">
         <div>
           <div className="hp-col-title">Гости для размещения</div>
-          <SearchBox value={q} onChange={setQ} placeholder="Поиск пассажира" />
-          <div className="hp-selcount">Выбрано {members.length} из {pax.length}</div>
-          <div className="hp-guest-list">
-            {list.map(({ p, i }) => { const other = otherRoomOf(i); return (
-              <label key={i} className={'hp-guest-row' + (members.includes(i) ? ' sel' : '')} onClick={() => toggle(i)}>
-                <Checkbox on={members.includes(i)} onChange={() => {}} />
-                <Avatar name={p.name} size={32} />
-                <div className="hp-guest-info"><div className="nm">{p.name}</div><div className="mt">{p.docType || 'Паспорт'} {p.docNo || p.doc}{other ? ' · в номере ' + catById(other.cat).name : ''}</div></div>
-                <span className="hp-guest-role">{p.role}</span>
-              </label>
-            ); })}
-          </div>
+          <Button variant="secondary" icon="users" onClick={() => setPeopleOpen(true)}>Выбрать гостей · {members.length}</Button>
+          <p className="people-picker-hint">Вместимость номера учитывается при выборе. Гости, назначенные в другие номера, недоступны для повторного добавления.</p>
+          {peopleOpen && <PeoplePickerDrawer open title="Выбор гостей номера" options={pax} optionsAreParticipants allowAnonymous allowCreate={false} minSelected={0}
+            value={members.map(i => peopleOption(pax[i], { participant: true }))} maxSelected={cat.cap || Infinity}
+            excludeIds={pax.flatMap((person, i) => otherRoomOf(i) ? [peopleOption(person, { participant: true }).id] : [])}
+            onClose={() => setPeopleOpen(false)} onApply={rows => setMembers(rows.map(row => pax.findIndex(person => peopleOption(person, { participant: true }).id === row.id)).filter(i => i >= 0))} />}
+
         </div>
         <div>
           <div className="hp-col-title">В номере «{cat.name}»</div>

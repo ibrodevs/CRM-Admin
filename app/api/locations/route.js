@@ -113,6 +113,8 @@ function localSuggestions(query) {
       title: item.name,
       subtitle: item.country,
       kind: 'Город',
+      country: item.country,
+      region: '',
       source: 'local',
     }));
 }
@@ -125,6 +127,8 @@ function photonKind(properties) {
   if (['hotel', 'hostel', 'guest_house', 'resort', 'motel'].includes(type)) return 'Отель';
   if (['station', 'halt', 'railway_station'].includes(type)) return 'Вокзал';
   if (['attraction', 'museum', 'monument', 'viewpoint', 'theme_park'].includes(type)) return 'Достопримечательность';
+  // Administrative boundaries can carry a more specific settlement type.
+  if (['city', 'town', 'village', 'hamlet', 'municipality'].includes(String(properties.type || '').toLowerCase())) return 'Город';
   if (properties.street || properties.housenumber || type === 'house') return 'Адрес';
   return 'Локация';
 }
@@ -137,7 +141,8 @@ function photonSuggestion(feature, index) {
   const locality = properties.city || properties.town || properties.village || properties.district || properties.county;
   const country = properties.country || '';
   const address = [properties.street, properties.housenumber].filter(Boolean).join(' ');
-  const detailParts = [address && address !== name ? address : '', locality && locality !== name ? locality : '', properties.state, country !== name ? country : '']
+  const region = properties.state && normalize(properties.state) !== normalize(name) ? properties.state : '';
+  const detailParts = [address && address !== name ? address : '', locality && locality !== name ? locality : '', region, country !== name ? country : '']
     .filter(Boolean)
     .filter((item, position, items) => items.indexOf(item) === position);
   const subtitle = detailParts.join(', ');
@@ -150,6 +155,9 @@ function photonSuggestion(feature, index) {
     title: name,
     subtitle,
     kind,
+    country,
+    region,
+    county: properties.county && normalize(properties.county) !== normalize(name) ? properties.county : '',
     source: 'photon',
     lat: Number(coordinates[1]) || null,
     lon: Number(coordinates[0]) || null,
@@ -158,14 +166,17 @@ function photonSuggestion(feature, index) {
 }
 
 function mergeSuggestions(local, remote) {
-  const seen = new Set();
-  return [...local, ...remote].filter((item) => {
-    if (!item) return false;
-    const key = normalize(`${item.value}|${item.subtitle}`);
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  }).slice(0, 10);
+  const unique = new Map();
+  for (const item of [...local, ...remote]) {
+    if (!item) continue;
+    const key = JSON.stringify(item.kind === 'Город'
+      ? [item.kind, normalize(item.title), normalize(item.country), normalize(item.region), normalize(item.county)]
+      : [item.kind, normalize(item.value), normalize(item.subtitle)]);
+    const existing = unique.get(key);
+    // Prefer the geocoder's coordinates/identifier over the popular-city fallback.
+    if (!existing || existing.source === 'local') unique.set(key, item);
+  }
+  return [...unique.values()].slice(0, 10);
 }
 
 async function remoteSuggestions(query) {
@@ -192,12 +203,14 @@ async function remoteSuggestions(query) {
 }
 
 export async function GET(request) {
-  const query = String(new URL(request.url).searchParams.get('q') || '').trim().slice(0, 120);
+  const params = new URL(request.url).searchParams;
+  const query = String(params.get('q') || '').trim().slice(0, 120);
+  const citiesOnly = params.get('scope') === 'city';
   if (query.length < 2) {
     return NextResponse.json({ results: [], query, source: 'empty' });
   }
 
-  const key = `v3:${normalize(query)}`;
+  const key = `v4:${citiesOnly ? 'city' : 'general'}:${normalize(query)}`;
   const cached = CACHE.get(key);
   if (cached && Date.now() - cached.savedAt < 24 * 60 * 60 * 1000) {
     return NextResponse.json(cached.payload, {
@@ -207,7 +220,7 @@ export async function GET(request) {
 
   const local = localSuggestions(query);
   const remote = await remoteSuggestions(query);
-  const results = mergeSuggestions(local, remote);
+  const results = mergeSuggestions(local, citiesOnly ? remote.filter(item => item.kind === 'Город') : remote);
   const payload = { results, query, source: remote.length ? 'photon+local' : 'local' };
   if (!remote.length) {
     return NextResponse.json(payload, { headers: { 'Cache-Control': 'no-store' } });

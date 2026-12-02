@@ -1,3 +1,4 @@
+import { proposalPassengerCounts } from './travellers.js';
 import { searchAirportOptions, airportOption } from '../../locations/model.js';
 import { flightFareConditions } from '../../services/api.js';
 import { splitProposalRoute } from './presentation.js';
@@ -11,7 +12,11 @@ export function proposalSearchPlan(draft, preferences = {}) {
     return airportOption(code || text) || searchAirportOptions(text).find(item => item.kind === 'city') || searchAirportOptions(text)[0];
   };
   const origin = airport(from), destination = airport(to);
-  const adults = Number(preferences.adults ?? 1);
+  const roster = draft.travellers;
+  if (Array.isArray(roster) && !roster.length) throw new Error('Выберите командируемых');
+  const counts = roster?.length ? proposalPassengerCounts(roster, draft.travel_start) : null;
+  const adults = counts ? counts.adt : Number(preferences.adults ?? 1);
+  if (counts && (counts.chd || counts.infNoSeat)) throw new Error('Для детей используйте ручной подбор: требуется уточнить возрастные категории и размещение');
   if (!Number.isInteger(adults) || adults < 1 || adults > 50) throw new Error('Укажите от 1 до 50 взрослых');
   const common = { currency: draft.currency, date: draft.travel_start, passengers: adults };
   const kinds = [...new Set((draft.groups || []).map(group => group.kind || group.options?.[0]?.kind).filter(Boolean))];

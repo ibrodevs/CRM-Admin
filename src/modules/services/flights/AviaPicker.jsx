@@ -16,6 +16,8 @@ import { fmtDate } from '../../../shared/ui/DateFields.jsx';
 import { useToast } from '../../../shared/ui/Toast.jsx';
 import { AIRLINES, AIRPORTS, AVIA_BAGGAGE_OPTIONS, AVIA_BOOKING_CLASSES, AVIA_COMFORT_GROUPS, AVIA_COMPLEX_ROUTE, AVIA_FARE_TIERS, AVIA_FARE_TIERS_BUSINESS, AVIA_GROUPS_SEED, AVIA_INSURANCE_INCLUDES, AVIA_INSURANCE_PLANS, AVIA_MEALS, AVIA_SEATMAP, AVIA_SPECIAL_BAGGAGE, FLIGHT_OFFERS, GROUP_PAX, ORDER_PARTICIPANTS, SERVICE_KIND, aviaMarkupAmount } from '../../../legacy/data/index.jsx';
 import { AirlineLogo, FlightSearch, PaxStepper } from './FlightsPage.jsx';
+import { PeoplePickerDrawer } from '../../clients/index.js';
+import { peopleOption } from '../../clients/model.js';
 import { StackPanel } from '../../locations/index.js';
 import { ocMoney } from '../../orders/model.js';
 import { convertMoney, formatMoney, getDefaultCurrency, resolveCurrency } from '../../../shared/lib/money.js';
@@ -1085,11 +1087,8 @@ function GroupEditPanel({ title, pax, groups, group, onClose, onSave, isNew }) {
   const [desc, setDesc] = useState(group ? group.desc : '');
   const [fare, setFare] = useState(group ? group.fare : 'optimum');
   const [members, setMembers] = useState(group ? [...group.members] : []);
-  const [q, setQ] = useState('');
-  const s = q.trim().toLowerCase();
+  const [peopleOpen, setPeopleOpen] = useState(false);
   const otherGroupOf = (i) => groups.find((g) => g.id !== (group ? group.id : null) && g.members.includes(i));
-  const toggle = (i) => setMembers((m) => m.includes(i) ? m.filter((x) => x !== i) : [...m, i]);
-  const list = pax.map((p, i) => ({ p, i })).filter(({ p }) => !s || p.name.toLowerCase().includes(s));
   const fareOpts = AVIA_FARE_TIERS.map((t) => ({ value: t.id, label: t.name }));
   return (
     <StackPanel title={title} onClose={onClose}
@@ -1105,17 +1104,16 @@ function GroupEditPanel({ title, pax, groups, group, onClose, onSave, isNew }) {
       <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.02em', margin: '16px 2px 10px', display: 'flex', alignItems: 'center' }}>
         Пассажиры<span style={{ flex: 1 }} /><span style={{ textTransform: 'none', color: 'var(--blue)' }}>{members.length} выбрано</span>
       </div>
-      <SearchBox value={q} onChange={setQ} placeholder="Поиск пассажира" />
-      <div style={{ marginTop: 10 }}>
-        {list.map(({ p, i }) => { const og = otherGroupOf(i); return (
-          <label key={i} className="oce-client" style={{ cursor: 'pointer', opacity: og && !members.includes(i) ? 0.6 : 1 }}>
-            <Checkbox on={members.includes(i)} onChange={() => toggle(i)} />
-            <Avatar name={p.name} size={30} />
-            <div style={{ flex: 1, minWidth: 0 }}><div className="nm">{p.name}</div>
-              <div className="mt">{p.doc}{og ? ' · в группе «' + og.name + '»' : ''}</div></div>
-          </label>
-        ); })}
-      </div>
+      <Button variant="secondary" icon="users" onClick={() => setPeopleOpen(true)}>Выбрать пассажиров · {members.length}</Button>
+      <p className="people-picker-hint">При сохранении выбранные пассажиры будут перенесены в эту группу.</p>
+      <div className="people-picker-list">{members.map(i => <div className="people-picker-row" key={i}>
+        <Avatar name={pax[i].name} size={32} /><span className="people-picker-person"><strong>{pax[i].name}</strong><small>{otherGroupOf(i) ? `Будет перенесён из группы «${otherGroupOf(i).name}»` : pax[i].doc}</small></span>
+        <Button variant="ghost" icon="x" aria-label={`Убрать ${pax[i].name}`} onClick={() => setMembers(old => old.filter(x => x !== i))} />
+      </div>)}</div>
+      {peopleOpen && <PeoplePickerDrawer open title="Выбор пассажиров группы" options={pax} optionsAreParticipants allowAnonymous allowCreate={false} minSelected={0}
+        value={members.map(i => peopleOption(pax[i], { participant: true }))} onClose={() => setPeopleOpen(false)}
+        onApply={rows => setMembers(rows.map(row => pax.findIndex(person => peopleOption(person, { participant: true }).id === row.id)).filter(i => i >= 0))} />}
+
     </StackPanel>
   );
 }

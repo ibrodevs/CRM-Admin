@@ -13,15 +13,15 @@ function text(tree) { if (tree == null || tree === false) return ''; if (Array.i
 function mount() {
   const stored = {}, calls = [], opened = []; let hook = 0;
   const state = (key, initial) => { if (!(key in stored)) stored[key] = typeof initial === 'function' ? initial() : initial; return [stored[key], value => { stored[key] = typeof value === 'function' ? value(stored[key]) : value; }]; };
-  const bindings = { useToast: () => () => {}, useState: initial => state(`hook/${hook++}`, initial), useDraftState: (scope, key, initial) => state(`${scope}/${key}`, initial), useDraftControls: () => ({ clear() {} }), getDefaultCurrency: () => 'RUB', splitProposalRoute: () => ({from:'',to:''}), ufDateIso: v => v, CURRENCIES: [], toLegacyProposal: v => v,
+  const bindings = { requestAnimationFrame:()=>{}, useToast: () => () => {}, useState: initial => state(`hook/${hook++}`, initial), useDraftState: (scope, key, initial) => state(`${scope}/${key}`, initial), useDraftControls: () => ({ clear() {} }), getDefaultCurrency: () => 'RUB', splitProposalRoute: () => ({from:'',to:''}), ufDateIso: v => v, CURRENCIES: [], toLegacyProposal: v => v,
     proposalsApi: { create: async body => { calls.push(['create', body]); return {id:'kp'}; }, detail: async () => { calls.push(['detail']); throw new Error('Detail refresh unavailable'); } },
     interactiveApi: { get: async () => ({version:1,draft:{}}), save: async (id, version, body) => calls.push(['save',body]) },
-    ...Object.fromEntries(['TripDateRangeField','Drawer','Button','Field','Input','UnifiedBindPicker','UFDateField','ProposalRouteFields','Select','ConfirmDialog'].map(name => [name,name])) };
+    ...Object.fromEntries(['TripDateRangeField','Drawer','Button','Field','Input','UnifiedBindPicker','UFDateField','ProposalRouteFields','Select','ConfirmDialog','ProposalPeopleSection'].map(name => [name,name])) };
   const mod = new Module(import.meta.filename); mod.require = name => name === 'bindings' ? bindings : require(name);
   mod._compile(babel.transformSync(`import React from 'react';import {${Object.keys(bindings)}} from 'bindings';${source.slice(fn.start, fn.end)};export {KPCreateModal};`, {filename:'create.jsx',presets:['next/babel'],configFile:false,babelrc:false,envName:'test'}).code, import.meta.filename);
   const render = () => { hook = 0; return mod.exports.KPCreateModal({open:true,orders:[],onCreated:(...args)=>opened.push(args),onClose(){}}); };
   const select = value => { let tree = render(); nodes(tree).find(n => n.type === 'Button' && n.props.className === 'kp-recipient-button').props.onClick(); tree = render(); nodes(tree).find(n => n.type === 'UnifiedBindPicker').props.onPick(value); };
-  const submit = async () => { stored['proposal-create/title'] = 'Поездка'; const tree = render(); const button = nodes(tree.props.footer).find(n => n.type === 'Button' && text(n) === 'Открыть конструктор'); await button.props.onClick(); };
+  const submit = async () => { if(!stored['proposal-create/travellers']?.length) stored['proposal-create/travellers'] = [{person_id:'traveller-id',name:'Командируемый',source:{type:'person'}}]; stored['proposal-create/title'] = 'Поездка'; const tree = render(); const button = nodes(tree.props.footer).find(n => n.type === 'Button' && text(n) === 'Открыть конструктор'); await button.props.onClick(); };
   return {render,select,submit,stored,calls,opened};
 }
 test('one recipient control replaces the duplicate order field and displays the selected order', () => {
@@ -47,4 +47,26 @@ test('a saved proposal opens in the constructor without a redundant detail reque
   assert.equal(h.opened[0][0].id, 'kp');
   assert.equal(h.opened[0][1], 'builder');
   assert.equal(h.calls.some(([name])=>name==='detail'), false);
+});
+
+
+test('travellers, recipient, contact and payer persist independently in the created draft',async()=>{
+  const h=mount();h.select({mode:'person',id:'recipient',client:'Получатель'});
+  const section=nodes(h.render()).find(n=>n.type==='ProposalPeopleSection');
+  section.props.onChange([{person_id:'traveller',name:'Командируемый',source:{type:'person'}}]);
+  section.props.onRoleChange('contact',{type:'person',id:'contact',label:'Контакт'});
+  section.props.onRoleChange('payer',{type:'company',id:'payer',label:'Плательщик'});
+  await h.submit();
+  const body=h.calls.find(row=>row[0]==='save')[1];
+  assert.equal(body.recipient_ref.id,'recipient');assert.equal(body.travellers[0].person_id,'traveller');
+  assert.equal(body.contact_ref.id,'contact');assert.equal(body.payer_ref.id,'payer');
+  assert.equal(h.calls.find(row=>row[0]==='create')[1].brief.travellers[0].person_id,'traveller');
+});
+
+test('missing travellers highlight the people section and never create an empty proposal',async()=>{
+  const h=mount();h.select({mode:'person',id:'recipient',client:'Получатель'});
+  h.stored['proposal-create/title']='Поездка';
+  await nodes(h.render().props.footer).find(n=>n.type==='Button'&&text(n)==='Открыть конструктор').props.onClick();
+  assert.equal(h.calls.length,0);
+  assert.match(nodes(h.render()).find(n=>n.type==='ProposalPeopleSection').props.error,/командируемого/);
 });

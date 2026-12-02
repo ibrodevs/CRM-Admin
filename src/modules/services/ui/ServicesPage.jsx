@@ -1,5 +1,5 @@
 import { RegistryWorkspace } from '../../../shared/drafts/RegistryWorkspace.jsx';
-import { ClientCreateModal } from '../../clients/index.js';
+import { ClientCreateModal, PeoplePickerDrawer } from '../../clients/index.js';
 import { SelectionSummary } from '../../../shared/ui/SelectionSummary.jsx';
 import { OfferSearchExtras, TransferSearchExtras } from '../search/SearchExtras.jsx';
 import { offerSearchExtras } from '../search/search-extras.js';
@@ -1632,7 +1632,7 @@ function SvcCard({ item, kind, participants = [], hideBackRow, onBack }) {
       {sendOpen && <ServiceCardSendPanel item={item} kind={kind} participants={pax} orderNo={orderNo} currency={cur} serviceId={serviceId} onSent={sendCard} onClose={() => setSendOpen(false)} />}
       <SvcDocUploadDrawer open={uploadOpen} isHotel={isHotel} participants={pax} orderNo={orderNo} onClose={() => setUploadOpen(false)}
         onUploaded={uploadDocument} />
-      <SvcAddPaxDrawer open={addPaxOpen} isHotel={isHotel} onClose={() => setAddPaxOpen(false)}
+      <SvcAddPaxDrawer open={addPaxOpen} orderId={item.orderId || item.order} isHotel={isHotel} onClose={() => setAddPaxOpen(false)}
         onAdd={addServicePassenger} />
       {opConfirm && <OperationConfirmModal open action={opConfirm.action} kind={kind} service={title}
         fin={{ currency: resolveCurrency(cur), price: tariff, fee, total }}
@@ -1644,11 +1644,9 @@ function SvcCard({ item, kind, participants = [], hideBackRow, onBack }) {
 
 
 
-function SvcAddPaxDrawer({ open, isHotel, onClose, onAdd }) {
-  return <ClientCreateModal open={open} showRole title={isHotel ? 'Добавить гостя' : 'Добавить пассажира'} onClose={onClose}
-    onCreated={async (client, draft) => onAdd({ ...client, personId: client.id, draft, role: draft.role,
-      doc: draft.docNo || '—', docType: draft.docType, docNo: draft.docNo,
-      dob: draft.dob || '—', citizenship: draft.citizenship, documents: draft.documents })} />;
+function SvcAddPaxDrawer({ open, isHotel, onClose, onAdd, orderId }) {
+  return <PeoplePickerDrawer open={open} multiple={false} orderId={/^[0-9a-f-]{32,36}$/i.test(String(orderId||''))?orderId:undefined} title={isHotel ? 'Добавить гостя' : 'Добавить пассажира'} onClose={onClose}
+    onApply={rows => {const row=rows[0];return onAdd({...row.person,personId:row.personId,name:row.name,dob:row.birthDate,role:'Участник'});}} />;
 }
 
 function SVC_CFG_TITLE(kind) { const c = Object.values(SVC_CFG).find((x) => x.kind === kind); return c ? c.title : kind; }

@@ -10,7 +10,7 @@ import { Input } from '../../../shared/ui/Input.jsx';
 import { SearchBox } from '../../../shared/ui/SearchBox.jsx';
 import { Select } from '../../../shared/ui/Select.jsx';
 import { useToast } from '../../../shared/ui/Toast.jsx';
-import { ClientCreateModal, ufFromClient, UnifiedPersonDrawer } from '../../clients/index.js';
+import { ClientCreateModal, ufFromClient, UnifiedPersonDrawer, PeoplePickerDrawer } from '../../clients/index.js';
 import { PanelSub } from '../../locations/index.js';
 import { documentsApi } from '../../documents/api.js';
 import { getDefaultCurrency } from '../../../shared/lib/money.js';
@@ -150,8 +150,10 @@ function FeeDrawer({ open, onClose }) {
 
 
 
-function PassengerDrawer({ open, onClose, onAdd }) {
-  return <ClientCreateModal open={open} onClose={onClose} onCreated={async client => {if(onAdd) await onAdd(client,{...ufFromClient(client,'person'),person:client.id});}} />;
+function PassengerDrawer({ open, onClose, onAdd, participants = [], orderId }) {
+  return <PeoplePickerDrawer open={open} onClose={onClose} orderId={orderId} initialMode="person" excludeIds={participants.map(row=>String(row.person||row.personId||'')).filter(Boolean)} title="Добавить участников заказа" confirmLabel="Добавить" onApply={async rows=>{
+    for(const row of rows){const client={...row.person,id:row.personId,personId:row.personId,name:row.name,dob:row.birthDate};await onAdd(client,{...ufFromClient(client,'person'),person:row.personId});}
+  }} />;
 }
 
 const ORG_REGISTRY = {
