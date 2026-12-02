@@ -522,7 +522,7 @@ function ReturnsModule({ scopeOrder, onOpenOrder, compact, order, initialCases, 
   const [fType, setFType] = useState('');
   const [fStatus, setFStatus] = useState('');
   const [sel, setSel] = useState([]);
-  const { sort, onSort, apply } = useSort({ col: 'created', dir: 'desc' });
+  const { sort, setSort, onSort, apply } = useSort({ col: 'created', dir: 'desc' });
 
   const active = ops.find((o) => o.no === activeNo);
   const updateOp = async (no, patch, histText) => {
@@ -679,7 +679,7 @@ function ReturnsModule({ scopeOrder, onOpenOrder, compact, order, initialCases, 
     <div className="fade-in">
 
       <PageActions><Button icon="plus" onClick={() => setNewOpen(true)}>Новый запрос</Button></PageActions>
-      <RegistryWorkspace route="returns" stats={<><div className="grid-4" style={{ marginBottom: 22 }}>
+      <RegistryWorkspace route="returns" filterState={{ q, fType, fStatus, sort }} onApplyFilters={saved => { setQ(saved.q); setFType(saved.fType); setFStatus(saved.fStatus); setSort(saved.sort); setSel([]); }} stats={<><div className="grid-4" style={{ marginBottom: 22 }}>
         {STATS.map(([l, v]) => (<div className="stat-card" key={l}><div className="s-label">{l}</div><div className="s-value">{v}</div></div>))}
       </div></>} toolbarItems={<>
         <SearchBox value={q} onChange={setQ} placeholder="Поиск: №, заказ, клиент…" style={{ width: 260 }} />

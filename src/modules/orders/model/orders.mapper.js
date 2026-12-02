@@ -3,6 +3,8 @@ import { asDate } from '../../../shared/lib/adapter-dates.js';
 import { resolveCurrency } from '../../../shared/lib/money.js';
 
 const ORDER_STATUS = {
+  awaiting_information: 'Ожидается информация', awaiting_supplier: 'Ожидается ответ поставщика',
+  proposal_prepared: 'КП подготовлено', client_approved: 'Согласовано клиентом', booked: 'Забронировано',
   new: 'Новое', in_progress: 'В работе', awaiting_confirmation: 'Ожидает подтверж.',
   awaiting_payment: 'Ожидание оплаты', paid: 'Оплачено', completed: 'Завершено',
   needs_review: 'Требует проверки', on_hold: 'На паузе', cancelled: 'Отменено', data_missing: 'Нет данных',
@@ -18,7 +20,8 @@ function toUiOrder(order) {
     no: order.number,
     client: order.client_name || '—',
     requestType: REQUEST_TYPE[order.request_type] || order.request_type,
-    status: ORDER_STATUS[order.status] || order.status_display || order.status,
+    status: order.status_display || ORDER_STATUS[order.status] || order.status,
+    statusColor: order.status_color,
     statusCode: order.status,
     service: order.service_kind ? (SERVICE_KIND[order.service_kind] || order.service_kind) : 'Новое',
     operatorId: order.operator || null,

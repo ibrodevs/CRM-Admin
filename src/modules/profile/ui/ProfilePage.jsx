@@ -234,7 +234,7 @@ function ProfilePage({ user, onNavigate, initialTab }) {
   const [pf, setPf] = useState({ ...u });
   const [pw, setPw] = useState({ cur: '', next: '', confirm: '' });
   const [pwErr, setPwErr] = useState({});
-  const [notif, setNotif] = useState({ incrm: true, email: true, telegram: true, max: true, whatsapp: false, sms: false, push: true, desktop: false, newReq: true, exchRet: true, overdue: true, chat: true, orderChg: false });
+  const [notif, setNotif] = useState({ incrm: true, email: true, telegram: true, max: true, whatsapp: false, sms: false, push: true, desktop: false, newReq: true, exchRet: true, overdue: true, chat: true, task: true, orderChg: false });
   const [rolesOpen, setRolesOpen] = useState(false);
   const [devices, setDevices] = useState([]);
   const [loaded, setLoaded] = useState({ preferences: false, security: false });
@@ -399,7 +399,7 @@ function ProfilePage({ user, onNavigate, initialTab }) {
   };
   const eventRows = [
     ['newReq', 'По новым заявкам'], ['exchRet', 'По обменам и возвратам'], ['overdue', 'По просроченным задачам'],
-    ['chat', 'По сообщениям чата'], ['orderChg', 'По изменениям заказов'],
+    ['chat', 'По сообщениям чата'], ['orderChg', 'По изменениям заказов'], ['task', 'По назначенным задачам'],
   ];
 
   return (
@@ -536,7 +536,7 @@ function ProfilePage({ user, onNavigate, initialTab }) {
                   <Icon name={icon} />
                   <span className="profile-notif-label">{t(l)}</span>
                   {channelUnavailable(k) && <Pill tone="amber">{t('не настроен')}</Pill>}
-                  <Toggle on={notif[k]} onChange={async (v) => {
+                  <Toggle disabled={k === 'incrm'} on={k === 'incrm' || notif[k]} onChange={async (v) => {
                     if (k === 'desktop' && v) {
                       if (!('Notification' in window)) { toast('Браузер не поддерживает уведомления', 'err'); return; }
                       const permission = await Notification.requestPermission();
@@ -548,6 +548,11 @@ function ProfilePage({ user, onNavigate, initialTab }) {
               ))}
             </div>
 
+            <div className="profile-notif-head">Каналы по типам уведомлений</div>
+            <p className="hint">Центр CRM обязателен для включённых типов событий. Внешняя доставка требует настройки канала и привязанного контакта. Индивидуальный выбор в таблице имеет приоритет над общим переключателем канала.</p>
+            <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th>Тип события</th><th>CRM</th>{['email', 'telegram', 'max'].map(channel => <th key={channel}>{channel === 'email' ? 'E-mail' : channel === 'max' ? 'MAX' : 'Telegram'}</th>)}</tr></thead><tbody>
+              {[...eventRows, ['other', 'Прочие системные уведомления']].map(([category, label]) => <tr key={category}><td>{label}</td><td>Всегда</td>{['email', 'telegram', 'max'].map(channel => { const key = `route:${category}:${channel}`; return <td key={channel}><Checkbox aria-label={`${label}: ${channel}`} on={notif[key] ?? notif[channel] ?? false} onChange={on => setNotif(current => ({ ...current, [key]: on }))} /></td>; })}</tr>)}
+            </tbody></table></div>
             <div className="profile-notif-head">{t("Общие события")}</div>
             <div className="profile-notif-grid">
               {eventRows.map(([k, l]) => (

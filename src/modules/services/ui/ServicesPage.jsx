@@ -1861,7 +1861,7 @@ function ServiceFlow({ routeKey, searchIntent, onConsumeSearch }) {
         <SectionInfo section={routeKey} />
         {view === 'registry' && (
           <div className="fade-in">
-            <RegistryWorkspace route={routeKey} toolbarItems={<>
+            <RegistryWorkspace route={routeKey} filterState={{ q, fStatus }} onApplyFilters={saved => { setQ(saved.q); setFStatus(saved.fStatus); }} toolbarItems={<>
               <SearchBox value={q} onChange={setQ} placeholder="Поиск: №, маршрут, заказ…" style={{ width: 280 }} />
               <FilterChip label="Статус" value={fStatus} onChange={setFStatus} options={[...new Set(liveRegistry.map((r) => r.status))]} />
             </>}>

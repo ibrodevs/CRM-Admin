@@ -143,7 +143,7 @@ function FinanceRegistry({ scopeOrder, onOpenOp, initialOps }) {
   const sourceOps = Array.isArray(initialOps) ? initialOps : FIN_OPS;
   const [ops, setOps] = useState(scopeOrder ? sourceOps.filter((o) => o.order === scopeOrder) : sourceOps);
   const [card, setCard] = useState(null);
-  const { sort, onSort, apply } = useSort(null);
+  const { sort, setSort, onSort, apply } = useSort(null);
 
   const updateOp = (no, patch) => setOps((cur) => cur.map((o) => (o.no === no ? { ...o, ...patch } : o)));
 
@@ -190,7 +190,7 @@ function FinanceRegistry({ scopeOrder, onOpenOp, initialOps }) {
           </div>
         );
       })()}
-      <RegistryWorkspace route={scopeOrder ? null : "finance"} stats={!scopeOrder && <><div className="grid-4" style={{ marginBottom: 22 }}>
+      <RegistryWorkspace route={scopeOrder ? null : "finance"} filterNamespace="finance-operations" filterState={scopeOrder ? null : { q, tab, fSource, sort }} onApplyFilters={saved => { setQ(saved.q); setTab(saved.tab); setFSource(saved.fSource); setSort(saved.sort); }} stats={!scopeOrder && <><div className="grid-4" style={{ marginBottom: 22 }}>
           {STATS.map((s) => (<div className="stat-card" key={s.l}><div className="s-label">{s.l}</div><div className="s-value" style={s.tone === 'red' ? { color: 'var(--red)' } : s.tone === 'teal' ? { color: 'var(--teal)' } : null}>{s.v}</div></div>))}
         </div></>} toolbarItems={<>
         <Tabs tabs={TABS} value={tab} onChange={setTab} />

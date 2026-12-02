@@ -4419,7 +4419,7 @@ function ReceiptEditorPage({ intent, onConsume, documents = [], orders = [], ser
         }}>Импорт документов</Button>
       </Topbar>
       <div className="content"><SectionInfo section="receipts" />
-        <RegistryWorkspace route="receipts" extraEntries={[
+        <RegistryWorkspace route="receipts" filterState={{ q }} onApplyFilters={saved => setQ(saved.q)} extraEntries={[
           ...importDrafts.map(draft => ({ id: `receipt-import/${draft.id}`, title: receiptImportDraftTitle(draft), stage: 'form', services: ['Импорт документов'], count: draft.files?.length || 0, savedAt: draft.savedAt, onContinue: () => continueImportDraft(draft.id), onDelete: () => clearImportDraft(draft.id) })),
           ...all.filter(document => document.isReceiptDraft).map(document => ({ id: `receipt/${document.id}`, title: document.name || document.no, stage: 'form', services: [document.editorType], savedAt: new Date(document.updated_at || document.date || Date.now()).getTime(), onContinue: () => { editDirty.current = false; setEdit(document); }, onDelete: () => removeReceipt(document) })),
         ]} toolbarItems={<>

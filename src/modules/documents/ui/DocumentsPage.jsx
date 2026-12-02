@@ -674,7 +674,7 @@ function DocCenter({ scopeOrder, participants, services, onOpenDoc, initialDocum
   return (
     <div className="fade-in">
       <PageActions><Button icon="plus" onClick={() => setUploadFor({})}>Загрузить</Button></PageActions>
-      <RegistryWorkspace route={scopeOrder ? null : "documents"} toolbarClassName="documents-toolbar" toolbarLabel="Поиск и фильтры документов" toolbarItems={<>
+      <RegistryWorkspace route={scopeOrder ? null : "documents"} filterState={scopeOrder ? null : { q, tab, fStatus, view }} onApplyFilters={saved => { setQ(saved.q); setTab(saved.tab); setFStatus(saved.fStatus); setView(saved.view); }} toolbarClassName="documents-toolbar" toolbarLabel="Поиск и фильтры документов" toolbarItems={<>
         <SearchBox value={q} onChange={setQ} placeholder={view === 'byType' ? 'Поиск документа…' : 'Поиск пассажира или документа…'} />
         <Select aria-label="Статус документов" value={fStatus} onChange={(event) => setFStatus(event.target.value)} options={[{ value: '', label: 'Все статусы' }, ...Object.keys(DOC_STATUS2).map((status) => ({ value: status, label: status }))]} />
 

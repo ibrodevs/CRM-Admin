@@ -4,6 +4,7 @@ import { list, listAll, get, create, patch, remove } from '../../../shared/api/o
 export const clientsApi = {
   persons: (params = {}, signal) => listAll('persons/', params, signal),
   person: (id, signal) => get(`persons/${id}/`, signal),
+  mergePerson: (id, body) => create(`persons/${id}/merge/`, body),
   createPerson: (body) => create('persons/', body),
   // Распознавание документа личности: backend возвращает поля для карточки,
   // ничего не сохраняя — OCR остаётся альтернативой ручному вводу анкеты.

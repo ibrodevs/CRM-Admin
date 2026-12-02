@@ -19,13 +19,14 @@ test('route permissions and resource gates cover the existing sections', () => {
     dashboard: 'dashboard', calendar: 'calendar', orders: 'orders', suppliers: 'suppliers',
     chats: 'chats', finance: 'finance', documents: 'documents', receipts: 'documents',
     fulfillment: 'documents', settings: 'users', clients: 'clients', companies: 'companies',
+    employees: 'companies', itinerary: 'orders',
     offers: 'proposals', notifications: 'notifications', returns: 'returns', services: 'orderServices',
     flights: 'orderServices', rail: 'orderServices', hotels: 'orderServices', transfers: 'orderServices',
     buses: 'orderServices', tours: 'orderServices',
   });
   const renderer = fs.readFileSync(path.join(root, 'src/application/routing/RouteRenderer.jsx'), 'utf8');
   for (const route of [...Object.keys(ROUTE_RESOURCE), 'profile', 'account']) {
-    assert.ok(renderer.includes(`route === '${route}'`), route);
+    assert.ok(renderer.includes(route === 'itinerary' ? "route.startsWith('itinerary/')" : `route === '${route}'`), route);
   }
   const entry = fs.readFileSync(path.join(root, 'app/page.jsx'), 'utf8');
   assert.match(entry, /dynamic\(\(\) => import\('\.\.\/src\/application\/CRMApp'\), \{ ssr: false \}\)/);

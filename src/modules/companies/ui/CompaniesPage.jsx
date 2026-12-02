@@ -111,7 +111,7 @@ function EmployeeProfileDrawer({ emp, dept, coName, onClose, onOpenOrder, onRemo
             <thead><tr><th>№</th><th>Дата</th><th>Статус</th><th>Услуга</th><th style={{ textAlign: 'right' }}>Сумма</th><th></th></tr></thead>
             <tbody>{trips.map((o, i) => (
               <tr key={i} style={{ cursor: 'pointer' }} onClick={() => { onOpenOrder && onOpenOrder(o); onClose(); }}>
-                <td className="t-strong">{o.no}</td><td>{orderDate(o)}</td><td><Pill tone={ORDER_STATUS[o.status]}>{o.status}</Pill></td>
+                <td className="t-strong">{o.no}</td><td>{orderDate(o)}</td><td><Pill color={o.statusColor} tone={ORDER_STATUS[o.status]}>{o.status}</Pill></td>
                 <td>{o.service}</td><td style={{ textAlign: 'right', fontWeight: 600 }}>{o.sum} {currencySymbol(o.currency)}</td>
                 <td><span className="go-dot"><Icon name="chevRight" /></span></td>
               </tr>
@@ -486,7 +486,7 @@ function CompanyCard({ co, logoUrl, orders: allOrders = ORDERS, onBack, onOpenOr
             <thead><tr><th>№</th><th>Дата</th><th>Статус</th><th>Услуга</th><th>Ответственный</th><th style={{ textAlign: 'right' }}>Сумма</th><th></th></tr></thead>
             <tbody>{orders.map((o, i) => (
               <tr key={i} style={{ cursor: 'pointer' }} onClick={() => onOpenOrder(o)}>
-                <td className="t-strong">{o.no}</td><td>{orderDate(o)}</td><td><Pill tone={ORDER_STATUS[o.status]}>{o.status}</Pill></td><td>{o.service}</td><td>{o.operator}</td>
+                <td className="t-strong">{o.no}</td><td>{orderDate(o)}</td><td><Pill color={o.statusColor} tone={ORDER_STATUS[o.status]}>{o.status}</Pill></td><td>{o.service}</td><td>{o.operator}</td>
                 <td style={{ textAlign: 'right', fontWeight: 600 }}>{o.sum} {currencySymbol(o.currency)}</td><td><span className="go-dot"><Icon name="chevRight" /></span></td>
               </tr>
             ))}</tbody>
@@ -506,7 +506,7 @@ function CompaniesPage({ initialCompanies = [], orders = [], onCompaniesChange, 
   const [createOpen, setCreateOpen] = useState(false);
   const [companies, setCompanies] = useState(initialCompanies);
   const [logos, setLogos] = useState({});
-  const { sort, onSort, apply } = useSort(null);
+  const { sort, setSort, onSort, apply } = useSort(null);
 
   useEffect(() => { setCompanies(initialCompanies); }, [initialCompanies]);
   useEffect(() => { if (intent?.type === 'open') { const co = companies.find((row) => row.id === intent.id); if (co) { setActive(co); setView('card'); onConsume?.(); } } }, [intent, companies]);
@@ -561,7 +561,7 @@ function CompaniesPage({ initialCompanies = [], orders = [], onCompaniesChange, 
       <div className="content fade-in">
         <SectionInfo section="companies" />
 
-        <RegistryWorkspace route="companies" stats={<><div className="grid-4" style={{ marginBottom: 22 }}>{STATS.map(([l, v]) => (<div className="stat-card" key={l}><div className="s-label">{l}</div><div className="s-value">{v}</div></div>))}</div></>} toolbarItems={<>
+        <RegistryWorkspace route="companies" filterState={{ q, fStatus, sort }} onApplyFilters={saved => { setQ(saved.q); setFStatus(saved.fStatus); setSort(saved.sort); }} stats={<><div className="grid-4" style={{ marginBottom: 22 }}>{STATS.map(([l, v]) => (<div className="stat-card" key={l}><div className="s-label">{l}</div><div className="s-value">{v}</div></div>))}</div></>} toolbarItems={<>
           <SearchBox value={q} onChange={setQ} placeholder="Поиск: название, ИНН, директор…" style={{ width: 300 }} />
           <FilterChip label="Статус" value={fStatus} onChange={setFStatus} options={Object.keys(COMPANY_STATUS)} />
         </>}>

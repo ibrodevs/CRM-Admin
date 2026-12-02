@@ -2253,7 +2253,7 @@ function FlightsRegistry({ onNew, onOpen, onFormKp, onReturn, liveRows = [] }) {
   const [q, setQ] = useState('');
   const [tab, setTab] = useState('all');
   const [fSup, setFSup] = useState('');
-  const { sort, onSort, apply } = useSort({ col: 'dep', dir: 'asc' });
+  const { sort, setSort, onSort, apply } = useSort({ col: 'dep', dir: 'asc' });
 
   const TAB_MAP = { all: null, search: 'Поиск', booked: 'Забронировано', issued: 'Выписано', refund: 'Возврат' };
   let rows = liveRows.filter((r) => {
@@ -2277,7 +2277,7 @@ function FlightsRegistry({ onNew, onOpen, onFormKp, onReturn, liveRows = [] }) {
     <div className="fade-in">
 
 
-      <RegistryWorkspace route="flights" stats={<><div className="grid-4" style={{ marginBottom: 22 }}>
+      <RegistryWorkspace route="flights" filterState={{ q, tab, fSup, sort }} onApplyFilters={saved => { setQ(saved.q); setTab(saved.tab); setFSup(saved.fSup); setSort(saved.sort); }} stats={<><div className="grid-4" style={{ marginBottom: 22 }}>
         {AIR_STATS.map((s, index) => ({ ...s, value: [liveRows.filter((r) => ['Забронировано', 'Согласование'].includes(r.status)).length, liveRows.filter((r) => r.status === 'Забронировано').length, liveRows.filter((r) => r.status === 'Согласование').length, liveRows.filter((r) => r.status === 'Возврат').length][index] || 0 })).map((s) => (
           <div className="stat-card" key={s.label}>
             <div className="s-label">{s.label}</div>

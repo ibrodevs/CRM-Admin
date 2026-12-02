@@ -44,7 +44,7 @@ function OrdersMultiSelectList({ orders, onOpen, onCreate, onNavigate, currentUs
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [assignment, setAssignment] = useState('all');
   const [filters, setFilters] = useState({ status: '', requestType: '', service: '' });
-  const { sort, onSort, apply } = useSort(null);
+  const { sort, setSort, onSort, apply } = useSort(null);
   const [proposalBusy, setProposalBusy] = useState(false);
 
   const selectedOrders = orders.filter((order) => selectedIds.has(orderSelectionKey(order)));
@@ -154,7 +154,7 @@ function OrdersMultiSelectList({ orders, onOpen, onCreate, onNavigate, currentUs
 
       <div className="content">
         <SectionInfo section="orders" />
-        <RegistryWorkspace route="orders" toolbarClassName="orders-filters" completed onViewChange={value => { setRegistryView(value); setVisibleCount(PAGE_SIZE); setSelectedIds(new Set()); }} toolbarItems={<>
+        <RegistryWorkspace route="orders" filterState={{ search, assignment, filters, sort }} onApplyFilters={saved => { setSearch(saved.search); setAssignment(saved.assignment); setFilters(saved.filters); setSort(saved.sort); setSelectedIds(new Set()); }} toolbarClassName="orders-filters" completed onViewChange={value => { setRegistryView(value); setVisibleCount(PAGE_SIZE); setSelectedIds(new Set()); }} toolbarItems={<>
           <div className="orders-filter-group" role="group" aria-label="Фильтры заказов">
           <FilterChip label={`Все доступные · ${orders.length}`} allLabel={`Все доступные · ${orders.length}`} title="Доступно по роли и назначено вам" icon="chev"
             options={[{ value: 'mine', label: `Назначены мне · ${ownOrders}` }]} value={assignment === 'mine' ? 'mine' : ''} onChange={(value) => setAssignment(value || 'all')} />
@@ -223,7 +223,7 @@ function OrdersMultiSelectList({ orders, onOpen, onCreate, onNavigate, currentUs
                       <td><span className="order-list-date">{o.date || '—'}</span></td>
                       <td className="t-strong">{o.client}</td>
                       <td><Pill tone="blue">{o.requestType}</Pill></td>
-                      <td><Pill tone={STATUS_TONE[o.status] || 'gray'}>{o.status === 'Требует проверки' ? 'Проверить' : o.status}</Pill></td>
+                      <td><Pill color={o.statusColor} tone={STATUS_TONE[o.status] || 'gray'}>{o.status === 'Требует проверки' ? 'Проверить' : o.status}</Pill></td>
                       <td><Pill tone="blue">{o.service}</Pill></td>
                       <td><div className="t-strong">{o.operator}</div><div className="t-sub">{o.operatorRole}</div></td>
                       <td className="t-strong">{moneyRowsText(o.totals || [{ amount: o.sum, currency: o.currency }], o.currency)}</td>
@@ -251,7 +251,7 @@ function OrdersMultiSelectList({ orders, onOpen, onCreate, onNavigate, currentUs
   );
 }
 
-function OrdersPage({ intent, onConsume, orders, clients = [], companies = [], addOrder, onOrderUpdated, onDetailChange, onOpenChat, onNavigate, currentUser }) {
+function OrdersPage({ intent, onConsume, orders, clients = [], companies = [], addOrder, onOrderUpdated, onDetailChange, onOpenChat, onNavigate, onOpenRoute, currentUser }) {
   const [detail, setDetailRaw] = useDraftState('orders', 'detail', null);
   const [detailTab, setDetailTab] = useDraftState('orders', 'detailTab', null);
   const [detailSvc, setDetailSvc] = useDraftState('orders', 'detailSvc', null);
@@ -305,7 +305,7 @@ function OrdersPage({ intent, onConsume, orders, clients = [], companies = [], a
 
   return (
     <>
-      {detail && <DraftScope name={`order/${detail.id}`}><OrderCard key={detail.id} onOrderUpdated={onOrderUpdated} order={detail} company={company} clients={clients} fresh={fresh} initTab={detailTab} initSvc={detailSvc} initSvcSearch={svcSearch} onBack={() => setDetail(null)} onOpenChat={onOpenChat} /></DraftScope>}
+      {detail && <DraftScope name={`order/${detail.id}`}><OrderCard key={detail.id} onOrderUpdated={onOrderUpdated} order={detail} company={company} clients={clients} fresh={fresh} initTab={detailTab} initSvc={detailSvc} initSvcSearch={svcSearch} onBack={() => setDetail(null)} onOpenChat={onOpenChat} onOpenRoute={onOpenRoute} /></DraftScope>}
       {/* Keep search, filters, sorting and loaded rows when returning from a card. */}
       <div hidden={!!detail}>
         <OrdersMultiSelectList

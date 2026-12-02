@@ -1500,7 +1500,7 @@ function SuppliersPage({ intent, onConsume, suppliers, addSupplier, onNavigate, 
   const [active, setActive] = useState(null);
   const [addOpen, setAddOpen] = useState(false);
   const [prioOpen, setPrioOpen] = useState(false);
-  const { sort, onSort, apply } = useSort(null);
+  const { sort, setSort, onSort, apply } = useSort(null);
 
   useEffect(() => { if (intent && intent.type === 'create') { setAddOpen(true); onConsume(); } }, [intent]);
   useEffect(() => { if (intent?.type === 'open' && intent.supplierId && suppliers?.length) { const supplier = suppliers.find((row) => String(row.serverId || row.id) === intent.supplierId); if (supplier) setActive(supplier); else toast('Поставщик недоступен', 'err'); onConsume?.(); } }, [intent, suppliers]);
@@ -1534,7 +1534,7 @@ function SuppliersPage({ intent, onConsume, suppliers, addSupplier, onNavigate, 
       </Topbar>
       <div className="content">
         <SectionInfo section="suppliers" />
-        <RegistryWorkspace route="suppliers" toolbarItems={<>
+        <RegistryWorkspace route="suppliers" filterState={{ search, filters, sort }} onApplyFilters={saved => { setSearch(saved.search); setFilters(saved.filters); setSort(saved.sort); setPage(1); }} toolbarItems={<>
           <FilterChip label="Типы поставщиков" options={SUPPLIER_TYPES} value={filters.supType} onChange={(v) => setFilters((f) => ({ ...f, supType: v }))} />
           <FilterChip label="Статусы" options={Object.keys(SUPPLIER_STATUS)} value={filters.status} onChange={(v) => setFilters((f) => ({ ...f, status: v }))} />
           <FilterChip label="Типы услуг" options={SUP_SERVICE_KINDS} value={filters.service} onChange={(v) => setFilters((f) => ({ ...f, service: v }))} />

@@ -11,6 +11,8 @@ export const ROUTE_RESOURCE = {
   settings: 'users',
   clients: 'clients',
   companies: 'companies',
+  employees: 'companies',
+  itinerary: 'orders',
   offers: 'proposals',
   notifications: 'notifications',
   returns: 'returns',

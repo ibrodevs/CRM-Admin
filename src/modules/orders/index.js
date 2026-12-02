@@ -1,4 +1,5 @@
 export { OrdersPage } from './ui/OrdersPage.jsx';
+export { ItineraryPage } from './ui/ItineraryPage.jsx';
 export { NewOrgDrawer } from './ui/OrderExtras.jsx';
 export { CollapseSection } from './ui/OrderExtras.jsx';
 export { AddServicePanel } from './ui/OrderCard.jsx';

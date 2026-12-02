@@ -1,4 +1,5 @@
 import { RegistryWorkspace } from '../../../shared/drafts/RegistryWorkspace.jsx';
+import { useAuth } from '../../../shared/auth/auth-context.jsx';
 import { saveLoyaltyCards, validateLoyaltyCards } from '../../../shared/lib/loyalty.js';
 import { countryCode } from '../../../shared/lib/countries.js';
 import { clientRegistry, filterClientRegistry } from '../model/client-registry.js';
@@ -57,7 +58,9 @@ const personPayloadFromUnified = (person) => ({
   documents: [...(person.documents || []), ...(person.docNo && !(person.documents || []).some((doc) => doc.docNo === person.docNo) ? [{ docNo: person.docNo, docType: person.docType, docExpiry: person.docExpiry }] : [])].map((doc) => doc.id ? { id: doc.id } : ({ type: ({ 'Загранпаспорт': 'foreign_passport', 'Общегражданский паспорт': 'national_passport', 'ID-карта': 'id_card', 'Виза': 'visa', 'Свидетельство о рождении': 'birth_certificate' })[doc.docType] || 'other', number: doc.docNo || '', expires_at: ufDateIso(doc.docExpiry) || null, issuing_country: citizenshipCode(person.citizenship), notes: doc.comment || '' })),
 });
 
-function ClientCard({ c: c0, orders: allOrders = ORDERS, onBack, onOpenOrder, onUpdate, onCreateOrder, onOpenChat }) {
+function ClientCard({ c: c0, orders: allOrders = ORDERS, onBack, onOpenOrder, onUpdate, onCreateOrder, onOpenChat, clients = [], onMerged }) {
+  const { user } = useAuth();
+  const [mergeOpen, setMergeOpen] = useState(false);
   const toast = useToast();
   const [entityOrders, setEntityOrders] = useState(allOrders);
   useEffect(() => { const controller = new AbortController(); ordersApi.all({ client: c0.id }, controller.signal).then((result) => setEntityOrders(result.results.map(toUiOrder))).catch((error) => { if (error.name !== 'AbortError') toast(error.message, 'err'); }); return () => controller.abort(); }, [c0.id]);
@@ -115,10 +118,12 @@ function ClientCard({ c: c0, orders: allOrders = ORDERS, onBack, onOpenOrder, on
           <div style={{ color: 'var(--muted)', fontSize: 14, marginTop: 4 }}>{c.type} · {c.company !== '—' ? c.company : 'частное лицо'} · клиент с {c.since}</div>
         </div>
         <Button variant="secondary" icon="edit" onClick={() => setEdit(true)}>Изменить</Button>
+        {user?.permissions?.includes('crm.change') && onMerged && <Button variant="secondary" onClick={() => setMergeOpen(true)}>Объединить дубликат</Button>}
         <Button variant="secondary" icon="chat" onClick={startChat}>Написать</Button>
         <Button icon="plus" onClick={() => onCreateOrder({ kind: 'person', id: c.id })}>Новый заказ</Button>
       </div>
       <ClientCreateModal open={edit} initial={c} onClose={() => setEdit(false)} onCreated={(u) => { setC(u); onUpdate && onUpdate(u); }} />
+      {mergeOpen && <ClientMergeDrawer source={c} clients={clients} onClose={() => setMergeOpen(false)} onMerged={onMerged} />}
       <UnifiedDocumentDrawer open={docOpen} person={{ name: c.name, citizenship: c.citizenship }}
         onClose={() => setDocOpen(false)} onSave={saveDocument} />
 
@@ -155,7 +160,7 @@ function ClientCard({ c: c0, orders: allOrders = ORDERS, onBack, onOpenOrder, on
               {orders.map((o, i) => (
                 <tr key={i} style={{ cursor: 'pointer' }} onClick={() => onOpenOrder(o)}>
                   <td className="t-strong">{o.no}</td><td>{orderDate(o)}</td><td><Pill tone="blue">{o.requestType}</Pill></td>
-                  <td><Pill tone={ORDER_STATUS[o.status]}>{o.status}</Pill></td><td>{o.service}</td>
+                  <td><Pill color={o.statusColor} tone={ORDER_STATUS[o.status]}>{o.status}</Pill></td><td>{o.service}</td>
                   <td style={{ textAlign: 'right', fontWeight: 600 }}>{o.sum} {currencySymbol(o.currency)}</td>
                   <td><span className="go-dot"><Icon name="chevRight" /></span></td>
                 </tr>
@@ -216,6 +221,37 @@ function ClientCreateModal({ open, initial, defaults, onClose, onCreated, title,
   );
 }
 
+function ClientMergeDrawer({ source, clients, onClose, onMerged }) {
+  const toast = useToast();
+  const [query, setQuery] = useState('');
+  const [pair, setPair] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const choose = async target => {
+    setBusy(true);
+    try { const [from, to] = await Promise.all([clientsApi.person(source.id), clientsApi.person(target.id)]); setPair({ from, to }); }
+    catch (error) { toast(error.message || 'Не удалось загрузить карточки', 'err'); }
+    finally { setBusy(false); }
+  };
+  const merge = async () => {
+    if (!pair || busy) return;
+    setBusy(true);
+    try {
+      const saved = await clientsApi.mergePerson(source.id, { target: pair.to.id, version: pair.from.version, target_version: pair.to.version });
+      onMerged(saved); toast('Карточки объединены', 'ok');
+    } catch (error) { toast(error.message || 'Не удалось объединить карточки', 'err'); }
+    finally { setBusy(false); }
+  };
+  return <Drawer open title="Объединение дубликатов" onClose={busy ? () => {} : onClose}
+    footer={<><Button variant="secondary" disabled={busy} onClick={onClose}>Отмена</Button>{pair && <Button disabled={busy} onClick={merge}>{busy ? 'Объединение…' : 'Объединить карточки'}</Button>}</>}>
+    <p>Текущая карточка: <strong>{source.name}</strong>.</p>
+    {pair ? <><p>Основной станет карточка <strong>{pair.to.full_name}</strong> · {pair.to.phone || pair.to.email || 'без контактов'}.</p>
+      <p>Заказы, поездки, документы и связанные записи будут перенесены в основную карточку. Её заполненные поля сохранятся, пустые будут дополнены. Текущая карточка останется в архиве, объединение попадёт в журнал действий.</p>
+      <Button variant="secondary" disabled={busy} onClick={() => setPair(null)}>Выбрать другую карточку</Button></>
+      : <><SearchBox value={query} onChange={setQuery} placeholder="Найдите основную карточку" />
+        <div style={{ display: 'grid', gap: 8, marginTop: 12 }}>{clients.filter(item => item.id !== source.id && `${item.name} ${item.phone} ${item.email}`.toLocaleLowerCase('ru').includes(query.toLocaleLowerCase('ru'))).map(item => <Button key={item.id} variant="secondary" disabled={busy} onClick={() => choose(item)}>{item.name} · {item.phone}</Button>)}</div></>}
+  </Drawer>;
+}
+
 function ClientsPage({ initialClients = [], orders = [], onClientsChange, onOpenOrder, onCreateOrder, onOpenChat, onOpenCompany, intent, onConsume }) {
   const [view, setView] = useDraftState('ClientsPage', 'view', 'list');
   const [active, setActive] = useDraftState('ClientsPage', 'active', null);
@@ -228,7 +264,7 @@ function ClientsPage({ initialClients = [], orders = [], onClientsChange, onOpen
   const [retry, setRetry] = useState(0);
   const [clients, setClients] = useState(initialClients);
   const [createOpen, setCreateOpen] = useDraftState('ClientsPage', 'createOpen', false);
-  const { sort, onSort, apply } = useSort(null);
+  const { sort, setSort, onSort, apply } = useSort(null);
 
   useEffect(() => { setClients(initialClients); }, [initialClients]);
   useEffect(() => {
@@ -246,7 +282,10 @@ function ClientsPage({ initialClients = [], orders = [], onClientsChange, onOpen
   const upsertClient = (c) => commitClients((cur) => cur.some((x) => x.id === c.id) ? cur.map((x) => x.id === c.id ? c : x) : [c, ...cur]);
 
   if (view === 'card' && active) return (<><Topbar title="Карточка клиента" /><div className="content">
-        <SectionInfo section="clients" /><ClientCard c={active} orders={orders} onBack={() => setView('list')} onOpenOrder={onOpenOrder} onCreateOrder={onCreateOrder} onOpenChat={onOpenChat} onUpdate={(u) => { upsertClient(u); setActive(u); }} />
+        <SectionInfo section="clients" /><ClientCard c={active} orders={orders} clients={clients} onMerged={result => {
+          commitClients(current => current.filter(item => item.id !== result.source).map(item => item.id === result.person.id ? toUiClient({ ...item, id: item.profileId, person_detail: result.person }) : item));
+          setActive(null); setView('list');
+        }} onBack={() => setView('list')} onOpenOrder={onOpenOrder} onCreateOrder={onCreateOrder} onOpenChat={onOpenChat} onUpdate={(u) => { upsertClient(u); setActive(u); }} />
 
       </div></>);
 
@@ -261,7 +300,7 @@ function ClientsPage({ initialClients = [], orders = [], onClientsChange, onOpen
       <div className="content fade-in">
         <SectionInfo section="clients" />
 
-        <RegistryWorkspace route="clients" stats={<><div className="grid-4" style={{ marginBottom: 22 }}>{STATS.map(([l, v]) => (<div className="stat-card" key={l}><div className="s-label">{l}</div><div className="s-value">{v}</div></div>))}</div></>} toolbarItems={<>
+        <RegistryWorkspace route="clients" filterState={{ q, fStatus, fType, sort }} onApplyFilters={saved => { setQ(saved.q); setFStatus(saved.fStatus); setFType(saved.fType); setSort(saved.sort); }} stats={<><div className="grid-4" style={{ marginBottom: 22 }}>{STATS.map(([l, v]) => (<div className="stat-card" key={l}><div className="s-label">{l}</div><div className="s-value">{v}</div></div>))}</div></>} toolbarItems={<>
           <SearchBox value={q} onChange={setQ} placeholder="Имя, компания, ИНН, телефон, ID…" style={{ width: 280 }} />
           <FilterChip label="Тип клиента" value={fType} onChange={setFType} options={[{ value: 'individual', label: 'Физлица' }, { value: 'legal', label: 'Юрлица' }]} />
           <FilterChip label="Статус" value={fStatus} onChange={setFStatus} options={Object.keys(CLIENT_STATUS)} />

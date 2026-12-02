@@ -604,8 +604,8 @@ function CalEventPanel({ evt, onClose, onChanged, onOpenOrder, onComplete, onRes
   return (
     <Drawer open={!!evt} onClose={onClose} title={evt.title} sub={t.l + ' · ' + calFmtDay(evt.date) + (evt.time ? ' · ' + evt.time : '')}
       footer={<div style={{ display: 'flex', gap: 10, width: '100%' }}>
-        {!evt.done && <Button style={{ flex: 1 }} icon="check" onClick={complete}>Выполнить</Button>}
-        <Button variant="secondary" icon="clock" onClick={move}>Перенести</Button>
+        {!evt.done && !evt.read_only && <Button style={{ flex: 1 }} icon="check" onClick={complete}>Выполнить</Button>}
+        {!evt.read_only && <Button variant="secondary" icon="clock" onClick={move}>Перенести</Button>}
         {evt.order && <Button variant="secondary" icon="orders" onClick={() => { onClose(); onOpenOrder && onOpenOrder(evt.order); }}>Заказ</Button>}
       </div>}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>

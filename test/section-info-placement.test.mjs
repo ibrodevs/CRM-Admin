@@ -23,5 +23,5 @@ test('every section information notice precedes the filters and working content'
     }
     walk(ast);
   }
-  assert.equal(checked, 24, 'all existing section help blocks were checked');
+  assert.equal(checked, 28, 'all existing section help blocks were checked');
 });

@@ -11,7 +11,7 @@ test('inline filters and draft tabs share a toolbar without unmounting entered w
   const mod = new Module(import.meta.filename);
   mod.require = name => name === 'react' ? { ...require('react'), useState: () => [view, value => { view = value; }] }
     : name === './Drafts.jsx' ? { DraftWorkspaceList: 'DraftWorkspaceList' }
-    : name === '../ui/RegistryToolbar.jsx' ? { RegistryToolbar: 'RegistryToolbar' } : require(name);
+    : name === '../ui/RegistryToolbar.jsx' ? { RegistryToolbar: 'RegistryToolbar' } : name === '../ui/SavedFilters.jsx' ? { SavedFilters: 'SavedFilters' } : require(name);
   mod._compile(babel.transformSync(readFileSync(new URL('../src/shared/drafts/RegistryWorkspace.jsx', import.meta.url), 'utf8'), {
     filename: 'workspace.jsx', presets: ['next/babel'], configFile: false, babelrc: false, envName: 'test',
   }).code, import.meta.filename);

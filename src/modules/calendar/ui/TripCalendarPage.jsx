@@ -1,4 +1,6 @@
 import { servicesApi } from '../../services/api.js';
+import { SavedFilters } from '../../../shared/ui/SavedFilters.jsx';
+import { tasksApi } from '../../tasks/api.js';
 import { FlightFareSummary } from '../../services/index.js';
 import { ServicePreview } from '../../../shared/ui/ServicePreview.jsx';
 import { serviceExpandedRows } from '../../../shared/lib/service-presentation.js';
@@ -92,7 +94,8 @@ function calendarTripToUi(item, orders = []) {
     client: item.client_name || order?.client || 'Клиент не указан',
     company: item.company_name || null,
     operator: item.operator_name || order?.operator || 'Не назначен',
-    status: TRIP_ORDER_STATUS[item.order_status] || order?.status || item.order_status || item.status,
+    status: order?.status || TRIP_ORDER_STATUS[item.order_status] || item.order_status || item.status,
+    statusColor: order?.statusColor,
     routeLabel: item.title || `Поездка по заказу № ${item.order_number}`,
     start,
     end,
@@ -181,7 +184,7 @@ function TripCard({ trip, compact, onOpen }) {
       {!compact && trip.services.length > 0 && <span className="tc-card-services">{trip.services.map((service, index) => <ServicePreview key={service.id || index} service={service} />)}</span>}
       <div className="tc-card-kinds">
         {kinds.map((k) => <SvcGlyph key={k} kind={k} size={compact ? 18 : 22} />)}
-        <span className="tc-card-status"><Pill tone={ORDER_STATUS[trip.status] || 'gray'}>{trip.status}</Pill></span>
+        <span className="tc-card-status"><Pill color={trip.statusColor} tone={ORDER_STATUS[trip.status] || 'gray'}>{trip.status}</Pill></span>
       </div>
 
       {(fms.length > 0 || conflicts.length > 0 || topEvent) && (
@@ -217,7 +220,7 @@ function TripWeekChip({ trip, onOpen }) {
       <span className="tc-wchip-l2">
         {kinds.slice(0, 4).map((k) => <SvcGlyph key={k} kind={k} size={15} />)}
         <span className="tc-wchip-sub">{who} · {paxLabel}</span>
-        <span className="tc-wchip-status"><Pill tone={ORDER_STATUS[trip.status] || 'gray'}>{trip.status}</Pill></span>
+        <span className="tc-wchip-status"><Pill color={trip.statusColor} tone={ORDER_STATUS[trip.status] || 'gray'}>{trip.status}</Pill></span>
       </span>
     </button>
   );
@@ -522,7 +525,7 @@ function TripDetailPanel({ trip, onClose, onOpenOrder }) {
       <div className="tc-panel">
 
         <div className="tc-panel-top">
-          <Pill tone={ORDER_STATUS[trip.status] || 'gray'}>{trip.status}</Pill>
+          <Pill color={trip.statusColor} tone={ORDER_STATUS[trip.status] || 'gray'}>{trip.status}</Pill>
           {crit !== 'info' && <Pill tone={tcTone(crit)}>{tcCrit(crit).label}</Pill>}
           <span className="tc-panel-op"><Icon name="user" style={{ width: 14, height: 14 }} /> {trip.operator}</span>
           {(trip.group || Number.isFinite(trip.pax)) && <span className="tc-panel-op"><Icon name="users" style={{ width: 14, height: 14 }} /> {trip.group ? 'группа ' + trip.group.bookings : trip.pax + ' пасс.'}</span>}
@@ -665,15 +668,16 @@ function TripCalendarPage({ role, feed, orders = [], clients = [], companies = [
     return true;
   });
 
-  const VIEWS = [['day', 'День'], ['month', 'Месяц']];
+  const VIEWS = [['day', 'День'], ['week', 'Неделя'], ['month', 'Месяц']];
   const shift = (dir) => {
     if (view === 'month') {
       const next = new Date(anchor.getFullYear(), anchor.getMonth() + dir, 1);
       const last = new Date(next.getFullYear(), next.getMonth() + 1, 0);
       setAnchor(next); setDateFrom(next); setDateTo(last);
     } else {
-      const next = tcAddDays(anchor, dir);
-      setAnchor(next); setDateFrom(next); setDateTo(next);
+      const next = tcAddDays(anchor, dir * (view === 'week' ? 7 : 1));
+      const first = view === 'week' ? tcWeekStart(next) : next;
+      setAnchor(next); setDateFrom(first); setDateTo(view === 'week' ? tcAddDays(first, 6) : first);
     }
   };
   const setCalendarRange = (from, to) => {
@@ -692,15 +696,20 @@ function TripCalendarPage({ role, feed, orders = [], clients = [], companies = [
       setDateTo(last);
       return;
     }
-    setDateFrom(anchor);
-    setDateTo(anchor);
+    const first = nextView === 'week' ? tcWeekStart(anchor) : anchor;
+    setDateFrom(first);
+    setDateTo(nextView === 'week' ? tcAddDays(first, 6) : first);
   };
   const goToday = () => {
     const today = new Date(calendarNow);
-    setAnchor(today); setDateFrom(today); setDateTo(today);
+    setAnchor(today);
+    const first = view === 'month' ? new Date(today.getFullYear(), today.getMonth(), 1) : view === 'week' ? tcWeekStart(today) : today;
+    setDateFrom(first);
+    setDateTo(view === 'month' ? new Date(today.getFullYear(), today.getMonth() + 1, 0) : view === 'week' ? tcAddDays(first, 6) : first);
   };
   const rangeLabel = () => {
     if (view === 'month') return TC_MONTHS_NOM[anchor.getMonth()] + ' ' + anchor.getFullYear();
+    if (view === 'week') return `${trDay(tcWeekStart(anchor))} — ${trDay(tcAddDays(tcWeekStart(anchor), 6))}`;
     return anchor.getDate() + ' ' + TC_MONTHS[anchor.getMonth()] + ' ' + anchor.getFullYear();
   };
 
@@ -798,9 +807,11 @@ function TripCalendarPage({ role, feed, orders = [], clients = [], companies = [
         </div>
 
 
+        <SavedFilters namespace="calendar" value={f} onApply={setF} />
         <div className="tc-viewport">
           {control ? <ControlCenter trips={trips} onOpen={setSel} />
             : view === 'month' ? <MonthView anchor={anchor} trips={trips} onOpen={setSel} onPickDay={openDayMenu} onOpenEvent={setEvtSel} onOpenDay={openDayList} evtTick={evtTick} />
+            : view === 'week' ? <WeekView anchor={anchor} trips={trips} onOpen={setSel} onPickDay={openDayMenu} onOpenEvent={setEvtSel} evtTick={evtTick} />
             : <DayView anchor={anchor} trips={trips} onOpen={setSel} onPickDay={openDayMenu} onOpenEvent={setEvtSel} evtTick={evtTick} />}
         </div>
 
@@ -816,8 +827,12 @@ function TripCalendarPage({ role, feed, orders = [], clients = [], companies = [
       {creator && <CalEventCreator type={creator.type} day={creator.day} orders={orders} clients={clients} users={users} suppliers={suppliers} onPersist={persistCalendarEvent} onClose={() => setCreator(null)}
         onCreated={(ev) => { setEvtTick((t) => t + 1); setEvtSel(ev); }} />}
       {evtSel && <CalEventPanel evt={evtSel} onClose={() => setEvtSel(null)} onChanged={() => setEvtTick((t) => t + 1)} onOpenOrder={onOpenOrder}
-        onComplete={(event) => calendarApi.complete(event.id)}
-        onReschedule={(event, next) => calendarApi.reschedule(event.id, { starts_at: next.toISOString() })} />}
+        onComplete={async event => event.source === 'order_task'
+          ? { ...await tasksApi.update(event.source_order, event.source_id, { status: 'completed' }), status: 'done' }
+          : calendarApi.complete(event.id)}
+        onReschedule={async (event, next) => event.source === 'order_task'
+          ? { ...await tasksApi.update(event.source_order, event.source_id, { due_at: next.toISOString() }), starts_at: next.toISOString() }
+          : calendarApi.reschedule(event.id, { starts_at: next.toISOString() })} />}
     </>
   );
 }

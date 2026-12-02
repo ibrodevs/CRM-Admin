@@ -1,3 +1,4 @@
+import { SavedFilters } from '../../../shared/ui/SavedFilters.jsx';
 import { SelectionSummary } from '../../../shared/ui/SelectionSummary.jsx';
 import { CountryField } from '../../../shared/ui/CountryField.jsx';
 import { useDraftState, useDraftControls } from '../../../shared/drafts/Drafts.jsx';
@@ -611,6 +612,7 @@ function HotelPicker({ participants, group = false, onApply, onCancel, currency,
       </div>
 
 
+      <SavedFilters namespace="hotels-results" value={{ stars, distSel, hotelQ, sort }} onApply={saved => { setStars(saved.stars); setDistSel(saved.distSel); setHotelQ(saved.hotelQ); setSort(saved.sort); }} />
       <div className="hp-results-head">
         <h3 className="hp-results-title">Результаты поиска <span>({list.length} вариантов)</span></h3>
         <div className="hp-results-tools">

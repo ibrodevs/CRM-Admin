@@ -5,8 +5,9 @@ const PILL_TONE = {
   amber: 'pill-amber', blue: 'pill-blue', gray: 'pill-gray',
 };
 
-function Pill({ tone = 'gray', children }) {
-  return <span className={'pill ' + (PILL_TONE[tone] || 'pill-gray')}>{children}</span>;
+function Pill({ tone = 'gray', color, children }) {
+  const style = /^#[0-9a-fA-F]{6}$/.test(color || '') ? { color, backgroundColor: `${color}15`, borderColor: `${color}40` } : undefined;
+  return <span className={'pill ' + (PILL_TONE[tone] || 'pill-gray')} style={style}>{children}</span>;
 }
 
 function TimeLimitBadge({ tone = 'red', icon = 'clock', children }) {

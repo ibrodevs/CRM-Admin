@@ -105,7 +105,7 @@ function App() {
   const unreadChat = workspace.chats.reduce((s, t) => s + threadUnread(t), 0);
   const unreadNotif = workspace.notifications.filter((n) => !n.read).length;
 
-  const blocked = route === 'settings' ? !(auth.user?.permissions || []).some((code) => ['users.manage', 'roles.manage', 'settings.manage', 'integrations.manage'].includes(code)) : !roleCanSee(role, route.split('/')[0]);
+  const blocked = route === 'audit' ? !(auth.user?.permissions || []).includes('audit.view') : route === 'settings' ? !(auth.user?.permissions || []).some((code) => ['users.manage', 'roles.manage', 'settings.manage', 'integrations.manage'].includes(code)) : !roleCanSee(role, route.split('/')[0]);
 
   const { addOrder, createOrderFromPicker, createReceiptOrder } = useOrderActions({ workspace, toast, openOrder });
 

@@ -23,7 +23,7 @@ function historyToUi(entry, statusLabels = {}) {
 export async function loadOrderCard(orderId, { signal, statusLabels = {} } = {}) {
   const [overview, tasksPayload, historyPayload] = await Promise.all([
     orderCardApi.overview(orderId, signal),
-    orderCardApi.tasks(orderId, { status: 'open' }, signal),
+    orderCardApi.tasks(orderId, {}, signal),
     orderCardApi.history(orderId, {}, signal),
   ]);
   const liveOrder = overview.order || {};

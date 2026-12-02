@@ -27,7 +27,7 @@ function useSort(initial) {
     });
     return sort.dir === 'asc' ? sorted : sorted.reverse();
   };
-  return { sort, onSort, apply };
+  return { sort, setSort, onSort, apply };
 }
 
 export { Th, useSort };

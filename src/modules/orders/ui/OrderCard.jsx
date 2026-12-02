@@ -1,3 +1,5 @@
+import { useContext } from 'react';
+import { WorkspaceContext } from '../../../shared/workspace/context.jsx';
 import { SelectionSummary } from '../../../shared/ui/SelectionSummary.jsx';
 import { saveLoyaltyCards, validateLoyaltyCards } from '../../../shared/lib/loyalty.js';
 import { flightCarriers, matchesFlightFilters, PassengerFaresPanel } from '../../services/index.js';
@@ -73,6 +75,11 @@ import { currencySymbol, resolveCurrency } from '../../../shared/lib/money.js';
 import { RU_DATE_TIME } from '../../../shared/lib/datetime.js';
 
 const ORDER_STATUS_CODE = {
+  'Ожидается информация': 'awaiting_information',
+  'Ожидается ответ поставщика': 'awaiting_supplier',
+  'КП подготовлено': 'proposal_prepared',
+  'Согласовано клиентом': 'client_approved',
+  'Забронировано': 'booked',
   'Новое': 'new',
   'В работе': 'in_progress',
   'Ожидает подтверж.': 'awaiting_confirmation',
@@ -155,12 +162,15 @@ function AsyncBlock({ state = 'ok', onRetry, skeletonRows = 4, empty, children }
 }
 
 
-function StatusControl({ status, onChange }) {
-  const opts = Object.keys(ORDER_STATUS);
+function StatusControl({ status, onChange, allowedTransitions }) {
+  const workspace = useContext(WorkspaceContext);
+  const catalog = workspace?.meta?.enums?.order_statuses || [];
+  const opts = catalog.length ? catalog.filter(s => s.name === status || !allowedTransitions || allowedTransitions.includes(s.code)).map(s => s.name) : Object.keys(ORDER_STATUS);
+  const color = catalog.find(s => s.name === status)?.color;
   return (
     <ActionMenu trigger={
       <button type="button" aria-label={'Изменить статус заказа: ' + status} style={{ border: 'none', background: 'none', cursor: 'pointer', padding: 0, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-        <Pill tone={ORDER_STATUS[status]}>{status}</Pill><Icon name="chevDown" style={{ width: 16, height: 16, color: 'var(--muted-2)' }} />
+        <Pill color={color} tone={ORDER_STATUS[status]}>{status}</Pill><Icon name="chevDown" style={{ width: 16, height: 16, color: 'var(--muted-2)' }} />
       </button>
     } items={opts.map((s) => ({ icon: status === s ? 'check' : null, label: s, onClick: () => onChange(s) }))} />
   );
@@ -169,7 +179,7 @@ function StatusControl({ status, onChange }) {
 
 function OrderAside({ order, status, onStatusChange, services, participants, tasks = [], history = [], documents = [],
   requestType, aviaParams, onOpenTab, onOpenServices, onOpenTasks }) {
-  const openTasks = tasks.filter((t) => !t.done);
+  const openTasks = tasks.filter((t) => !t.done && t.status !== 'cancelled');
   const fin = financeSnapshot(order.no, services, null, order.base_currency || order.currency);
   const trip = tripFromServices(services, aviaParams);
 
@@ -2516,7 +2526,7 @@ function TabTasks({ tasks = [], assignees = [], onAddTask, onToggleTask, onDelet
                     </div>
                   </div>
                   {task.priority && ['critical', 'high'].includes(task.priority) && <Pill tone="red">Срочно</Pill>}
-                  {task.status && <Pill tone={isCompleted ? 'green' : 'amber'}>{isCompleted ? 'Выполнена' : 'В работе'}</Pill>}
+                  {task.status && <Pill tone={isCompleted ? 'green' : 'amber'}>{{ open: 'Новая', in_progress: 'В работе', completed: 'Выполнена', cancelled: 'Отменена' }[task.status] || task.status}</Pill>}
                   {onDeleteTask && (
                     <button type="button" className="icon-btn" title="Удалить задачу" onClick={() => onDeleteTask(task)}>
                       <Icon name="trash" />
@@ -2592,7 +2602,7 @@ function orderSection(key) {
   return section === 'main' ? null : section;
 }
 
-function OrderCard({ order, company, clients = [], onBack, initTab, initSvc, initSvcSearch, fresh, onOpenChat, onOrderUpdated }) {
+function OrderCard({ order, company, clients = [], onBack, initTab, initSvc, initSvcSearch, fresh, onOpenChat, onOrderUpdated, onOpenRoute }) {
   const toast = useToast();
   const [loadError, setLoadError] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -2612,6 +2622,8 @@ function OrderCard({ order, company, clients = [], onBack, initTab, initSvc, ini
   const [orderVersion, setOrderVersion] = useState(order.version);
   const [routeVersion, setRouteVersion] = useState(null);
   const [allowedTransitions, setAllowedTransitions] = useState(null);
+  const workspace = useContext(WorkspaceContext);
+  const statusCatalog = workspace?.meta?.enums?.order_statuses || [];
   const requestType = order.requestType;
   const [editOpen, setEditOpen] = useDraftState('OrderCard', "editOpen", initTab === 'edit');
   const [sendOpen, setSendOpen] = useState(false);
@@ -2757,9 +2769,9 @@ function OrderCard({ order, company, clients = [], onBack, initTab, initSvc, ini
       })));
     }
     if (historyPayload) {
-      setHistory(resultsOf(historyPayload).map((entry) => ({ t: new Date(entry.changed_at).toLocaleString('ru-RU', RU_DATE_TIME), text: entry.reason || `Статус: ${ORDER_STATUS_LABEL[entry.to_status] || entry.to_status}`, who: entry.changed_by_name || (entry.changed_by ? 'Пользователь' : 'Система') })));
+      setHistory(resultsOf(historyPayload).map((entry) => ({ t: new Date(entry.changed_at).toLocaleString('ru-RU', RU_DATE_TIME), text: entry.reason || `Статус: ${statusCatalog.find(s => s.code === entry.to_status)?.name || ORDER_STATUS_LABEL[entry.to_status] || entry.to_status}`, who: entry.changed_by_name || (entry.changed_by ? 'Пользователь' : 'Система') })));
     }
-    setStatus(ORDER_STATUS_LABEL[liveOrder.status] || liveOrder.status_display || status);
+    setStatus(liveOrder.status_display || ORDER_STATUS_LABEL[liveOrder.status] || status);
     setStageIdx(orderStageIndexForStatus(liveOrder.status || liveOrder.status_display));
     return liveOrder;
   };
@@ -2832,7 +2844,7 @@ function OrderCard({ order, company, clients = [], onBack, initTab, initSvc, ini
   }, []);
 
   const changeOrderStatus = async (nextStatus) => {
-    const target = ORDER_STATUS_CODE[nextStatus];
+    const target = statusCatalog.find(s => s.name === nextStatus)?.code || ORDER_STATUS_CODE[nextStatus];
     if (!target) return;
     if (allowedTransitions && !allowedTransitions.includes(target)) {
       toast('Этот переход статуса сейчас недоступен', 'info');
@@ -2840,11 +2852,11 @@ function OrderCard({ order, company, clients = [], onBack, initTab, initSvc, ini
     }
     try {
       const updated = await ordersApi.transition(orderId, { target_status: target, version: orderVersion });
-      setStatus(ORDER_STATUS_LABEL[updated.status] || nextStatus);
+      setStatus(updated.status_display || statusCatalog.find(s => s.code === updated.status)?.name || ORDER_STATUS_LABEL[updated.status] || nextStatus);
       setOrderVersion(updated.version);
       const refreshed = await ordersApi.overview(orderId);
       applyOrderSnapshot(refreshed);
-      toast('Статус: ' + (ORDER_STATUS_LABEL[updated.status] || nextStatus), 'ok');
+      toast('Статус: ' + (updated.status_display || statusCatalog.find(s => s.code === updated.status)?.name || ORDER_STATUS_LABEL[updated.status] || nextStatus), 'ok');
     } catch (error) {
       toast(error.message || 'Не удалось изменить статус', 'err');
     }
@@ -3331,8 +3343,9 @@ function OrderCard({ order, company, clients = [], onBack, initTab, initSvc, ini
             <div className="oc-head">
               <div className="oc-heading">
                 <div className="oc-id"><h2>Заказ № {order.no}</h2></div>
-                <div className="oc-order-status"><span className="oc-meta-label">Статус заказа</span><StatusControl status={status} onChange={changeOrderStatus} /></div>
+                <div className="oc-order-status"><span className="oc-meta-label">Статус заказа</span><StatusControl status={status} allowedTransitions={allowedTransitions} onChange={changeOrderStatus} /></div>
                 <div className="oc-heading-actions">
+                  {onOpenRoute && <Button variant="secondary" size="sm" icon="route" onClick={() => onOpenRoute(order.id)}>Карточка маршрута</Button>}
                   <Button variant="secondary" size="sm" icon="chat" onClick={handleOpenChat}>
                     Чат{chatUnread > 0 && <span className="pill pill-red" style={{ marginLeft: 6 }}>{chatUnread}</span>}
                   </Button>

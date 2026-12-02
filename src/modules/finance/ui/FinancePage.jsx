@@ -624,7 +624,7 @@ function FinPayments({ payments = [], obligations = [], onPaymentCreated, onPaym
   return (
     <div className="fade-in fin-view">
       <PageActions><Button icon="plus" onClick={() => setCreating(true)}>Новый платёж</Button></PageActions>
-      <RegistryWorkspace route="finance" toolbarItems={<>
+      <RegistryWorkspace route="finance" filterNamespace="finance-payments" filterState={{ q, dir, status }} onApplyFilters={saved => { setQ(saved.q); setDir(saved.dir); setStatus(saved.status); }} toolbarItems={<>
         <Tabs tabs={[{ key: 'all', label: 'Все' }, { key: 'in', label: 'Входящие' }, { key: 'out', label: 'Исходящие' }]} value={dir} onChange={setDir} />
         <SearchBox value={q} onChange={setQ} placeholder="Поиск: №, контрагент, заказ, назначение" style={{ flex: '1 1 260px', minWidth: 0 }} />
 
@@ -1025,7 +1025,7 @@ function FinSettlements({ counterparties = [], receipts = [], meta }) {
 
   return (
     <div className="fade-in">
-      <RegistryWorkspace route="finance" toolbarItems={<>
+      <RegistryWorkspace route="finance" filterNamespace="finance-settlements" filterState={{ q, type, onlyOverdue }} onApplyFilters={saved => { setQ(saved.q); setType(saved.type); setOnlyOverdue(saved.onlyOverdue); }} toolbarItems={<>
         <Tabs tabs={[{ key: 'client', label: 'Клиенты' }, { key: 'supplier', label: 'Поставщики' }]} value={type} onChange={setType} />
         <SearchBox value={q} onChange={setQ} placeholder="Поиск по контрагенту или заказу" style={{ minWidth: 260 }} />
         <button type="button" onClick={() => setOnlyOverdue((value) => !value)}

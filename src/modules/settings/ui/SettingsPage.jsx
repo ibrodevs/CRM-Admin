@@ -1,3 +1,4 @@
+import { OrderWorkflowSettings, OrderAccessSettings } from './ClientDecisionSettings.jsx';
 import { ProposalApprovalSettings } from './ProposalApprovalSettings.jsx';
 import { OrgStructure } from '../../users/index.js';
 import { resultsOf } from '../../../shared/api/client.js';
@@ -52,7 +53,7 @@ const PERMISSION_GROUPS = [
   { group: 'Финансы', items: [['finance.view', 'Просмотр финансов'], ['finance.create_payment', 'Создание платежа'], ['finance.approve_payment', 'Подтверждение платежа'], ['finance.refund', 'Проведение возврата'], ['finance.reconcile', 'Сверка'], ['finance.export', 'Экспорт финансовых данных']] },
   { group: 'Документы', items: [['documents.view', 'Просмотр документов'], ['documents.view_sensitive', 'Паспортные и банковские документы'], ['documents.upload', 'Загрузка документов'], ['documents.generate', 'Генерация документов'], ['documents.sign', 'Подписание документов'], ['documents.void', 'Аннулирование документов'], ['documents.send', 'Отправка документов']] },
   { group: 'CRM и коммуникации', items: [['crm.view', 'Просмотр клиентов и компаний'], ['crm.change', 'Изменение клиентов и компаний'], ['crm.view_person_documents', 'Полные паспортные данные'], ['crm.force_create_duplicate', 'Создание дубля лица'], ['communications.view_internal', 'Внутренние чаты'], ['communications.view_client', 'Клиентские чаты'], ['communications.send', 'Отправка сообщений'], ['communications.moderate', 'Модерация сообщений']] },
-  { group: 'Администрирование', items: [['suppliers.view', 'Просмотр поставщиков'], ['suppliers.change', 'Изменение поставщиков'], ['suppliers.manage_credentials', 'API-доступы поставщиков'], ['suppliers.manage_markup', 'Правила наценок'], ['users.manage', 'Пользователи'], ['roles.manage', 'Роли'], ['settings.manage', 'Настройки'], ['integrations.manage', 'Интеграции'], ['audit.view', 'Аудит']] },
+  { group: 'Администрирование', items: [['suppliers.view', 'Просмотр поставщиков'], ['suppliers.change', 'Изменение поставщиков'], ['suppliers.manage_credentials', 'API-доступы поставщиков'], ['suppliers.manage_markup', 'Правила наценок'], ['users.manage', 'Пользователи'], ['roles.manage', 'Роли'], ['settings.manage', 'Настройки'], ['filters.manage_department', 'Общие фильтры отдела'], ['filters.manage_organization', 'Общие фильтры организации'], ['integrations.manage', 'Интеграции'], ['audit.view', 'Аудит']] },
 ];
 
 
@@ -643,9 +644,9 @@ function SettingsPage({ users = [], onUsersChange }) {
   const [tab, setTab] = useState(canUsers ? 'users' : canIntegrations ? 'params' : 'roles');
   const groups = [
     { title: 'Курсы валют', items: [['Валюты и курсы организации', () => setModal('currency')]] },
-    { title: 'Общие настройки', items: [['Правила уведомлений', () => setModal('notif')], ['Внутреннее согласование КП', () => setModal('proposal-approval')]] },
+    { title: 'Общие настройки', items: [['Статусы и переходы заказов', () => setModal('order-workflow')], ['Правила уведомлений', () => setModal('notif')], ['Внутреннее согласование КП', () => setModal('proposal-approval')]] },
     { title: 'API / интеграции', items: [['API-ключи: просмотр и отзыв', () => setModal('apiaccess')], ['Сгенерировать API ключ', () => setModal('apikey')], ['Коды ошибок интеграций', () => setModal('errcodes')]] },
-    ...(canUsers ? [{ title: 'Сотрудники', items: [['Нормативы отклика и доступ к услугам', () => setModal('sla')]] }] : []),
+    ...(canUsers ? [{ title: 'Сотрудники', items: [['Область доступа к заказам', () => setModal('order-access')], ['Нормативы отклика и доступ к услугам', () => setModal('sla')]] }] : []),
     { title: 'Шаблоны документов', items: [['Добавить шаблон', () => setModal('template-add')], ['Изменить шаблон', () => setModal('templates')]] },
     { title: 'Справочники', items: [['Аэропорты и города', () => setModal('locations')], ['Типы услуг', () => setModal('service-kinds')], ['Справочник доп. услуг', () => setModal('extras')]] },
     { title: 'Карточки услуг', items: [['Настройки карточек услуг', () => setModal('cardadmin')], ['Видимость полей для клиента', () => setModal('cardvis')]] },
@@ -694,6 +695,8 @@ function SettingsPage({ users = [], onUsersChange }) {
       <SettingsDirectory kind={modal === 'locations' || modal === 'service-kinds' ? modal : null} onClose={() => setModal(null)} />
       <ExtrasCatalogModal open={modal === 'extras'} onClose={() => setModal(null)} />
       <CardVisibilityModal open={modal === 'cardvis'} onClose={() => setModal(null)} />
+      {modal === 'order-workflow' && <OrderWorkflowSettings onClose={() => setModal(null)} />}
+      {modal === 'order-access' && <OrderAccessSettings users={users} onSaved={() => setReload(n => n + 1)} onClose={() => setModal(null)} />}
       {modal === 'proposal-approval' && <ProposalApprovalSettings onClose={() => setModal(null)} />}
       {modal === 'cardadmin' && <ServiceCardAdminDrawer onClose={() => setModal(null)} />}
       <CurrencyModal open={modal === 'currency'} onClose={() => setModal(null)} />

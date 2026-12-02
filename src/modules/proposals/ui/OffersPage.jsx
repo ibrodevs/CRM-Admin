@@ -1481,7 +1481,7 @@ function OffersRegistry({ onOpenOrder, intent, onConsume, initialProposals = [],
     } catch (error) { toast(error.message, 'err'); }
   };
   const previewDocRef = useRef(null);
-  const { sort, onSort, apply } = useSort({ col: 'created', dir: 'desc' });
+  const { sort, setSort, onSort, apply } = useSort({ col: 'created', dir: 'desc' });
 
   useEffect(() => { if (intent && intent.type === 'create') { setCreateOpen(true); onConsume && onConsume(); } }, [intent]);
 
@@ -1509,7 +1509,7 @@ function OffersRegistry({ onOpenOrder, intent, onConsume, initialProposals = [],
   const STATS = [['Всего', counts()], ['Ссылка создана', counts('Отправлено клиенту')], ['На согласовании', counts('На согласовании')], ['Согласовано', counts('Согласовано')]];
 
   return (
-    <RegistryWorkspace route="offers" extraEntries={proposalDraftEntries(proposals, setEditTarget)} stats={<div className="grid-4">
+    <RegistryWorkspace route="offers" filterState={{ q, fStatus, sort }} onApplyFilters={saved => { setQ(saved.q); setFStatus(saved.fStatus); setSort(saved.sort); }} extraEntries={proposalDraftEntries(proposals, setEditTarget)} stats={<div className="grid-4">
           {STATS.map(([l, v]) => (<div className="stat-card" key={l}><div className="s-label">{l}</div><div className="s-value">{v}</div></div>))}
         </div>} toolbarItems={<>
 

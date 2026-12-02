@@ -251,7 +251,7 @@ function NotificationsCenter({ notifications = [], orders = [], onChange, onNavi
   return (
     <div className={`fade-in notifications-center${compact ? ' is-compact' : ''}`}>
 
-      <RegistryWorkspace route={compact ? null : "notifications"} toolbarClassName="notification-search-toolbar" stats={!compact && <><div className="grid-4" style={{ marginBottom: 22 }}>
+      <RegistryWorkspace route={compact ? null : "notifications"} filterState={compact ? null : { q, tab, fPrio, fSource }} onApplyFilters={saved => { setQ(saved.q); setTab(saved.tab); setFPrio(saved.fPrio); setFSource(saved.fSource); }} toolbarClassName="notification-search-toolbar" stats={!compact && <><div className="grid-4" style={{ marginBottom: 22 }}>
           {STATS.map((s) => (<div className="stat-card" key={s.l}><div className="s-label">{s.l}</div><div className="s-value" style={s.tone === 'red' && s.v ? { color: 'var(--red)' } : null}>{s.v}</div></div>))}
         </div></>} toolbarItems={<>
         <SearchBox value={q} onChange={setQ} placeholder="Поиск уведомлений" />
