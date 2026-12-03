@@ -80,7 +80,8 @@ const REQUEST_TYPE = {
 function sameId(a, b) { return String(a || '') === String(b || ''); }
 
 export function WorkspaceProvider({ children }) {
-  const { status, locked } = useAuth();
+  const { status, locked, user } = useAuth();
+  const canManageUsers = Boolean(user?.permissions?.includes('users.manage'));
   const [data, setData] = useState(EMPTY);
   const [resources, setResources] = useState(() => initialResources());
   const [loading, setLoading] = useState(false);
@@ -102,7 +103,7 @@ export function WorkspaceProvider({ children }) {
       proposals: proposalListApi.proposals({}, signal), documents: documentListApi.documents({}, signal),
       returns: returnListApi.returns({}, signal), orderServices: servicesApi.all({}, signal),
       transactions: transactionListApi.transactions({}, signal),
-      users: userListApi.users({}, signal), calendar: calendarFeedApi.calendar({}, signal), dashboard: dashboardApi.dashboard({ role_scope: 'tenant' }, signal),
+      users: canManageUsers ? userListApi.users({}, signal) : userListApi.directory(signal), calendar: calendarFeedApi.calendar({}, signal), dashboard: dashboardApi.dashboard({ role_scope: 'tenant' }, signal),
       finance: financeOverviewApi.financeOverview(signal), meta: workspaceInfoApi.meta(signal),
       integrationIncidents: integrationsApi.incidents({}, signal), integrationOperations: integrationsApi.operations({}, signal),
       slaQueue: workforceApi.queue({ scope: 'team' }, signal), currentShift: workforceApi.currentShift(signal),
@@ -161,7 +162,7 @@ export function WorkspaceProvider({ children }) {
     syncLegacyDataFromWorkspace(legacyWorkspaceFromData(next));
     setError(failures[0] || null);
     setLoading(false);
-  }, [status, locked]);
+  }, [status, locked, canManageUsers]);
 
   useEffect(() => {
     if (status !== 'authenticated') {

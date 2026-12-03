@@ -2,6 +2,7 @@ import { apiPath, apiRequest, queryString } from '../../../shared/api/client.js'
 import { list, listAll, get, create, patch, remove } from '../../../shared/api/operations.js';
 
 export const usersApi = {
+  directory: signal => get('user-directory/', signal),
   rejectOrgCatalog: (kind, id, comment) => create(`org-structure/catalog/${kind}/${id}/reject/`, { comment }),
   orgStructure: (signal) => get('org-structure/', signal),
   saveOrgCatalog: (kind, data) => create(`org-structure/catalog/${kind}/`, data),

@@ -2839,7 +2839,7 @@ function OrderCard({ order, company, clients = [], onBack, initTab, initSvc, ini
 
   useEffect(() => {
     const controller = new AbortController();
-    usersApi.list({}, controller.signal).then((payload) => setOperatorOptions(resultsOf(payload))).catch(() => {});
+    usersApi.directory(controller.signal).then((payload) => setOperatorOptions(resultsOf(payload))).catch(() => {});
     return () => controller.abort();
   }, []);
 
