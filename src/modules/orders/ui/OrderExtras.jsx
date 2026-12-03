@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Icon } from '../../../shared/icons/index.jsx';
 import { Avatar } from '../../../shared/ui/Avatar.jsx';
 import { Button } from '../../../shared/ui/Button.jsx';
@@ -13,6 +13,8 @@ import { useToast } from '../../../shared/ui/Toast.jsx';
 import { ClientCreateModal, ufFromClient, UnifiedPersonDrawer, PeoplePickerDrawer } from '../../clients/index.js';
 import { PanelSub } from '../../locations/index.js';
 import { documentsApi } from '../../documents/api.js';
+import { companiesApi } from '../../companies/api.js';
+import { toUiCompany } from '../../companies/model.js';
 import { getDefaultCurrency } from '../../../shared/lib/money.js';
 
 const ENABLE_DEMO_BUSINESS_DATA = typeof process !== 'undefined' && process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
@@ -181,7 +183,7 @@ const ORG_REGISTRY = {
 };
 if (!ENABLE_DEMO_BUSINESS_DATA) Object.keys(ORG_REGISTRY).forEach((key) => { delete ORG_REGISTRY[key]; });
 
-function NewOrgDrawer({ open, onClose, onCreated, onLogoUploaded, initial = null }) {
+function NewOrgDrawer({ open, onClose, onCreated, onSaved, onSelectExisting, onLogoUploaded, initial = null }) {
   const toast = useToast();
   const empty = {
     full: '', short: '', email: '', phone: '', orgType: '', inn: '', okpo: '',
@@ -191,10 +193,50 @@ function NewOrgDrawer({ open, onClose, onCreated, onLogoUploaded, initial = null
   const [form, setForm] = useState(empty);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
+  const savingLock = useRef(false);
+  const [lookup, setLookup] = useState({ busy: false, message: '', existing: null });
+  const lookupRequest = useRef(null);
   const [logoFile, setLogoFile] = useState(null);
   // Превью: выбранный файл показываем сразу, иначе — уже сохранённый логотип.
   const [logoPreview, setLogoPreview] = useState(null);
-  const set = (key) => (event) => setForm((current) => ({ ...current, [key]: event?.target ? event.target.value : event }));
+  const set = (key) => (event) => {
+    const value = event?.target ? event.target.value : event;
+    if (key === 'inn') {
+      lookupRequest.current?.abort();
+      setLookup({ busy: false, message: '', existing: null });
+    }
+    setErrors(current => ({ ...current, [key]: undefined }));
+    setForm(current => ({ ...current, [key]: key === 'inn' ? String(value).replace(/\D/g, '').slice(0, 32) : value }));
+  };
+
+  useEffect(() => () => lookupRequest.current?.abort(), [open]);
+
+  const findByInn = async () => {
+    if (!/^[0-9]{6,32}$/.test(form.inn)) {
+      setErrors(current => ({ ...current, inn: 'Введите ИНН: от 6 до 32 цифр' }));
+      return;
+    }
+    lookupRequest.current?.abort();
+    const controller = new AbortController();
+    lookupRequest.current = controller;
+    setLookup({ busy: true, message: '', existing: null });
+    try {
+      const result = await companiesApi.lookupCompany(form.inn, controller.signal);
+      if (controller.signal.aborted) return;
+      const company = toUiCompany(result.company);
+      if (result.source === 'crm' && company.id !== initial?.id) {
+        setLookup({ busy: false, message: 'Организация уже есть в CRM. Выберите её, чтобы не создавать дубликат.', existing: company });
+        return;
+      }
+      setForm(current => ({ ...current, full: result.company.legal_name || current.full,
+        short: result.company.short_name || current.short, okpo: result.company.okpo || current.okpo,
+        legalAddr: result.company.legal_address || current.legalAddr, director: result.company.director || current.director }));
+      setErrors(current => ({ ...current, full: undefined, inn: undefined }));
+      setLookup({ busy: false, message: 'Реквизиты заполнены. Проверьте данные перед сохранением.', existing: null });
+    } catch (error) {
+      if (!controller.signal.aborted) setLookup({ busy: false, message: error.message || 'Поиск недоступен. Заполните реквизиты вручную.', existing: null });
+    }
+  };
 
   useEffect(() => {
     if (!logoFile) return undefined;
@@ -207,14 +249,17 @@ function NewOrgDrawer({ open, onClose, onCreated, onLogoUploaded, initial = null
     if (open) {
       setForm(initial ? { ...empty, full: initial.fullName || initial.name || '', short: initial.shortName || '', email: initial.email === '—' ? '' : initial.email || '', phone: initial.phone === '—' ? '' : initial.phone || '', orgType: initial.type || '', inn: initial.inn === '—' ? '' : initial.inn || '', okpo: initial.okpo === '—' ? '' : initial.okpo || '', legalAddr: initial.addr === '—' ? '' : initial.addr || '', director: initial.dir === '—' ? '' : initial.dir || '', bank: initial.bank === '—' ? '' : initial.bank || '', vat: initial.vat === '—' ? '' : initial.vat || '', status: initial.status, requiresESign: initial.requiresESign } : empty);
       setErrors({});
+      setLookup({ busy: false, message: '', existing: null });
       setLogoFile(null);
       setLogoPreview(initial?.logoUrl || null);
     }
   }, [open]);
 
   const submit = async () => {
+    if (savingLock.current) return;
     const nextErrors = {};
     if (!form.inn.trim()) nextErrors.inn = 'Введите ИНН';
+    else if (!/^[0-9]{6,32}$/.test(form.inn)) nextErrors.inn = 'Введите ИНН: от 6 до 32 цифр';
     if (!form.full.trim()) nextErrors.full = 'Введите название';
     if (!form.orgType) nextErrors.orgType = 'Выберите тип';
     if (form.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email)) nextErrors.email = 'Некорректный e-mail';
@@ -240,33 +285,50 @@ function NewOrgDrawer({ open, onClose, onCreated, onLogoUploaded, initial = null
       vat: form.vat.trim(),
       requiresESign: form.requiresESign,
     };
+    savingLock.current = true;
     setSaving(true);
     try {
       const saved = onCreated ? await onCreated(company) : company;
+      if (saved === false) return;
       if (logoFile && (saved?.serverId || saved?.id)) {
-        const uploaded = await documentsApi.upload(logoFile, {
-          company: saved.serverId || saved.id,
-          kind: 'other',
-          title: logoFile.name,
-          source: 'upload',
-          metadata: { purpose: 'company_logo' },
-        });
-        onLogoUploaded?.(saved.serverId || saved.id, uploaded);
+        try {
+          const uploaded = await documentsApi.upload(logoFile, {
+            company: saved.serverId || saved.id,
+            kind: 'other',
+            title: logoFile.name,
+            source: 'upload',
+            metadata: { purpose: 'company_logo' },
+          });
+          onLogoUploaded?.(saved.serverId || saved.id, uploaded);
+        } catch {
+          // The company already exists. Do not invite a second create request.
+          toast('Организация сохранена, но логотип не загружен. Добавьте его в карточке компании.', 'err');
+        }
       }
+      if (await onSaved?.(saved) === false) return;
       toast('Компания «' + (saved?.name || company.name) + (initial ? '» обновлена в backend' : '» создана в backend'), 'ok');
       onClose();
     } catch (error) {
       toast(error.message || 'Не удалось создать компанию', 'err');
     } finally {
+      savingLock.current = false;
       setSaving(false);
     }
   };
 
   return (
     <Drawer open={open} onClose={onClose} title={initial ? "Редактирование организации" : "Новая организация"} width="min(720px,96vw)"
-      footer={<><Button variant="secondary" onClick={onClose}>Отмена</Button><Button icon="check" onClick={submit} disabled={saving}>{saving ? 'Сохранение…' : initial ? 'Сохранить' : 'Создать'}</Button></>}>
-      <div className="card" style={{ padding: '10px 12px', borderLeft: '3px solid var(--blue)', marginBottom: 16 }}>
-        <div style={{ fontSize: 13, color: 'var(--body)' }}>Заполните реквизиты вручную. Автопоиск по внешнему реестру не подключён.</div>
+      footer={<><Button type="button" variant="secondary" onClick={onClose} disabled={saving}>Отмена</Button><Button type="button" icon="check" onClick={submit} disabled={saving || lookup.busy || Boolean(lookup.existing)}>{saving ? 'Сохранение…' : initial ? 'Сохранить' : 'Создать организацию'}</Button></>}>
+      <div className="card" style={{ padding: 16, marginBottom: 16 }}>
+        <Field label="ИНН организации" required error={errors.inn}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <Input value={form.inn} inputMode="numeric" maxLength={32} onChange={set('inn')} error={errors.inn} placeholder="Введите ИНН" style={{ flex: '1 1 200px' }} disabled={saving} />
+            <Button type="button" variant="secondary" onClick={findByInn} disabled={lookup.busy || saving}>{lookup.busy ? 'Поиск…' : 'Заполнить по ИНН'}</Button>
+          </div>
+        </Field>
+        <p style={{ fontSize: 13, color: 'var(--muted)', margin: '10px 0 0' }}>Сначала проверяем компании CRM. Поиск в реестре РФ доступен при подключённом сервисе; реквизиты можно заполнить вручную.</p>
+        {lookup.message && <p role="status" style={{ margin: '12px 0 0' }}>{lookup.message}</p>}
+        {lookup.existing && <div style={{ marginTop: 12 }}><strong>{lookup.existing.fullName}</strong>{onSelectExisting && <Button type="button" variant="secondary" style={{ marginLeft: 12 }} onClick={() => onSelectExisting(lookup.existing)}>Выбрать организацию</Button>}</div>}
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 18 }}>
@@ -291,7 +353,6 @@ function NewOrgDrawer({ open, onClose, onCreated, onLogoUploaded, initial = null
 
         <CollapseSection title="Регистрационные данные" note="ИНН, ОКПО и юридический адрес" defaultOpen>
           <div className="form-grid">
-            <Field label="ИНН" required error={errors.inn}><Input value={form.inn} onChange={set('inn')} error={errors.inn} /></Field>
             <Field label="ОКПО"><Input value={form.okpo} onChange={set('okpo')} /></Field>
             <div className="full"><Field label="Юридический адрес"><Input value={form.legalAddr} onChange={set('legalAddr')} /></Field></div>
           </div>
@@ -300,7 +361,7 @@ function NewOrgDrawer({ open, onClose, onCreated, onLogoUploaded, initial = null
         <CollapseSection title="Контакты" note="E-mail и телефон">
           <div className="form-grid">
             <Field label="Контактный e-mail" error={errors.email}><Input type="email" value={form.email} onChange={set('email')} error={errors.email} /></Field>
-            <Field label="Контактный телефон"><Input value={form.phone} onChange={set('phone')} /></Field>
+            <Field label="Контактный телефон"><Input type="tel" value={form.phone} onChange={set('phone')} /></Field>
           </div>
         </CollapseSection>
 

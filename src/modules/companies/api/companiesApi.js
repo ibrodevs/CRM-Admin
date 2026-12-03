@@ -4,6 +4,7 @@ import { list, listAll, get, create, patch, remove } from '../../../shared/api/o
 export const companiesApi = {
   companies: (params = {}, signal) => listAll('companies/', params, signal),
   company: (id, signal) => get(`companies/${id}/`, signal),
+  lookupCompany: (taxId, signal) => apiRequest(apiPath('companies/lookup/'), { method: 'POST', body: { tax_id: taxId }, signal }),
   createCompany: (body) => create('companies/', body),
   updateCompany: (id, body) => patch(`companies/${id}/`, body),
   companyEmployees: (id, signal) => listAll(`companies/${id}/employees/`, {}, signal),

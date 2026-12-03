@@ -455,7 +455,7 @@ function OrderCreateModal({ open, onClose, onCreated, initialGroup = false, init
       });
       const order = toUiOrder({ ...created, services_count: 0, service_kind: null });
       saved.clear();
-      onCreated(order, searchKind);
+      if (await onCreated(order, searchKind) === false) return;
       toast('Заказ создан — подберите услуги', 'ok');
       onClose();
     } catch (error) {

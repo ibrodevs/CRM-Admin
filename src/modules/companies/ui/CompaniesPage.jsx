@@ -557,7 +557,7 @@ function CompaniesPage({ initialCompanies = [], orders = [], onCompaniesChange, 
   return (
     <>
       <Topbar title="Компании"><div className="topbar-spacer" /><Button icon="plus" onClick={() => setCreateOpen(true)}>Добавить компанию</Button></Topbar>
-      <NewOrgDrawer open={createOpen} onClose={() => setCreateOpen(false)} onCreated={createCompany} onLogoUploaded={applyLogo} />
+      <NewOrgDrawer open={createOpen} onClose={() => setCreateOpen(false)} onCreated={createCompany} onLogoUploaded={applyLogo} onSelectExisting={company => { setActive(company); setView('card'); setCreateOpen(false); }} />
       <div className="content fade-in">
         <SectionInfo section="companies" />
 

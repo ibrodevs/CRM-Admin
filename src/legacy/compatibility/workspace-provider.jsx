@@ -252,7 +252,8 @@ export function WorkspaceProvider({ children }) {
     const profile = await clientsApi.createClient({
       person: person.id,
       client_type: draft.client_type || (draft.type === 'Корпоративный' ? 'corporate' : 'individual'),
-      status: draft.status_code || 'active',
+      type: draft.type || '',
+      status: draft.status_code || ({ 'Действующий': 'active', 'На паузе': 'paused', 'Архив': 'archived' }[draft.status]) || draft.status || 'active',
     });
     const ui = toUiClient({ ...profile, person_detail: person });
     setData((current) => {
@@ -298,6 +299,10 @@ export function WorkspaceProvider({ children }) {
       phone: draft.phone || '',
       email: draft.email || '',
       director: draft.director || draft.dir || '',
+      bank_name: draft.bank_name || draft.bank || '',
+      bank_account: draft.bank_account || draft.account || '',
+      vat_mode: draft.vat_mode || draft.vat || '',
+      requires_e_sign: Boolean(draft.requires_e_sign ?? draft.requiresESign),
     });
     const ui = toUiCompany(created);
     update('companies', (current) => [ui, ...current]);
