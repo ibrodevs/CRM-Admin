@@ -33,6 +33,18 @@ test('fare comparison pages real offers, shows full totals and selects the exact
   nodes(cards()[0]).find((node) => node.props.className === 'flight-fare-rules-link').props.onClick();
   assert.deepEqual(selected, ['offer-6']);
   assert.deepEqual(inspected, ['offer-6']);
+  cards()[1].props.onClick();
+  let prevented = 0;
+  const card = cards()[2];
+  card.props.onKeyDown({ key: 'Enter', target: card, currentTarget: card, preventDefault: () => prevented++ });
+  card.props.onKeyDown({ key: ' ', target: {}, currentTarget: card, preventDefault: () => prevented++ });
+  assert.deepEqual(selected, ['offer-6', 'offer-7', 'offer-8']);
+  assert.equal(prevented, 1, 'nested actions do not select on bubbling key presses');
+  let stopped = 0;
+  nodes(card).find(node => node.props.className === 'flight-fare-rules-link').props.onClick({ stopPropagation: () => stopped++ });
+  assert.equal(stopped, 1);
+  assert.equal(selected.length, 3, 'opening conditions does not change the selected fare');
+
   tree.find((node) => node.props['aria-label'] === 'Следующие тарифы').props.onClick();
   tree = render();
   assert.equal(cards().length, 2);

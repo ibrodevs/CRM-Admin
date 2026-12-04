@@ -14,7 +14,7 @@ import { passengerAttachments, passengerAttachmentLabel } from '../model/passeng
 import { serviceSummary, serviceFlightSegments, serviceStayDetails, serviceBookingReference, serviceDetailRows } from '../model/service-summary.js';
 import { ServiceDocumentsDrawer } from './ServiceDocumentsDrawer.jsx';
 import { SectionInfo } from '../../../shared/ui/SectionInfo.jsx';
-import { FlightExtrasDrawer, FlightExtrasPreview, FlightFareSelector, FlightSearchHeader } from '../../services/index.js';
+import { FlightExtrasDrawer, FlightExtrasPreview, FlightFareSelector, FlightSearchHeader, useFlightFareData } from '../../services/index.js';
 import { InfoNotice } from '../../../shared/ui/InfoNotice.jsx';
 import { HotelBookingActionsDrawer, postSaleFlow } from '../../services/index.js';
 import { orderContact } from '../model/order-contact.js';
@@ -2028,16 +2028,15 @@ function FreeBookingAviaResultRow({ opt, onView, embedded, onFlightFilter, onAir
 // FlightFarePanel presentation from 61593b4c, adapted to actual backend offers.
 function FreeBookingFlightFarePanel({ offer, offers, params, onClose, onAdd, onOfferUpdated, onSearchStay, searching, selectionMode = 'booking', participants }) {
   const [searchEditing, setSearchEditing] = useState(false);
-  const alternatives = freeFlightFareOptions(offer, offers);
+  const fareData = useFlightFareData(raw => onOfferUpdated?.({ ...liveFlightOffer(raw), backendOffer: raw }));
+  const alternatives = freeFlightFareOptions(offer, offers).map(item => { const raw = fareData.records[item.id]?.offer; return raw ? { ...liveFlightOffer(raw), backendOffer: raw } : item; });
   const [fareId, setFareId] = useDraftState(`FreeBookingFlightFarePanel/${offer.id}`, "fareId", offer.id);
   const [infoFare, setInfoFare] = useState(null);
   const rulesRequest = useRef(0);
-  const rulesAbort = useRef(null);
-  useEffect(() => () => { rulesRequest.current += 1; rulesAbort.current?.abort(); }, []);
+  useEffect(() => () => { rulesRequest.current += 1; }, []);
   const [rules, setRules] = useState(null);
   const [rulesError, setRulesError] = useState('');
   const [rulesBusy, setRulesBusy] = useState(false);
-  const rulesCache = useRef(new Map());
   const [extrasOpen, setExtrasOpen] = useState(false);
   const [perPaxOpen, setPerPaxOpen] = useState(false);
   const fareSelectorRef = useRef(null);
@@ -2049,35 +2048,27 @@ function FreeBookingFlightFarePanel({ offer, offers, params, onClose, onAdd, onO
     return [details.code, { code: details.code, cabin: details.cabin, seatsLeft: o.seatsLeft }];
   })).values()];
   const changeClass = (code) => setFareId(alternatives.find((o) => freeFlightFareDetails(o).code === code).id);
-  const tiers = alternatives.filter((o) => freeFlightFareDetails(o).code === clsCode).map((o) => ({ ...freeFlightFareDetails(o), id: o.id, delta: o.fare + o.fee - offer.fare - offer.fee, recommended: o.backendOffer?.fare?.recommended === true, desc: o.backendOffer?.fare?.rules || o.backendOffer?.fare?.cancellation_rules || '', offer: o }));
+  const tiers = alternatives.filter((o) => freeFlightFareDetails(o).code === clsCode).map((o) => ({ ...freeFlightFareDetails(o), id: o.id, detailsStatus: fareData.records[o.id]?.status, delta: o.fare + o.fee - offer.fare - offer.fee, recommended: o.backendOffer?.fare?.recommended === true, desc: o.backendOffer?.fare?.rules || o.backendOffer?.fare?.cancellation_rules || '', offer: o }));
   const tier = tiers.find((f) => f.id === selected.id) || tiers[0];
   const extrasPax = freeFlightLocalPassengers(params.pax);
   const legs = (selected.journeys || [selected.out]).map((leg) => ({ airline: selected.airline, leg, currency: selected.currency, supplier: selected.supplier }));
   const routeTitle = (selected.itinerary?.segments || []).map((s) => `${s.origin} → ${s.destination}`).join(' · ');
   const total = selected.fare + selected.fee;
-  const inspect = async (fare, { open = true } = {}) => {
+  const inspect = async (fare, { open = true, retry = false } = {}) => {
     const request = ++rulesRequest.current;
-    rulesAbort.current?.abort();
-    if (rulesCache.current.has(fare.id)) { setRules(rulesCache.current.get(fare.id)); setRulesError(''); setRulesBusy(false); if (open) setInfoFare(fare); return; }
-    const controller = new AbortController();
-    rulesAbort.current = controller;
-    const updateOffer = (raw) => {
-      if (!raw) return;
-      const updated = { ...liveFlightOffer(raw), backendOffer: raw };
-      if (open) setInfoFare({ ...fare, ...freeFlightFareDetails(updated), offer: updated, priceChanged: fare.priceChanged || updated.fare + updated.fee !== fare.offer.fare + fare.offer.fee || updated.currency !== fare.offer.currency });
-      onOfferUpdated?.(updated);
-    };
-    if (open) setInfoFare(fare); setRules(null); setRulesError(''); setRulesBusy(true);
+    if (open) setInfoFare(fare);
+    setRules(null); setRulesError(''); setRulesBusy(true);
     try {
-      const data = await servicesApi.fareRules(fare.id, controller.signal);
-      if (request === rulesRequest.current) {
-        setRules(data.fare_rules ?? null);
-        rulesCache.current.set(fare.id, data.fare_rules ?? null);
-        updateOffer(data.offer);
+      const data = await fareData.load(fare, { retry });
+      if (request !== rulesRequest.current) return;
+      setRules(data.rules);
+      if (open) {
+        const updated = { ...liveFlightOffer(data.offer), backendOffer: data.offer };
+        setInfoFare({ ...fare, ...freeFlightFareDetails(updated), offer: updated, priceChanged: fare.priceChanged || updated.fare + updated.fee !== fare.offer.fare + fare.offer.fee || updated.currency !== fare.offer.currency });
       }
-    }
-    catch (error) { if (request === rulesRequest.current) { updateOffer(error.offer); setRulesError(['SELECT_NOT_CONFIRMED', 'RATE_UNAVAILABLE', 'OFFER_EXPIRED', 'AVAILABILITY_CONFLICT'].includes(error.code) ? 'Поставщик не подтвердил актуальность тарифа. Повторите поиск или выберите другой вариант.' : error.message || 'Не удалось загрузить условия тарифа'); } }
-    finally { if (request === rulesRequest.current) setRulesBusy(false); }
+    } catch (error) {
+      if (request === rulesRequest.current) setRulesError(['SELECT_NOT_CONFIRMED', 'RATE_UNAVAILABLE', 'OFFER_EXPIRED', 'AVAILABILITY_CONFLICT'].includes(error.code) ? 'Поставщик не подтвердил актуальность тарифа. Повторите поиск или выберите другой вариант.' : error.message || 'Не удалось загрузить условия тарифа');
+    } finally { if (request === rulesRequest.current) setRulesBusy(false); }
   };
   useEffect(() => { if (tier) inspect(tier, { open: false }); }, [selected.id]);
   return <>
@@ -2086,12 +2077,12 @@ function FreeBookingFlightFarePanel({ offer, offers, params, onClose, onAdd, onO
       <div className="free-booking"><FlightSearchHeader title={selected.airline} subtitle={routeTitle} supplier={selected.supplier} values={params} busy={searching} onSearch={onSearchStay} onEditingChange={setSearchEditing} renderAirport={(label, value, onChange) => <AirportField label={label} value={value} onChange={onChange} />} renderPassengers={(draft, update) => <FreeBookingPaxField pax={draft.pax} setPax={(pax) => update({ pax })} cabin={draft.cabin} setCabin={(cabin) => update({ cabin })} options={draft} setOptions={update} />}>
         <div className="card card-pad flight-fare-itinerary"><div className="flight-fare-itinerary-head"><AirlineLogo code={selected.airline} size="sm" /><b>{routeTitle}</b><span className="pill pill-gray" style={{ marginLeft: 'auto' }}>{classDetails.cabin} · класс {clsCode}</span></div>{legs.map((leg, i) => <LegTimeline key={i} opt={leg} title={`${params.trip === 'rt' ? (i === 0 ? 'Туда' : 'Обратно') : `Сегмент ${i + 1}`} · ${leg.leg.date || 'Дата не указана'}`} />)}</div>
       <FlightExtrasPreview offer={selected} onOpen={() => setExtrasOpen(true)} />
-      <div className="flight-auto-rules" role="status"><span>{rulesBusy ? 'Загружаем подробные правила выбранного тарифа…' : rulesError || (rules ? 'Подробные правила выбранного тарифа загружены.' : 'Поставщик не передал подробные правила. Уточните условия до бронирования.')}</span><Button variant="secondary" size="sm" disabled={rulesBusy} onClick={() => inspect(tier)}>{rulesError ? 'Повторить загрузку' : 'Открыть правила'}</Button></div>
-      <div ref={fareSelectorRef}><FlightFareSelector classes={classes} classCode={clsCode} cabin={classDetails.cabin} tiers={tiers} selectedId={selected.id} currency={selected.currency} passengerCount={extrasPax.length} onClassChange={changeClass} onSelect={setFareId} onInspect={inspect} /></div>
+      <div className="flight-auto-rules" role="status"><span>{fareData.records[selected.id]?.status === 'loading' ? 'Загружаем подробные правила выбранного тарифа…' : fareData.records[selected.id]?.status === 'error' ? 'Не удалось загрузить условия выбранного тарифа. Повторите запрос.' : fareData.records[selected.id]?.hasRules ? 'Подробные правила выбранного тарифа загружены.' : 'Поставщик не передал подробные правила. Уточните условия до бронирования.'}</span><Button variant="secondary" size="sm" disabled={fareData.records[selected.id]?.status === 'loading'} onClick={() => inspect(tier, { retry: fareData.records[selected.id]?.status === 'error' })}>{fareData.records[selected.id]?.status === 'error' ? 'Повторить загрузку' : 'Открыть правила'}</Button></div>
+      <div ref={fareSelectorRef}><FlightFareSelector classes={classes} classCode={clsCode} cabin={classDetails.cabin} tiers={tiers} selectedId={selected.id} currency={selected.currency} passengerCount={extrasPax.length} onClassChange={changeClass} onSelect={setFareId} onInspect={fare => inspect(fare, { retry: fareData.records[fare.id]?.status === 'error' })} onLoadDetails={fareData.preload} /></div>
 
       </FlightSearchHeader></div>
     </StackPanel>
-    {infoFare && <FlightFareRulesPanel fare={infoFare} route={routeTitle} rules={rules} loading={rulesBusy} error={rulesError} onRetry={() => inspect(infoFare)} onRefreshSearch={onSearchStay ? () => { rulesRequest.current += 1; rulesAbort.current?.abort(); setInfoFare(null); onSearchStay(params); } : undefined} onClose={() => { rulesRequest.current += 1; rulesAbort.current?.abort(); setInfoFare(null); }} onSelect={() => { rulesRequest.current += 1; rulesAbort.current?.abort(); setFareId(infoFare.id); setInfoFare(null); }} />}
+    {infoFare && <FlightFareRulesPanel fare={infoFare} route={routeTitle} rules={rules} loading={rulesBusy} error={rulesError} onRetry={() => inspect(infoFare, { retry: true })} onRefreshSearch={onSearchStay ? () => { rulesRequest.current += 1; setInfoFare(null); onSearchStay(params); } : undefined} onClose={() => { rulesRequest.current += 1; setInfoFare(null); }} onSelect={() => { rulesRequest.current += 1; setFareId(infoFare.id); setInfoFare(null); }} />}
     {extrasOpen && <FlightExtrasDrawer offer={selected} passengerCount={extrasPax.length} onClose={() => setExtrasOpen(false)} onRules={() => { setExtrasOpen(false); inspect(tier); }} onBackToFares={() => { setExtrasOpen(false); fareSelectorRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }} />}
     {perPaxOpen && <PassengerFaresPanel participants={participants} selectionMode={selectionMode} offer={selected} params={params} onClose={() => setPerPaxOpen(false)} onAdd={(drafts) => { onAdd(drafts); }} />}
   </>;

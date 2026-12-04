@@ -1,4 +1,5 @@
 import { baggageLabel } from './flight-service-details.js';
+import { fareRuleSections } from './fare-rules.js';
 
 const boolean = value => value === true || value === 'true' ? true : value === false || value === 'false' ? false : null;
 const fields = [
@@ -13,6 +14,13 @@ const fields = [
 export function flightFareConditions(source = {}) {
   const fare = source.fare && typeof source.fare === 'object' ? source.fare : {};
   const segments = source.itinerary?.segments?.length ? source.itinerary.segments : [{}];
+  const sections = fareRuleSections(source.fare_rules);
+  const topics = {
+    'Багаж': /багаж|baggage/i,
+    'Ручная кладь': /ручн\S*\s+клад|carry.?on|cabin baggage|hand baggage/i,
+    'Возврат': /возврат|refund|cancellation|penalt|^16[.\s]/i,
+    'Обмен': /обмен|изменен|изменени|exchange|changes|penalt|^16[.\s]|^31[.\s]/i,
+  };
   return fields.map(field => {
     const values = segments.map(segment => {
       const candidates = [...field.keys.map(key => segment[key]), ...field.keys.map(key => fare[key])];
@@ -27,6 +35,10 @@ export function flightFareConditions(source = {}) {
       return { v, tone, route: [segment.origin, segment.destination].filter(Boolean).join(' → ') };
     });
     const same = values.every(value => value.v === values[0].v && value.tone === values[0].tone);
-    return { k: field.k, icon: field.icon, v: same ? values[0].v : 'По сегментам', tone: same ? values[0].tone : 'mixed', ...(same ? {} : { segments: values }) };
+    const details = sections.filter(section => topics[field.k].test(section.title));
+    const unknown = values.every(value => value.tone === 'unknown');
+    // UPT clauses can vary by segment, time and passenger category. Link to the
+    // actual clauses instead of guessing a boolean or a fee from free text.
+    return { k: field.k, icon: field.icon, v: unknown && details.length ? 'По условиям тарифа' : same ? values[0].v : 'По сегментам', tone: same ? values[0].tone : 'mixed', ...(same ? {} : { segments: values }), ...(details.length ? { details } : {}) };
   });
 }

@@ -11,16 +11,19 @@ import { freeFlightDraft, freeFlightFareDetails, freeFlightFareOptions, freeFlig
 import { FlightFareSelector } from './FlightFareSelector.jsx';
 import { FlightFareRulesPanel } from './FlightFareRulesPanel.jsx';
 import { liveFlightOffer } from './live-flight-offer.js';
+import { useFlightFareData } from './useFlightFareData.jsx';
 import { formatMoney } from '../../../shared/lib/money.js';
 
 export function PassengerFaresPanel({ offer, params, onClose, onAdd, selectionMode = 'booking', participants }) {
   const pax = freeFlightLocalPassengers(params.pax);
   const adultsOnly = pax.length > 0 && pax.every(p=>p.id.startsWith('adt-'));
-  const [offers,setOffers]=useState([]),[assignments,setAssignments]=useState({}),[people,setPeople]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState('');
+  const [storedOffers,setOffers]=useState([]),[assignments,setAssignments]=useState({}),[people,setPeople]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState('');
   const [personSlot,setPersonSlot]=useState(null),[fareSlot,setFareSlot]=useState(null),[fareClass,setFareClass]=useState(null);
   const [inspected,setInspected]=useState(null),[rules,setRules]=useState(null),[rulesBusy,setRulesBusy]=useState(false),[rulesError,setRulesError]=useState('');
+  const fareData=useFlightFareData(raw=>{const item={...liveFlightOffer(raw,individual),backendOffer:raw};setOffers(current=>current.map(old=>old.id===item.id?item:old));});
+  const offers=storedOffers.map(item=>{const raw=fareData.records[item.id]?.offer;return raw?{...liveFlightOffer(raw,individual),backendOffer:raw}:item;});
   const version=useRef(0);
-  const rulesVersion=useRef(0),rulesAbort=useRef(null);
+  const rulesVersion=useRef(0);
   const individual = {...params,pax:{adt:1,chd:0,infNoSeat:0,infSeat:0,special:{},subsidized:{}}};
   const load = async()=>{
     const request=++version.current;setLoading(true);setError('');
@@ -33,7 +36,7 @@ export function PassengerFaresPanel({ offer, params, onClose, onAdd, selectionMo
       if(!matching.length)setError('Поставщик не вернул индивидуальные тарифы на этот перелёт. Измените поиск или оставьте общий тариф.');
     }catch(e){if(request===version.current)setError(e.message);}finally{if(request===version.current)setLoading(false);}
   };
-  useEffect(()=>{if(adultsOnly)load();else setLoading(false);return()=>{version.current++;rulesVersion.current++;rulesAbort.current?.abort();};},[]);
+  useEffect(()=>{if(adultsOnly)load();else setLoading(false);return()=>{version.current++;rulesVersion.current++;};},[]);
   const update=(id,key,value)=>setAssignments(cur=>({...cur,[id]:{...cur[id],[key]:value}}));
   const nameOf=person=>person?.full_name||[person?.surname,person?.given_name,person?.middle_name].filter(Boolean).join(' ');
   const chosen=pax.map(p=>({p,person:people.find(person=>person.id===assignments[p.id]?.person),offer:offers.find(offer=>offer.id===assignments[p.id]?.offer)}));
@@ -44,13 +47,13 @@ export function PassengerFaresPanel({ offer, params, onClose, onAdd, selectionMo
   const classes=[...new Map(offers.map(item=>{const details=freeFlightFareDetails(item);return[details.code,{code:details.code,cabin:details.cabin,seatsLeft:item.seatsLeft}];})).values()];
   const activeClass=classes.some(item=>item.code===fareClass)?fareClass:classes[0]?.code;
   const base=offers.reduce((cheapest,item)=>!cheapest||item.fare+item.fee<cheapest.fare+cheapest.fee?item:cheapest,null);
-  const tiers=offers.filter(item=>freeFlightFareDetails(item).code===activeClass).map(item=>({...freeFlightFareDetails(item),id:item.id,offer:item,delta:item.fare+item.fee-(base?base.fare+base.fee:0)}));
-  const closeRules=()=>{rulesVersion.current++;rulesAbort.current?.abort();setRulesBusy(false);setInspected(null);};
-  const inspect=async tier=>{
-    const request=++rulesVersion.current;rulesAbort.current?.abort();const controller=new AbortController();rulesAbort.current=controller;
+  const tiers=offers.filter(item=>freeFlightFareDetails(item).code===activeClass).map(item=>({...freeFlightFareDetails(item),id:item.id,detailsStatus:fareData.records[item.id]?.status,offer:item,delta:item.fare+item.fee-(base?base.fare+base.fee:0)}));
+  const closeRules=()=>{rulesVersion.current++;setRulesBusy(false);setInspected(null);};
+  const inspect=async (tier,{retry=false}={})=>{
+    const request=++rulesVersion.current;
     setInspected(tier);setRules(null);setRulesError('');setRulesBusy(true);
     const refresh=raw=>{if(!raw)return;const item={...liveFlightOffer(raw,individual),backendOffer:raw};setOffers(current=>current.map(old=>old.id===tier.id?item:old));setInspected({...tier,...freeFlightFareDetails(item),offer:item,priceChanged:item.fare+item.fee!==tier.offer.fare+tier.offer.fee});};
-    try{const data=await servicesApi.fareRules(tier.id,controller.signal);if(request===rulesVersion.current){setRules(data.fare_rules??null);refresh(data.offer);}}
+    try{const data=await fareData.load(tier,{retry});if(request===rulesVersion.current){setRules(data.rules);refresh(data.offer);}}
     catch(e){if(request===rulesVersion.current){refresh(e.offer);setRulesError(e.message||'Не удалось загрузить условия тарифа');}}
     finally{if(request===rulesVersion.current)setRulesBusy(false);}
   };
@@ -82,8 +85,8 @@ export function PassengerFaresPanel({ offer, params, onClose, onAdd, selectionMo
       setPeople(current=>[...current.filter(row=>row.id!==choice.personId),{...person,id:choice.personId}]);update(personSlot,'person',choice.personId);
     }} />}
     {farePassenger?.person&&<Drawer open title={`Тариф для ${nameOf(farePassenger.person)}`} sub="Цена за одного взрослого на весь выбранный маршрут" width="min(1000px,96vw)" className="flight-tariff-choice-drawer" onClose={()=>{closeRules();setFareSlot(null);}} footer={<Button variant="secondary" onClick={()=>{closeRules();setFareSlot(null);}}>Назад к пассажирам</Button>}>
-      <FlightFareSelector inline classes={classes} classCode={activeClass} cabin={classes.find(item=>item.code===activeClass)?.cabin} tiers={tiers} selectedId={assignments[fareSlot]?.offer} currency={offer.currency} passengerCount={1} priceCaption="Стоимость за одного взрослого и все сегменты маршрута. Доплата указана относительно самого дешёвого индивидуального предложения." onClassChange={setFareClass} onSelect={selectFare} onInspect={inspect} />
+      <FlightFareSelector inline classes={classes} classCode={activeClass} cabin={classes.find(item=>item.code===activeClass)?.cabin} tiers={tiers} selectedId={assignments[fareSlot]?.offer} currency={offer.currency} passengerCount={1} priceCaption="Стоимость за одного взрослого и все сегменты маршрута. Доплата указана относительно самого дешёвого индивидуального предложения." onClassChange={setFareClass} onSelect={selectFare} onInspect={tier=>inspect(tier,{retry:fareData.records[tier.id]?.status==='error'})} onLoadDetails={fareData.preload} />
     </Drawer>}
-    {inspected&&<FlightFareRulesPanel fare={inspected} route={`${farePassenger?.person?nameOf(farePassenger.person)+' · ':''}${(inspected.offer.itinerary?.segments||[]).map(segment=>`${segment.origin} → ${segment.destination}`).join(' · ')}`} priceCaption="За одного взрослого и весь маршрут" rules={rules} loading={rulesBusy} error={rulesError} onRetry={()=>inspect(inspected)} onClose={closeRules} onSelect={()=>selectFare(inspected.id)} />}
+    {inspected&&<FlightFareRulesPanel fare={inspected} route={`${farePassenger?.person?nameOf(farePassenger.person)+' · ':''}${(inspected.offer.itinerary?.segments||[]).map(segment=>`${segment.origin} → ${segment.destination}`).join(' · ')}`} priceCaption="За одного взрослого и весь маршрут" rules={rules} loading={rulesBusy} error={rulesError} onRetry={()=>inspect(inspected,{retry:true})} onClose={closeRules} onSelect={()=>selectFare(inspected.id)} />}
   </StackPanel>;
 }

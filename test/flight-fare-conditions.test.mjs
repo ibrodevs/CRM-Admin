@@ -54,3 +54,23 @@ test('missing segment markers do not hide known fare conditions while explicit e
   assert.equal(condition(excluded, 'Багаж').v, 'Не включён');
   assert.equal(condition(excluded, 'Возврат').v, 'Невозвратный');
 });
+
+
+test('real UPT categories appear as linked conditions without guessing fees or prohibitions', () => {
+  const source = { fare: { baggage: '0PC' }, fare_rules: { respond: { remarkGroups: { remarkGroup: [
+    { segment: { locationBegin: { code: 'DME' }, locationEnd: { code: 'IST' }, travelDate: '2026-12-11' }, remarks: { remark: [
+      { title: '<b>31. Добровольные изменения</b>', content: 'До вылета сбор 60 EUR. После вылета действуют другие условия.' },
+      { title: '<b>33. Добровольные возвраты</b>', content: 'Сбор — 100 процентов. Применять данные категории 5.' },
+    ] } },
+    { segment: { locationBegin: { code: 'IST' }, locationEnd: { code: 'VKO' }, travelDate: '2026-12-18' }, remarks: { remark: [
+      { title: '33. Добровольные возвраты', content: 'Другие условия обратного сегмента' },
+    ] } },
+  ] } } } };
+  const details = freeFlightFareDetails({ backendOffer: source });
+  assert.equal(condition(details, 'Багаж').v, 'Не включён');
+  assert.equal(condition(details, 'Ручная кладь').v, 'Не указано', 'UPT contains no carry-on allowance');
+  assert.equal(condition(details, 'Возврат').v, 'По условиям тарифа');
+  assert.deepEqual(condition(details, 'Возврат').details.map(item => item.route), ['DME → IST · 11.12.2026', 'IST → VKO · 18.12.2026']);
+  assert.equal(condition(details, 'Обмен').details[0].text, 'До вылета сбор 60 EUR. После вылета действуют другие условия.');
+  assert.equal(condition(details, 'Возврат').tone, 'unknown', 'complex clauses never turn into an invented boolean');
+});
