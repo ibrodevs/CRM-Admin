@@ -4690,3 +4690,16 @@ button.oc-fact:hover{border-color:#d3dbe8;background:#fff}
 .draft-workspace-filters{gap:12px;padding:12px 0 16px;min-height:48px}
 .draft-workspace-filters>span{white-space:nowrap}
 @media(max-width:540px){.draft-workspace-filters>span{flex-basis:100%;margin-left:0}}
+
+/* Client amounts stay readable without using the name/company columns as spacers. */
+table.tbl.clients-registry{min-width:1000px;table-layout:auto}
+table.tbl.clients-registry thead th,table.tbl.clients-registry tbody td{padding:12px}
+table.tbl.clients-registry :is(th,td):first-child{width:114px;white-space:nowrap}
+table.tbl.clients-registry :is(th,td):nth-child(3){width:96px;white-space:nowrap}
+table.tbl.clients-registry :is(th,td):nth-child(6){width:76px;white-space:nowrap}
+table.tbl.clients-registry :is(th,td):nth-child(7),table.tbl.clients-registry :is(th,td):nth-child(8){width:120px;min-width:120px;white-space:nowrap;font-variant-numeric:tabular-nums}
+table.tbl.clients-registry :is(th,td):last-child{width:118px;white-space:nowrap}
+.clients-registry-person{display:flex;align-items:center;gap:10px;min-width:170px}
+.clients-registry-person>:first-child{flex-shrink:0}
+.clients-registry-person>span:last-child{min-width:0;overflow-wrap:anywhere}
+table.tbl.clients-registry td.clients-registry-money{white-space:nowrap;overflow-wrap:normal;word-break:normal}

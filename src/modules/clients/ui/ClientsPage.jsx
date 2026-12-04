@@ -309,16 +309,16 @@ function ClientsPage({ initialClients = [], orders = [], onClientsChange, onOpen
         {fType !== 'individual' && companiesError && <div role="alert"><p>{companiesError}</p><Button variant="secondary" onClick={() => setRetry((n) => n + 1)}>Повторить загрузку</Button></div>}
         <section className="section-workspace" aria-label="Рабочая область списка"><div className="table-card">
           {rows.length ? (
-            <table className="tbl">
+            <table className="tbl clients-registry">
               <thead><tr><th>ID</th><Th label="Клиент" col="name" sort={sort} onSort={onSort} /><th>Тип</th><th>Компания</th><th>Город</th><Th label="Заказов" col="orders" sort={sort} onSort={onSort} /><Th label="Покупки" col="spent" sort={sort} onSort={onSort} style={{ textAlign: 'right' }} /><Th label="Долг" col="debt" sort={sort} onSort={onSort} style={{ textAlign: 'right' }} /><th>Статус</th></tr></thead>
               <tbody>
                 {rows.map((c) => (
                   <tr key={`${c.entityType}:${c.id}`} style={{ cursor: 'pointer' }} onClick={() => { if (c.entityType === 'legal') { onOpenCompany?.(c.id); return; } setActive(c); setView('card'); }}>
                     <td className="t-strong" title={c.id}>{shortCode(c.id, c.entityType === 'legal' ? 'CO' : 'CL')}</td>
-                    <td><span style={{ display: 'flex', alignItems: 'center', gap: 10 }}><Avatar name={c.name} size={32} /><span style={{ fontWeight: 600 }}>{c.name}</span></span></td>
+                    <td><span className="clients-registry-person"><Avatar name={c.name} size={32} /><span>{c.name}</span></span></td>
                     <td>{c.type}</td><td className="t-muted">{c.company}</td><td>{c.city}</td><td>{c.orders}</td>
-                    <td style={{ textAlign: 'right', fontWeight: 600 }}>{pUsd(c.spent)}</td>
-                    <td style={{ textAlign: 'right', color: hasDebt(c.debt) ? 'var(--red)' : 'var(--muted-2)', fontWeight: 600 }}>{hasDebt(c.debt) ? pUsd(c.debt) : '—'}</td>
+                    <td className="clients-registry-money" style={{ textAlign: 'right', fontWeight: 600 }}>{pUsd(c.spent)}</td>
+                    <td className="clients-registry-money" style={{ textAlign: 'right', color: hasDebt(c.debt) ? 'var(--red)' : 'var(--muted-2)', fontWeight: 600 }}>{hasDebt(c.debt) ? pUsd(c.debt) : '—'}</td>
                     <td><Pill tone={CLIENT_STATUS[c.status]}>{c.status}</Pill></td>
                   </tr>
                 ))}
