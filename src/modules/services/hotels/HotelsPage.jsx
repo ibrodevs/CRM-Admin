@@ -1,3 +1,4 @@
+import { Breadcrumbs } from '../../../shared/ui/Breadcrumbs.jsx';
 import { pollHotelSearch } from './search-results.js';
 import { SavedFilters } from '../../../shared/ui/SavedFilters.jsx';
 import { SelectionSummary } from '../../../shared/ui/SelectionSummary.jsx';
@@ -798,6 +799,7 @@ function RoomPanel({ hotel, selRoom, selTariff, onPickRoom, checkin, checkout, g
   const [headerEditing, setHeaderEditing] = useState(false);
   return (
     <StackPanel title="Выбор номера" width="min(1240px,96vw)" onClose={onClose}>
+      <Breadcrumbs items={[{label:'Подбор услуг'}, {label:'Отели',onClick:onClose}, {label:'Выбор номера'}]} />
       <HotelPanelHead hotel={hotel} checkin={checkin} checkout={checkout} nights={nights} guestsLabel={guestsLabel} onEdit={onClose}
         occupancyRooms={occupancyRooms} onSearchStay={onSearchStay} searching={searching} searchError={searchError} onEditingChange={setHeaderEditing} />
 

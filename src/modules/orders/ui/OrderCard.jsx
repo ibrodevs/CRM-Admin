@@ -1,3 +1,4 @@
+import { Breadcrumbs } from '../../../shared/ui/Breadcrumbs.jsx';
 import { useContext } from 'react';
 import { WorkspaceContext } from '../../../shared/workspace/context.jsx';
 import { SelectionSummary } from '../../../shared/ui/SelectionSummary.jsx';
@@ -2074,7 +2075,7 @@ function FreeBookingFlightFarePanel({ offer, offers, params, onClose, onAdd, onO
   return <>
     <StackPanel closeOnBackdrop className="free-booking flight-fare-drawer" title="Класс и тариф по рейсу" width="min(1180px,96vw)" onClose={onClose}
       footer={<><SelectionSummary amount={total} currency={selected.currency} caption={`Итого · пассажиров: ${extrasPax.length}`}>{classDetails.cabin} · {tier.name} · бронь ещё не создана</SelectionSummary><Button disabled={searchEditing || searching} variant="secondary" icon="users" onClick={() => setPerPaxOpen(true)}>Пассажиры</Button>{selectionMode === 'proposal' ? <Button disabled={searchEditing || searching} icon="plus" onClick={() => onAdd(freeFlightDraft(selected, params))}>Добавить в КП</Button> : <><Button disabled={searchEditing || searching} variant="secondary" icon="plus" onClick={() => onAdd(freeFlightDraft(selected, params))}>В подборку</Button><Button disabled={searchEditing || searching} icon="chevRight" onClick={() => onAdd(freeFlightDraft(selected, params), { proceed: true })}>К оформлению</Button></>}</>}>
-      <div className="free-booking"><FlightSearchHeader title={selected.airline} subtitle={routeTitle} supplier={selected.supplier} values={params} busy={searching} onSearch={onSearchStay} onEditingChange={setSearchEditing} renderAirport={(label, value, onChange) => <AirportField label={label} value={value} onChange={onChange} />} renderPassengers={(draft, update) => <FreeBookingPaxField pax={draft.pax} setPax={(pax) => update({ pax })} cabin={draft.cabin} setCabin={(cabin) => update({ cabin })} options={draft} setOptions={update} />}>
+      <Breadcrumbs items={[{label:'Подбор услуг'}, {label:'Авиабилеты', onClick:onClose}, {label:'Рейс и тариф'}]} /><div className="free-booking"><FlightSearchHeader title={selected.airline} subtitle={routeTitle} supplier={selected.supplier} values={params} busy={searching} onSearch={onSearchStay} onEditingChange={setSearchEditing} renderAirport={(label, value, onChange) => <AirportField label={label} value={value} onChange={onChange} />} renderPassengers={(draft, update) => <FreeBookingPaxField pax={draft.pax} setPax={(pax) => update({ pax })} cabin={draft.cabin} setCabin={(cabin) => update({ cabin })} options={draft} setOptions={update} />}>
         <div className="card card-pad flight-fare-itinerary"><div className="flight-fare-itinerary-head"><AirlineLogo code={selected.airline} size="sm" /><b>{routeTitle}</b><span className="pill pill-gray" style={{ marginLeft: 'auto' }}>{classDetails.cabin} · класс {clsCode}</span></div>{legs.map((leg, i) => <LegTimeline key={i} opt={leg} title={`${params.trip === 'rt' ? (i === 0 ? 'Туда' : 'Обратно') : `Сегмент ${i + 1}`} · ${leg.leg.date || 'Дата не указана'}`} />)}</div>
       <FlightExtrasPreview offer={selected} onOpen={() => setExtrasOpen(true)} />
       <div className="flight-auto-rules" role="status"><span>{fareData.records[selected.id]?.status === 'loading' ? 'Загружаем подробные правила выбранного тарифа…' : fareData.records[selected.id]?.status === 'error' ? 'Не удалось загрузить условия выбранного тарифа. Повторите запрос.' : fareData.records[selected.id]?.hasRules ? 'Подробные правила выбранного тарифа загружены.' : 'Поставщик не передал подробные правила. Уточните условия до бронирования.'}</span><Button variant="secondary" size="sm" disabled={fareData.records[selected.id]?.status === 'loading'} onClick={() => inspect(tier, { retry: fareData.records[selected.id]?.status === 'error' })}>{fareData.records[selected.id]?.status === 'error' ? 'Повторить загрузку' : 'Открыть правила'}</Button></div>
@@ -2256,12 +2257,13 @@ function FreeBookingFlightPanel({ params, setParams, onAdd, selectionMode = 'boo
 }
 
 // Specialized forms and category order from 82f6c623. Keep current Hotelbook/data logic.
-function FreeBookingPanel({ kind, setKind, aviaParams, setAviaParams, onAddAvia, onAddOther, selectionMode = 'booking', allowedKinds, tripContext, participants = [] }) {
+function FreeBookingPanel({ kind, setKind, aviaParams, setAviaParams, onAddAvia, onAddOther, selectionMode = 'booking', allowedKinds, tripContext, participants = [], onBackToServices }) {
   const [visited, setVisited] = useState(() => new Set([kind]));
   useEffect(() => { setVisited((current) => current.has(kind) ? current : new Set([...current, kind])); }, [kind]);
   const currency = resolveCurrency(aviaParams.currency);
   const select = (next) => { setVisited((current) => new Set([...current, next])); setKind(next); };
   return <div className="free-booking free-booking-search fade-in">
+    <Breadcrumbs items={[{label: selectionMode === 'proposal' ? 'Подбор услуг для КП' : 'Подбор услуг', onClick:onBackToServices}, {label:ADD_SVC_CATS.find(cat => cat.kind === kind)?.label || kind}]} />
     <div className="svcp-cattabs">
       {ADD_SVC_CATS.filter(cat => !allowedKinds?.length || allowedKinds.includes(cat.kind)).map((cat) => <button type="button" key={cat.kind} className={'svcp-cattab' + (kind === cat.kind ? ' active' : '')} onClick={() => select(cat.kind)}>
         {cat.img ? <img className="svcp-cattab-img" src={cat.img} alt={cat.label} /> : <Icon name={cat.icon} />}{cat.label}

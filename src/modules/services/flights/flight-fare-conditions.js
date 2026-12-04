@@ -35,10 +35,14 @@ export function flightFareConditions(source = {}) {
       return { v, tone, route: [segment.origin, segment.destination].filter(Boolean).join(' → ') };
     });
     const same = values.every(value => value.v === values[0].v && value.tone === values[0].tone);
-    const details = sections.filter(section => topics[field.k].test(section.title));
+    const details = sections.filter(section => topics[field.k].test(section.title) || (field.k === 'Ручная кладь' && topics[field.k].test(section.text)));
+    // Only an explicit, consistent allowance is suitable for a short label.
+    // Conditional refund/change clauses remain linked, never inferred booleans.
+    const ruleWeights = field.k === 'Ручная кладь' ? details.flatMap(section => { const included = section.text.split(/(?:^|\n)\s*INCLUDED\s*[-:]/i)[1]?.split(/(?:^|\n)\s*(?:AT\s+CHARGE|NOT\s+INCLUDED|EXCLUDED)\s*[-:]/i)[0] || ''; return [...included.matchAll(/(?:CABIN|HAND)\s+BAGGAGE\s+(?:UP\s+TO|ALLOWANCE[:\s]*)\s*(\d+(?:[.,]\d+)?)\s*(KG|KGS|КГ)\b/gi)].map(match => Number(match[1].replace(',', '.'))); }) : [];
+    const fromRules = ruleWeights.length > 0 && ruleWeights.every(weight => weight === ruleWeights[0]);
     const unknown = values.every(value => value.tone === 'unknown');
     // UPT clauses can vary by segment, time and passenger category. Link to the
     // actual clauses instead of guessing a boolean or a fee from free text.
-    return { k: field.k, icon: field.icon, v: unknown && details.length ? 'По условиям тарифа' : same ? values[0].v : 'По сегментам', tone: same ? values[0].tone : 'mixed', ...(same ? {} : { segments: values }), ...(details.length ? { details } : {}) };
+    return { k: field.k, icon: field.icon, v: unknown && fromRules ? `${ruleWeights[0]} кг · по правилам` : unknown && details.length ? 'По условиям тарифа' : same ? values[0].v : 'По сегментам', tone: same ? values[0].tone : 'mixed', ...(same ? {} : { segments: values }), ...(details.length ? { details } : {}) };
   });
 }

@@ -1,5 +1,6 @@
 import { useToastActivity } from '../../shared/ui/Toast.jsx';
 import React from 'react';
+import { Breadcrumbs as NavigationBreadcrumbs } from '../../shared/ui/Breadcrumbs.jsx';
 import { ProfileCard } from './Sidebar.jsx';
 import { Icon } from '../../shared/icons/index.jsx';
 import { Button } from '../../shared/ui/Button.jsx';
@@ -12,24 +13,11 @@ import { GlobalSearch } from './GlobalSearch.jsx';
 function Breadcrumbs({ route, ctxOrder, onNavigate }) {
   const base = (route || 'dashboard').split('/')[0];
   const crumbs = [{ key: 'dashboard', label: 'Дашборд' }];
-  if (SERVICE_PARENT[base]) crumbs.push({ key: 'services', label: 'Подбор услуг' });
+  if (base === 'services' || SERVICE_PARENT[base]) crumbs.push({ key: 'services', label: 'Подбор услуг' });
   if (ORDER_OPS_PARENT[base]) crumbs.push({ key: 'orders', label: 'Заказы' });
   if (base !== 'dashboard' && base !== 'services') crumbs.push({ key: base, label: ROUTE_LABELS[base] || base });
   if (base === 'orders' && ctxOrder) crumbs.push({ label: '№ ' + ctxOrder.no + ' · ' + ctxOrder.client });
-  return (
-    <div className="crumbs">
-      {crumbs.map((c, i) => {
-        const last = i === crumbs.length - 1;
-        return (
-          <React.Fragment key={i}>
-            {i > 0 && <Icon name="chevRight" className="crumb-sep" />}
-            <span className={'crumb' + (last ? ' cur' : '')} title={c.label}
-              onClick={() => { if (!last && !c.noNav && c.key) onNavigate(c.key); }}>{c.label}</span>
-          </React.Fragment>
-        );
-      })}
-    </div>
-  );
+  return <NavigationBreadcrumbs items={crumbs.map(crumb => ({ ...crumb, onClick: crumb.key && !crumb.noNav ? () => onNavigate(crumb.key) : undefined }))} />;
 }
 
 function QuickCreate({ onCreateOrder, onCreateClient, onCreateCompany, onCreateKP, onNavigate, role }) {

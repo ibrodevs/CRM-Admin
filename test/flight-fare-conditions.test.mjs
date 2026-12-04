@@ -74,3 +74,25 @@ test('real UPT categories appear as linked conditions without guessing fees or p
   assert.equal(condition(details, 'Обмен').details[0].text, 'До вылета сбор 60 EUR. После вылета действуют другие условия.');
   assert.equal(condition(details, 'Возврат').tone, 'unknown', 'complex clauses never turn into an invented boolean');
 });
+
+test('Amadeus FRxCAT rules from the reported Moscow–Istanbul business quote populate carry-on, refund and exchange', () => {
+  const remarks = [{title:'FR1CAT0',content:'S7 BUSINESS CLASS BASIC FARES\nINCLUDED-\n -CABIN BAGGAGE UP TO 15 KG\n NUMBER OF ITEMS IS NOT LIMITED\nAT CHARGE-\n -EXTRA BAG'},
+    {title:'FR1CAT16',content:'CANCELLATIONS/REFUNDS ANYTIME\nNONREFUNDABLE IN CASE OF CANCELLATION\nVOLUNTARY CHANGES ANYTIME\nCHARGE 70.00 EUR FOR REISSUE'},
+    {title:'FR1CAT31',content:'NO CHARGE IN CASE OF DEATH. IN OTHER CASES CHARGE APPLIES'},
+    {title:'FR1CAT33',content:'VALID FOR INFANT WITHOUT A SEAT. OTHER CONDITIONS APPLY TO ADULTS'}];
+  const source={fare:{booking_class:'U'},itinerary:{segments:[{origin:'DME',destination:'IST',baggage:'1PC'}]},fare_rules:{respond:{remarkGroups:{remarkGroup:[{segment:{locationBegin:{code:'MOW'},locationEnd:{code:'IST'},travelDate:'2026-12-07'},remarks:{remark:remarks}}]}}}};
+  const details=freeFlightFareDetails({backendOffer:source});
+  assert.equal(condition(details,'Ручная кладь').v,'15 кг · по правилам');
+  assert.equal(condition(details,'Багаж').v,'1 место');
+  assert.equal(condition(details,'Возврат').v,'По условиям тарифа');
+  assert.equal(condition(details,'Обмен').v,'По условиям тарифа');
+  assert.equal(condition(details,'Обмен').details.length,2);
+  assert.match(condition(details,'Возврат').details[0].title,/категория 16/);
+  assert.match(condition(details,'Возврат').details[0].text,/NONREFUNDABLE/);
+  assert.equal(condition(details,'Возврат').tone,'unknown','conditional text is not treated as a universal prohibition');
+  remarks[0].content='NOT INCLUDED-\n -CABIN BAGGAGE UP TO 15 KG';
+  assert.equal(condition(freeFlightFareDetails({backendOffer:source}),'Ручная кладь').v,'По условиям тарифа');
+  remarks[0].content='INCLUDED-\n -CABIN BAGGAGE UP TO 15 KG';
+  source.fare_rules.respond.remarkGroups.remarkGroup.push({segment:{locationBegin:{code:'IST'},locationEnd:{code:'VKO'}},remarks:{remark:[{title:'FR2CAT0',content:'INCLUDED-\n -CABIN BAGGAGE UP TO 8 KG'}]}});
+  assert.equal(condition(freeFlightFareDetails({backendOffer:source}),'Ручная кладь').v,'По условиям тарифа','conflicting segment allowances must not collapse into a single weight');
+});

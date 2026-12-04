@@ -1,4 +1,6 @@
 const LABELS = { refund: 'Возврат', refunds: 'Возврат', exchange: 'Обмен', changes: 'Изменения', cancellation: 'Отмена', penalties: 'Штрафы', baggage: 'Багаж', carry_on: 'Ручная кладь', no_show: 'Неявка', rules: 'Правила тарифа', fare_rules: 'Правила тарифа', upt: 'Условия применения тарифа', text: 'Правила тарифа', description: 'Описание', conditions: 'Условия', rule: 'Правило', category: 'Категория', name: 'Название', title: 'Раздел', passenger: 'Пассажир', segment: 'Сегмент', value: 'Условие' };
+const CATEGORIES = {0:'Применение тарифа',1:'Категории пассажиров',2:'Дни и время',4:'Ограничения перелётов',5:'Бронирование и выписка',6:'Минимальное пребывание',7:'Максимальное пребывание',8:'Остановки',9:'Пересадки',10:'Комбинации тарифов',12:'Доплаты',14:'Ограничения поездки',15:'Ограничения продажи',16:'Штрафы, возврат и обмен',18:'Передаточные надписи',19:'Детские скидки',23:'Прочие условия',31:'Добровольный обмен',33:'Добровольный возврат'};
+const ruleTitle = value => { const title = plainText(value); const match = title.match(/^FR\d+CAT(\d+)$/i); return match ? `${CATEGORIES[Number(match[1])] || 'Условия тарифа'} · категория ${Number(match[1])}` : title; };
 const technical = /^(token|selection_token|request_id|session_id|offer_id|status|success|command|context|code|error|messages|type|elapsed|currency|price|amount)$/i;
 const plainText = (value) => String(value).replace(/<br\s*\/?\s*>|<\/p\s*>/gi, '\n').replace(/<\/?[a-z][a-z0-9]*(?:\s[^<>]*|\s*)>/gi, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').trim();
 
@@ -27,7 +29,7 @@ export function fareRuleSections(value) {
     }
     const heading = node.title || node.name || node.header;
     const content = node.text ?? node.body ?? node.content ?? node.description;
-    if (heading && content != null) { walk(content, plainText(heading), depth + 1); return; }
+    if (heading && content != null) { walk(content, ruleTitle(heading), depth + 1); return; }
     Object.entries(node).forEach(([key, item]) => {
       if (technical.test(key)) return;
       const label = LABELS[key.toLowerCase()] || (/^(respond|response|data|result|items|parameters)$/i.test(key) ? title : key.replace(/_/g, ' '));

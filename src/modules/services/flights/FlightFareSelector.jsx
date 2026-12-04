@@ -1,3 +1,4 @@
+import { Breadcrumbs } from '../../../shared/ui/Breadcrumbs.jsx';
 import { Drawer } from '../../../shared/ui/Overlays.jsx';
 import { useEffect, useState } from 'react';
 import { Button } from '../../../shared/ui/Button.jsx';
@@ -45,9 +46,9 @@ export function FlightFareSelector({ classes, classCode, cabin, tiers, selectedI
               { k: 'Багаж', icon: 'luggage' }, { k: 'Ручная кладь', icon: 'briefcase' }, { k: 'Возврат', icon: 'refund' }, { k: 'Обмен', icon: 'swap' },
             ]).map((rule) => <div key={rule.k} className={`flight-fare-condition ${rule.tone || 'unknown'}`}>
               <Icon name={rule.icon || 'ticket'} />
-              <div><dt>{rule.k}</dt><dd>{rule.details?.length && rule.v === 'По условиям тарифа' ? <button type="button" className="flight-fare-rules-link" onClick={event => { event.stopPropagation(); onInspect(tier); }}>{rule.v}</button> : rule.segments ? rule.segments.map((segment, i) => <span key={i} className="flight-fare-condition-segment">{segment.route && <span>{segment.route}: </span>}{segment.v}</span>) : rule.tone === 'unknown' && tier.detailsStatus === 'loading' ? 'Загружаем…' : rule.tone === 'unknown' && tier.detailsStatus === 'loaded' ? 'Поставщик не указал' : rule.v || 'Не указано'}</dd></div>
+              <div><dt>{rule.k}</dt><dd>{rule.details?.length && (rule.v === 'По условиям тарифа' || rule.v?.includes('по правилам')) ? <button type="button" className="flight-fare-rules-link" onClick={event => { event.stopPropagation(); onInspect(tier); }}>{rule.v}</button> : rule.segments ? rule.segments.map((segment, i) => <span key={i} className="flight-fare-condition-segment">{segment.route && <span>{segment.route}: </span>}{segment.v}</span>) : rule.tone === 'unknown' && tier.detailsStatus === 'loading' ? 'Загружаем…' : rule.tone === 'unknown' && tier.detailsStatus === 'loaded' ? 'Поставщик не указал' : rule.v || 'Не указано'}</dd></div>
             </div>)}</dl>
-            <div className="flight-fare-option-actions"><button type="button" className="flight-fare-rules-link" onClick={event => { event?.stopPropagation(); onInspect(tier); }}>{tier.detailsStatus === 'error' ? 'Повторить загрузку условий' : 'Условия тарифа'}<Icon name="chevRight" /></button><Button size="sm" variant={selected ? 'secondary' : 'primary'} icon={selected ? 'check' : undefined} aria-pressed={selected} onClick={event => { event?.stopPropagation(); select(tier.id); }}>{selected ? 'Выбран' : 'Выбрать тариф'}</Button></div>
+            <div className="flight-fare-option-actions"><button type="button" className="flight-fare-rules-link flight-fare-rules-action" onClick={event => { event?.stopPropagation(); onInspect(tier); }}>{tier.detailsStatus === 'error' ? 'Повторить загрузку условий' : 'Условия тарифа'}<Icon name="chevRight" /></button><Button size="sm" variant={selected ? 'secondary' : 'primary'} icon={selected ? 'check' : undefined} aria-pressed={selected} onClick={event => { event?.stopPropagation(); select(tier.id); }}>{selected ? 'Выбран' : 'Выбрать тариф'}</Button></div>
           </article>;
         })}
       </div>
@@ -57,7 +58,7 @@ export function FlightFareSelector({ classes, classCode, cabin, tiers, selectedI
     {classPicker}
     {inline ? choices : <>
       <section className="flight-fare-section flight-fare-current"><div><h4>Тариф</h4><strong>{current ? `${current.name} · вариант ${selectedIndex + 1}` : 'Выберите тариф'}</strong><small>{current ? `${price(current.offer.fare + current.offer.fee, currency)} · ` : ''}Пассажиров: {passengerCount} · вариантов: {ordered.length}</small></div><Button variant="secondary" iconRight="chevRight" onClick={() => setChoosing(true)}>Выбрать тариф</Button></section>
-      <Drawer open={choosing} onClose={() => setChoosing(false)} title="Тарифы перелёта" width="min(1000px,96vw)" className="flight-tariff-choice-drawer" footer={<Button variant="secondary" onClick={() => setChoosing(false)}>Готово</Button>}>{choices}</Drawer>
+      <Drawer open={choosing} onClose={() => setChoosing(false)} title="Тарифы перелёта" width="min(1000px,96vw)" className="flight-tariff-choice-drawer" footer={<Button variant="secondary" onClick={() => setChoosing(false)}>Готово</Button>}><Breadcrumbs items={[{label:'Авиабилеты'}, {label:'Рейс',onClick:()=>setChoosing(false)}, {label:'Тарифы'}]} />{choices}</Drawer>
     </>}
   </div>;
 }

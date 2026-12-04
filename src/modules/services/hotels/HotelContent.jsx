@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Icon } from '../../../shared/icons/index.jsx';
 import { Button } from '../../../shared/ui/Button.jsx';
 import { servicesApi } from '../api/servicesApi.js';
 import { apiRequest } from '../../../shared/api/client.js';
@@ -11,8 +12,10 @@ export function saveHotelBlob(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+export const hotelCatalogText = value => String(value || '').replace(/<br\s*\/?\s*>|<\/p\s*>/gi, '\n').replace(/<[^>]*>/g, '').replace(/&(?:amp;)*nbsp;|&#160;|&#xA0;/gi, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').trim();
+
 function Gallery({ photos, label }) {
-  if (!photos?.length) return <p style={{ color: 'var(--muted)', fontSize: 13 }}>Поставщик не передал фотографии.</p>;
+  if (!photos?.length) return null;
   return <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
     {photos.map((photo, i) => <a key={photo.url} href={photo.url} target="_blank" rel="noopener noreferrer" style={{ display: 'grid', gap: 4, maxWidth: 220 }} title="Открыть оригинал фотографии для сохранения">
       <img src={photo.thumbnail || photo.url} alt={photo.description || `${label}, фото ${i + 1}`} loading="lazy" referrerPolicy="no-referrer" style={{ width: 200, height: 135, objectFit: 'cover', borderRadius: 8 }} />
@@ -22,18 +25,20 @@ function Gallery({ photos, label }) {
 }
 
 export function HotelContent({ offerId, serviceId }) {
+  const [expanded, setExpanded] = useState(false);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
   const [exporting, setExporting] = useState(false);
   useEffect(() => {
+    if (!expanded) return;
     const controller = new AbortController();
     setData(null); setError('');
     servicesApi.hotelContent({ offerId, serviceId }, controller.signal).then((payload) => {
       if (!controller.signal.aborted) setData(payload);
     }).catch((err) => { if (!controller.signal.aborted) setError(err.message || 'Не удалось загрузить номера'); });
     return () => controller.abort();
-  }, [offerId, serviceId, retry]);
+  }, [offerId, serviceId, retry, expanded]);
   const exportRooms = async () => {
     setExporting(true); setError('');
     try {
@@ -42,27 +47,28 @@ export function HotelContent({ offerId, serviceId }) {
     } catch (err) { setError(err.message || 'Не удалось выгрузить номера'); }
     finally { setExporting(false); }
   };
-  return <section style={{ padding: 18, border: '1px solid var(--border)', borderRadius: 12, margin: '16px 0' }} aria-label="Номерной фонд и фотографии">
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
-      <h3 style={{ margin: 0, flex: 1 }}>Номерной фонд и фотографии</h3>
-      {data && <Button size="sm" variant="secondary" icon="download" disabled={exporting} onClick={exportRooms}>{exporting ? 'Выгрузка…' : 'Скачать перечень номеров (CSV)'}</Button>}
-    </div>
-    {error && <p role="alert">{error} <button type="button" onClick={() => setRetry((n) => n + 1)}>Повторить</button></p>}
-    {!data && !error && <p role="status">Загружаем информацию гостиницы…</p>}
-    {data && <>
-      <h4>{data.hotel.name}</h4>
-      <p>{data.hotel.address}</p>
-      {data.hotel.description && <p style={{ whiteSpace: 'pre-line' }}>{data.hotel.description}</p>}
-      <Gallery photos={data.hotel.photos} label={data.hotel.name} />
-      <p style={{ color: 'var(--muted)', fontSize: 13 }}>Каталог категорий гостиницы. Наличие и цена на выбранные даты определяются результатами поиска.</p>
-      {!data.rooms.length && <p>Поставщик не передал каталог номеров для этой гостиницы.</p>}
-      {data.rooms.map((room) => <article key={room.id} style={{ borderTop: '1px solid var(--border)', padding: '14px 0' }}>
-        <h4 style={{ margin: '0 0 8px' }}>{room.name || 'Категория номера'} {data.selected_room_ids.includes(room.id) && <small> · Номер выбранного тарифа</small>}</h4>
-        {room.description && <p style={{ whiteSpace: 'pre-line' }}>{room.description}</p>}
-        {!!room.amenities.length && <p>{room.amenities.join(' · ')}</p>}
-        <Gallery photos={room.photos} label={room.name} />
-      </article>)}
-    </>}
+  const bodyId = `hotel-catalog-${serviceId || offerId}`;
+  return <section className="hotel-catalog" aria-label="Номерной фонд и фотографии">
+    <button type="button" className="hotel-catalog-toggle" aria-expanded={expanded} aria-controls={bodyId} onClick={() => setExpanded(value => !value)}>
+      <Icon name="building" /><span><strong>Номерной фонд и фотографии</strong><small>Справочная информация об отеле</small></span><span className="hotel-catalog-toggle-label">{expanded ? 'Скрыть' : 'Показать'}</span><Icon name={expanded ? 'chevUp' : 'chevDown'} />
+    </button>
+    {expanded && <div className="hotel-catalog-body" id={bodyId}>
+      {error && <div className="hotel-catalog-state" role="alert"><span>{error}</span><Button size="sm" variant="secondary" onClick={() => setRetry(n => n + 1)}>Повторить</Button></div>}
+      {!data && !error && <p role="status">Загружаем информацию гостиницы…</p>}
+      {data && <>
+        <div className="hotel-catalog-toolbar"><p>Описание категорий. Доступность и цены показаны ниже в результатах поиска.</p><Button size="sm" variant="secondary" icon="download" disabled={exporting} onClick={exportRooms}>{exporting ? 'Выгрузка…' : 'Скачать CSV'}</Button></div>
+        {data.hotel?.description && <p className="hotel-catalog-description">{hotelCatalogText(data.hotel.description)}</p>}
+        <Gallery photos={data.hotel?.photos} label={data.hotel?.name || 'Отель'} />
+        {!data.hotel?.photos?.length && !(data.rooms || []).some(room => room.photos?.length) && <p className="hotel-catalog-note">Фотографии не предоставлены поставщиком.</p>}
+        {!(data.rooms || []).length && <p className="hotel-catalog-note">Каталог номеров не предоставлен поставщиком.</p>}
+        <div className="hotel-catalog-rooms">{(data.rooms || []).map(room => <article key={room.id}>
+          <h4>{room.name || 'Категория номера'}{(data.selected_room_ids || []).includes(room.id) && <small> · Выбранный тариф</small>}</h4>
+          {room.description && <p>{hotelCatalogText(room.description)}</p>}
+          {!!room.amenities?.length && <p className="hotel-catalog-note">{room.amenities.join(' · ')}</p>}
+          <Gallery photos={room.photos} label={room.name} />
+        </article>)}</div>
+      </>}
+    </div>}
   </section>;
 }
 

@@ -9,7 +9,7 @@ test('fare comparison pages real offers, shows full totals and selects the exact
   const states = [], effects = [], selected = [], inspected = [];
   let hook = 0;
   const mod = new Module(import.meta.filename);
-  mod.require = (name) => name === 'react' ? { ...require('react'), useState: (initial) => { const i = hook++; if (!(i in states)) states[i] = initial; return [states[i], (next) => { states[i] = next; }]; }, useEffect: (effect) => effects.push(effect) }
+  mod.require = (name) => name.includes('Breadcrumbs') ? { Breadcrumbs:'Breadcrumbs' } : name === 'react' ? { ...require('react'), useState: (initial) => { const i = hook++; if (!(i in states)) states[i] = initial; return [states[i], (next) => { states[i] = next; }]; }, useEffect: (effect) => effects.push(effect) }
     : name.includes('Overlays.jsx') ? { Drawer: 'Drawer' } : name.includes('Button.jsx') ? { Button: 'Button' } : name.includes('icons') ? { Icon: 'Icon' }
     : name.includes('money.js') ? { currencySymbol: () => '₽' } : require(name);
   mod._compile(babel.transformSync(readFileSync(new URL('../src/modules/services/flights/FlightFareSelector.jsx', import.meta.url), 'utf8'), { filename: 'flight-fare-selector.jsx', presets: ['next/babel'], configFile: false, babelrc: false, envName: 'test' }).code, import.meta.filename);
@@ -30,7 +30,7 @@ test('fare comparison pages real offers, shows full totals and selects the exact
   tree = render();
   assert.equal(cards().length, 6);
   nodes(cards()[0]).find((node) => node.type === 'Button').props.onClick();
-  nodes(cards()[0]).find((node) => node.props.className === 'flight-fare-rules-link').props.onClick();
+  nodes(cards()[0]).find((node) => node.props.className?.includes('flight-fare-rules-link')).props.onClick();
   assert.deepEqual(selected, ['offer-6']);
   assert.deepEqual(inspected, ['offer-6']);
   cards()[1].props.onClick();
@@ -41,7 +41,7 @@ test('fare comparison pages real offers, shows full totals and selects the exact
   assert.deepEqual(selected, ['offer-6', 'offer-7', 'offer-8']);
   assert.equal(prevented, 1, 'nested actions do not select on bubbling key presses');
   let stopped = 0;
-  nodes(card).find(node => node.props.className === 'flight-fare-rules-link').props.onClick({ stopPropagation: () => stopped++ });
+  nodes(card).find(node => node.props.className?.includes('flight-fare-rules-link')).props.onClick({ stopPropagation: () => stopped++ });
   assert.equal(stopped, 1);
   assert.equal(selected.length, 3, 'opening conditions does not change the selected fare');
 

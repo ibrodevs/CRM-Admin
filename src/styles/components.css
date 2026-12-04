@@ -4752,3 +4752,33 @@ table.tbl.clients-registry td.clients-registry-money{white-space:nowrap;overflow
 .order-create-customer-controls .btn.order-create-customer-select[data-ui-button][data-size="field"]{width:100%;min-width:0;align-self:stretch;justify-content:space-between;text-align:left}
 .order-create-customer-controls .order-create-customer-select{white-space:normal;overflow-wrap:anywhere}
 .order-create-drawer .oce-add:disabled{opacity:.55;cursor:not-allowed}
+
+/* Compact optional hotel catalogue; the bookable room choices stay in view. */
+.hotel-catalog{border:1px solid var(--line);border-radius:12px;margin:16px 0;background:var(--surface);min-width:0}
+.hotel-catalog-toggle{display:flex;align-items:center;gap:10px;width:100%;padding:12px 16px;border:0;border-radius:12px;background:none;color:var(--ink);font:inherit;cursor:pointer;text-align:left}
+.hotel-catalog-toggle:hover{background:var(--surface-2)}
+.hotel-catalog-toggle:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.hotel-catalog-toggle>svg{width:18px;height:18px;flex-shrink:0;color:var(--muted)}
+.hotel-catalog-toggle>span:first-of-type{flex:1;min-width:0}
+.hotel-catalog-toggle strong{font-size:14px;display:block}.hotel-catalog-toggle small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.hotel-catalog-toggle-label{font-size:12px;color:var(--blue);font-weight:600}
+.hotel-catalog-body{padding:12px 16px 16px;border-top:1px solid var(--line);display:grid;gap:10px}
+.hotel-catalog-body p{margin:0;font-size:13px;line-height:1.5}.hotel-catalog-description{white-space:pre-line}
+.hotel-catalog-toolbar,.hotel-catalog-state{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.hotel-catalog-toolbar>p{flex:1;min-width:180px;color:var(--muted)}.hotel-catalog-note{color:var(--muted)}
+.hotel-catalog-rooms{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:10px}
+.hotel-catalog-rooms>article{padding:10px 12px;border:1px solid var(--line);border-radius:8px;display:grid;align-content:start;gap:8px;min-width:0}
+.hotel-catalog-rooms h4{margin:0;font-size:14px}.hotel-catalog-rooms h4 small{font-size:12px;font-weight:400;color:var(--muted)}
+/* Rules and selection remain distinct controls, including narrow fare rows. */
+.flight-fare-option-actions{gap:16px;margin-top:0;align-self:center}
+.flight-fare-option-actions>.flight-fare-rules-action{box-sizing:border-box;width:100%;justify-content:center;align-self:stretch;min-height:38px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:12px;font-weight:600;color:var(--ink)}
+.flight-fare-option-actions>.flight-fare-rules-action:hover{border-color:var(--blue);color:var(--blue);background:var(--blue-soft)}
+.flight-fare-option-actions>.flight-fare-rules-action+button{margin:0}
+/* Shared breadcrumb trail for section and nested service selection. */
+.workspace-breadcrumbs{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;min-width:0;font-size:12px;line-height:1.5;color:var(--muted)}
+.workspace-breadcrumbs>svg{width:13px;height:13px;flex-shrink:0}
+.workspace-breadcrumbs>button{padding:3px 0;border:0;background:none;color:var(--muted);font:inherit;cursor:pointer;text-align:left;overflow-wrap:anywhere}
+.workspace-breadcrumbs>button:hover{color:var(--blue);text-decoration:underline}.workspace-breadcrumbs>button:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:3px}
+.workspace-breadcrumbs>span{overflow-wrap:anywhere}.workspace-breadcrumbs>[aria-current=page]{font-weight:600;color:var(--ink)}
+.free-booking-search>.workspace-breadcrumbs,.flight-fare-drawer .workspace-breadcrumbs,.flight-tariff-choice-drawer .workspace-breadcrumbs,.flight-rules-drawer .workspace-breadcrumbs,.hp-room-panel .workspace-breadcrumbs{margin-bottom:14px}
+.workspace-breadcrumbs+.hp-panel-head{margin-top:14px}
