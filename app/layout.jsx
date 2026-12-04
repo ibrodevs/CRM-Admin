@@ -9,6 +9,7 @@ import '../src/styles/components/button-system.css';
 
 export const metadata = {
   title: 'ПСЦ — Travel Hub · CRM',
+  icons: { icon: [{ url: '/favicon.ico', sizes: 'any' }, { url: '/icon.svg', type: 'image/svg+xml' }] },
 };
 
 export default function RootLayout({ children }) {

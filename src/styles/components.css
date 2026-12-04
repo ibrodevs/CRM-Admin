@@ -4745,3 +4745,10 @@ table.tbl.clients-registry td.clients-registry-money{white-space:nowrap;overflow
 .inline-choice.calendar-drawer .calendar-picker-footer{padding:8px}
 .inline-choice.calendar-drawer .calendar-picker-header{gap:4px}
 .inline-choice .loyalty-program-types{flex-wrap:wrap}
+
+/* Customer controls in order creation use full-width fields and explicit gaps. */
+.order-create-customer-controls{display:grid;gap:12px;min-width:0}
+.order-create-customer-controls .oce-client{margin:0}
+.order-create-customer-controls .btn.order-create-customer-select[data-ui-button][data-size="field"]{width:100%;min-width:0;align-self:stretch;justify-content:space-between;text-align:left}
+.order-create-customer-controls .order-create-customer-select{white-space:normal;overflow-wrap:anywhere}
+.order-create-drawer .oce-add:disabled{opacity:.55;cursor:not-allowed}

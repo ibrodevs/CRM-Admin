@@ -29,7 +29,7 @@ import { Th, useSort } from '../../../shared/ui/Table.jsx';
 import { Toggle } from '../../../shared/ui/Toggle.jsx';
 import { useToast } from '../../../shared/ui/Toast.jsx';
 import { AIRPORTS, CLIENT_STATUS, ORDER_STATUS, REQUEST_TYPE, SERVICE_TYPE } from '../../../legacy/data/index.jsx';
-import { ClientCreateModal, UnifiedDocumentDrawer } from '../../clients/index.js';
+import { ClientCreateModal, UnifiedDocumentDrawer, PeoplePickerDrawer } from '../../clients/index.js';
 import { ORDER_OPS_SECTIONS } from '../../../shared/constants/navigation.js';
 import { Topbar } from '../../../shared/ui/Topbar.jsx';
 import { OrderCard, OrderEditDrawer } from './OrderCard.jsx';
@@ -483,7 +483,7 @@ function OrderCreateModal({ open, onClose, onCreated, initialGroup = false, init
     <>
       <div className="drawer-overlay order-create-overlay" style={{ display: 'flex', justifyContent: 'flex-end', zIndex }}
         onMouseDown={(e) => overlayBackdropClose(e, onClose)}>
-        <div className="scroll" style={{ background: 'var(--surface)', width: 'min(640px, 60vw)', height: '100%',
+        <div className="scroll order-create-drawer" style={{ background: 'var(--surface)', width: 'min(760px, 100vw)', height: '100%',
           overflow: 'auto', boxShadow: 'var(--shadow-modal)', animation: 'slidein .26s cubic-bezier(.2,.9,.3,1)',
           display: 'flex', flexDirection: 'column' }}>
 
@@ -514,8 +514,9 @@ function OrderCreateModal({ open, onClose, onCreated, initialGroup = false, init
 
             {clientType === 'person' ? (
               <OceSec n={2} title="Физическое лицо">
-                <Button variant="secondary" size="field" iconRight="chevRight" onClick={() => setEntityPickerOpen(true)}>Выбрать клиента или юридическое лицо</Button>
-                {selClients.map((c) => (
+                <div className="order-create-customer-controls">
+                <Button type="button" className="order-create-customer-select" variant="secondary" size="field" iconRight="chevRight" onClick={() => setEntityPickerOpen(true)}>Выбрать физическое лицо</Button>
+                {selClients.filter(Boolean).map((c) => (
                   <div key={c.id} className="oce-client found">
                     <Icon name="checkCircle" style={{ width: 20, height: 20, color: 'var(--green)', flex: '0 0 20px' }} />
                     <div style={{ flex: 1, minWidth: 0 }}>
@@ -526,20 +527,21 @@ function OrderCreateModal({ open, onClose, onCreated, initialGroup = false, init
                       items={personMenu(c, () => setSelClients((l) => l.filter((x) => x.id !== c.id)))} />
                   </div>
                 ))}
-                <button className="oce-add" onClick={() => setNewPerson(true)}>
+                <button type="button" className="oce-add" onClick={() => setNewPerson(true)}>
                   <Icon name="plus" style={{ width: 16, height: 16 }} />Добавить новое физическое лицо
                 </button>
+                </div>
               </OceSec>
             ) : (
               <OceSec n={2} title="Компания">
-                <Field label="Организация"><Button variant="secondary" size="field" iconRight="chevRight" onClick={() => setEntityPickerOpen(true)}>{company?.name || 'Выбрать клиента или юридическое лицо'}</Button></Field>
+                <div className="order-create-customer-controls"><Field label="Организация"><Button type="button" className="order-create-customer-select" variant="secondary" size="field" iconRight="chevRight" onClick={() => setEntityPickerOpen(true)}>{company?.name || 'Выбрать организацию'}</Button></Field></div>
                 <div className="oce-client" style={{ marginTop: 10 }}>
                   <span className="oce-svc-ic" style={{ width: 36, height: 36, borderRadius: 10, background: 'var(--blue-soft)', color: 'var(--blue)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 36px' }}><Icon name="building" style={{ width: 18, height: 18 }} /></span>
                   <div style={{ flex: 1, minWidth: 0 }}><div className="nm">{company?.name || 'Организация не выбрана'}</div><div className="mt">ИНН {company?.inn || '—'} · {company?.dir || '—'}</div></div>
                 </div>
 
                 <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.02em', margin: '16px 2px 10px' }}>Сотрудники в поездке</div>
-                {employees.map((c) => (
+                {employees.filter(Boolean).map((c) => (
                   <div key={c.id} className="oce-client">
                     <Avatar name={c.name} size={32} />
                     <div style={{ flex: 1, minWidth: 0 }}><div className="nm">{c.name}</div><div className="mt">{c.phone} · {c.doc}</div></div>
@@ -547,7 +549,7 @@ function OrderCreateModal({ open, onClose, onCreated, initialGroup = false, init
                       items={personMenu(c, () => setEmployees((l) => l.filter((x) => x.id !== c.id)))} />
                   </div>
                 ))}
-                <button className="oce-add" onClick={() => setEmpPick(true)}><Icon name="users" style={{ width: 16, height: 16 }} />Выберите сотрудников</button>
+                <button type="button" className="oce-add" disabled={!company?.id} title={!company?.id ? 'Сначала выберите организацию' : 'Выбрать сотрудников организации'} onClick={() => {if(company?.id)setEmpPick(true);}}><Icon name="users" style={{ width: 16, height: 16 }} />Выберите сотрудников</button>
               </OceSec>
             )}
 
@@ -732,94 +734,18 @@ function BonusCardPanel({ client, onClose, onSave }) {
 }
 
 
-function EmployeePanel({ company, selected, onApply, onClose }) {
-  const toast = useToast();
-  const [q, setQ] = useState('');
-  const [deptFilter, setDeptFilter] = useState('');
-  const [picked, setPicked] = useState(selected.map((c) => c.id));
-  const [newMode, setNewMode] = useState(false);
-  const [position, setPosition] = useState('');
-  const [extra, setExtra] = useState([]);
-  const [staff, setStaff] = useState({ departments: [], employees: [] });
-  useEffect(() => {
-    const controller = new AbortController();
-    if (!company?.id) return;
-    Promise.all([companiesApi.companyEmployees(company.id, controller.signal), companiesApi.companyDepartments(company.id, controller.signal)]).then(([payload, departments]) => {
-      if (controller.signal.aborted) return;
-      setStaff({ departments: resultsOf(departments), employees: resultsOf(payload).map((employee) => {
-        const person = employee.person_detail || {};
-        return { ...employee, id: person.id || employee.person, name: person.full_name || '',
-          phone: person.phone || '', email: person.email || '', dept: employee.department || '', source: employee };
-      }) });
-    }).catch((error) => { if (error.name !== 'AbortError') toast(error.message, 'err'); });
-    return () => controller.abort();
-  }, [company?.id]);
-  const departments = staff.departments || [];
-  const allEmployees = [...staff.employees, ...extra];
-  const s = q.trim().toLowerCase();
-  const list = allEmployees.filter((c) =>
-    (!deptFilter || c.dept === deptFilter) &&
-    (!s || c.name.toLowerCase().includes(s) || (c.phone || '').includes(s)));
-  const toggle = (id) => setPicked((p) => p.includes(id) ? p.filter((x) => x !== id) : [...p, id]);
-  const toggleDept = (deptId) => {
-    const ids = allEmployees.filter((c) => c.dept === deptId).map((c) => c.id);
-    const allIn = ids.every((id) => picked.includes(id));
-    setPicked((p) => allIn ? p.filter((id) => !ids.includes(id)) : [...new Set([...p, ...ids])]);
-  };
-  const apply = () => onApply(allEmployees.filter((c) => picked.includes(c.id)));
-  const openNew = () => { setPosition(''); setNewMode(true); };
-  const saveNew = async (client, draft) => {
-    const existing = resultsOf(await companiesApi.companyEmployees(company.id)).find(row => String(row.person) === String(client.id));
-    if (!existing) await companiesApi.createCompanyEmployee(company.id, { person: client.id, department: deptFilter || null, position, status: 'active' });
-    const emp = { ...client, id: client.id, personId: client.id, doc: draft.docNo || '—', dob: draft.dob || '—', dept: deptFilter, position, documents: draft.documents || [] };
-    setExtra(rows => [...rows.filter(row => row.id !== emp.id), emp]); setPicked(rows => [...new Set([...rows, emp.id])]); setNewMode(false);
-  };
-  return (
-    <><StackPanel title="Выбор сотрудников" onClose={onClose}
-      footer={<><Button variant="secondary" onClick={onClose}>Отмена</Button><div style={{ flex: 1 }} /><Button icon="check" onClick={apply}>Применить{picked.length ? ` (${picked.length})` : ''}</Button></>}>
-        <>
-          {staff.departments.length > 0 && (
-            <>
-              <PanelSub style={{ margin: '0 0 10px' }}>Отделы и тревел-группы</PanelSub>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 18 }}>
-                <div role="button" tabIndex={0} className="oce-client" style={{ cursor: 'pointer', background: !deptFilter ? 'var(--blue-soft)' : 'var(--surface)' }} onClick={() => setDeptFilter('')}>
-                  <span className="oce-svc-ic" style={{ width: 32, height: 32, borderRadius: 9, background: 'var(--surface-2)', color: 'var(--blue)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 32px' }}><Icon name="users" style={{ width: 16, height: 16 }} /></span>
-                  <div style={{ flex: 1, minWidth: 0 }}><div className="nm">Все сотрудники</div><div className="mt">{staff.employees.length} чел.</div></div>
-                </div>
-                {staff.departments.map((d) => {
-                  const deptEmployees = staff.employees.filter((c) => c.dept === d.id);
-                  const allIn = deptEmployees.length > 0 && deptEmployees.every((c) => picked.includes(c.id));
-                  return (
-                    <div key={d.id} className="oce-client" style={{ background: deptFilter === d.id ? 'var(--blue-soft)' : 'var(--surface)' }}>
-                      <div role="button" tabIndex={0} style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0, cursor: 'pointer' }} onClick={() => setDeptFilter(d.id)}>
-                        <span className="oce-svc-ic" style={{ width: 32, height: 32, borderRadius: 9, background: 'var(--surface-2)', color: 'var(--blue)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 32px' }}><Icon name="briefcase" style={{ width: 16, height: 16 }} /></span>
-                        <div style={{ flex: 1, minWidth: 0 }}><div className="nm">{d.name}</div><div className="mt">{deptEmployees.length} чел. · политика: {d.policy}</div></div>
-                      </div>
-                      <Button variant="secondary" size="sm" onClick={() => toggleDept(d.id)}>{allIn ? 'Убрать всех' : 'Выбрать всех'}</Button>
-                    </div>
-                  );
-                })}
-              </div>
-            </>
-          )}
-          <SearchBox value={q} onChange={setQ} placeholder="Поиск сотрудника по ФИО или телефону" />
-          <div style={{ marginTop: 12 }}>
-            {list.map((c) => (
-              <div key={c.id} role="button" tabIndex={0} className="oce-client" style={{ cursor: 'pointer' }} onClick={() => toggle(c.id)}>
-                <Checkbox on={picked.includes(c.id)} onChange={() => toggle(c.id)} style={{ pointerEvents: 'none' }} />
-                <Avatar name={c.name} size={32} />
-                <div style={{ flex: 1, minWidth: 0 }}><div className="nm">{c.name}</div><div className="mt">{c.phone} · {c.doc}</div></div>
-              </div>
-            ))}
-            {!list.length && <EmptyState icon="users" title="Сотрудники не найдены" sub="Измените фильтр или добавьте нового сотрудника" />}
-          </div>
-          <button className="oce-add" style={{ marginTop: 6 }} onClick={openNew}><Icon name="plus" style={{ width: 16, height: 16 }} />Новый сотрудник</button>
-        </>
-    </StackPanel>
-    {newMode && <ClientCreateModal open title="Новый сотрудник" onClose={() => setNewMode(false)} onCreated={saveNew}>
-      <PanelSub>Место в компании · {company.name}</PanelSub><Field label="Должность"><Input value={position} onChange={event => setPosition(event.target.value)} placeholder="Должность в компании" /></Field>
-    </ClientCreateModal>}</>
-  );
+// Use the same company-scoped passenger picker as proposals and services.
+function EmployeePanel({ company, selected = [], onApply, onClose }) {
+  if (!company?.id) return <StackPanel title="Выбор сотрудников" onClose={onClose}
+    footer={<Button variant="secondary" onClick={onClose}>Закрыть</Button>}>
+    <InfoNotice>Сначала выберите организацию в форме заказа.</InfoNotice>
+  </StackPanel>;
+  return <PeoplePickerDrawer open title="Выбор сотрудников" sub={company.name || 'Сотрудники организации'}
+    fixedCompanyId={company.id} companyId={company.id} allowMixedSources={false}
+    multiple minSelected={0} value={selected.filter(Boolean)} onClose={onClose}
+    onApply={rows => onApply(rows.filter(row => row?.personId).map(row => ({ ...row.person, ...row, id:row.personId, personId:row.personId,
+      name:row.name, dob:row.birthDate || '', phone:row.phone || '', email:row.email || '',
+      dept:row.departmentId, position:row.position || '', source:row.source, selectionSource:row.selectionSource }))) } />;
 }
 
 
