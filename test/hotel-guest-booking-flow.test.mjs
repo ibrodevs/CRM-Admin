@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import * as guests from '../src/modules/services/hotels/guests.js';
 import * as creation from '../src/modules/services/hotels/guest-create.js';
 import * as criteria from '../src/modules/services/hotels/search-criteria.js';
+import * as searchResults from '../src/modules/services/hotels/search-results.js';
 import * as presentation from '../src/modules/services/hotels/presentation.js';
 import * as money from '../src/shared/lib/money.js';
 
@@ -20,13 +21,14 @@ const compiled = babel.transformSync(ast.program.body.filter((node) => !['Import
 
 // Render the actual picker with controllable hooks; exercise its event handlers
 // without a network server, search provider, or extra React testing dependencies.
-function mountPicker({ orderId, participants, searchApi, applyError } = {}) {
+function mountPicker({ orderId, participants, searchApi, applyError, pollSearch } = {}) {
   const state = [], results = [], refs = [];
   let cursor = 0, refCursor = 0, effectCursor = 0, visible = true;
   const effectDeps = [], pendingEffects = new Map();
   const useState = (initial) => { const index = cursor++; if (!(index in state)) state[index] = typeof initial === 'function' ? initial() : initial; return [state[index], (value) => { state[index] = typeof value === 'function' ? value(state[index]) : value; }]; };
   const bindings = Object.fromEntries(ast.program.body.filter((n) => n.type === 'ImportDeclaration').flatMap((n) => n.specifiers.map((s) => [s.local.name, s.local.name])));
-  Object.assign(bindings, guests, creation, criteria, presentation, money, {
+  Object.assign(bindings, guests, creation, criteria, searchResults, presentation, money, {
+    AbortController, pollHotelSearch: pollSearch || searchResults.pollHotelSearch,
     useDraftState: (_scope, _field, initial) => useState(initial), useDraftControls: () => ({ clear() {}, has: () => false }),
     usePanelVisibility: () => visible,
     servicesApi: searchApi, resultsOf: (payload) => payload.results || [],
@@ -45,11 +47,11 @@ function mountPicker({ orderId, participants, searchApi, applyError } = {}) {
   const find = (tree, type) => {
     if (!tree) return;
     if (Array.isArray(tree)) return tree.map((node) => find(node, type)).find(Boolean);
-    if (tree.type === type) return tree;
+    if (tree.type === type || (typeof type === 'object' && type?.match?.(tree))) return tree;
     return find(tree.props?.children, type);
   };
   const setVisible = (value) => { visible = value; render(); const effects = [...pendingEffects.values()]; pendingEffects.clear(); effects.forEach((effect) => effect()); render(); };
-  return { set, get, render, results, setVisible, placement: () => find(render(), bindings.PaxPlacementPanel), creation: () => find(render(), bindings.HotelGuestCreateDrawer), room: () => find(render(), bindings.RoomPanel) };
+  return { set, get, render, results, setVisible, placement: () => find(render(), bindings.PaxPlacementPanel), creation: () => find(render(), bindings.HotelGuestCreateDrawer), room: () => find(render(), bindings.RoomPanel), search: () => find(render(), { match: node => node.props?.className === 'hp-find-btn' }) };
 }
 
 function seed(picker, existing, provider = 'hotelbook') {
@@ -193,4 +195,22 @@ test('failed attachment keeps hotel, guests and operator requests available for 
   assert.equal(picker.get('panel'), 'pax');
   assert.equal(picker.get('guestBookingError'), 'Connection interrupted');
   assert.equal(picker.get('addingOffer'), false);
+});
+
+
+test('hotel picker resumes a delayed search without creating duplicates, then starts a new search for changed criteria', async () => {
+  let created = 0, polled = [];
+  const picker = mountPicker({ searchApi: { search: async () => ({ search_id: `search-${++created}` }) },
+    pollSearch: async (id) => { polled.push(id); return polled.length === 1 ? { pending: true } : { rows: [], pending: false }; } });
+  picker.set('dest', 'Hilton Cologne');
+  picker.set('checkin', new Date(2027, 0, 10)); picker.set('checkout', new Date(2027, 0, 11));
+  await picker.search().props.onClick();
+  assert.equal(picker.get('searching'), false);
+  assert.equal(picker.get('activeSearch').id, 'search-1');
+  await picker.search().props.onClick();
+  assert.equal(created, 1); assert.deepEqual(polled, ['search-1', 'search-1']);
+  assert.equal(picker.get('activeSearch'), null);
+  picker.set('dest', 'Casa Manzella');
+  await picker.search().props.onClick();
+  assert.equal(created, 2);
 });

@@ -1,3 +1,4 @@
+import { pollHotelSearch } from './search-results.js';
 import { SavedFilters } from '../../../shared/ui/SavedFilters.jsx';
 import { SelectionSummary } from '../../../shared/ui/SelectionSummary.jsx';
 import { CountryField } from '../../../shared/ui/CountryField.jsx';
@@ -14,7 +15,7 @@ import { HotelMap } from './HotelMap.jsx';
 import { clientsApi } from '../../clients/api.js';
 import { hotelRoomsForPeople, hotelPersonToGuest, hotelGuestSelection, hotelRoomAssignments, remapHotelDraft } from './guests.js';
 import { hotelPlainText, hotelBedDescription, hotelPaymentDescription, hotelCancellationDescription } from './presentation.js';
-import { hotelProviderCriteria, hotelDateOnly, hotelDateError, hotelOccupancy, hotelCitizenship, hotelBreakfastIncluded, revalidationNeedsConfirmation, hotelCancellationDeadline, hotelMatchesQuery } from './search-criteria.js';
+import { hotelSearchCriteria, hotelProviderCriteria, hotelDateOnly, hotelDateError, hotelOccupancy, hotelCitizenship, hotelBreakfastIncluded, revalidationNeedsConfirmation, hotelCancellationDeadline, hotelMatchesQuery } from './search-criteria.js';
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../../../shared/icons/index.jsx';
 import { ActionMenu } from '../../../shared/ui/ActionMenu.jsx';
@@ -233,6 +234,13 @@ function HotelPicker({ participants, group = false, onApply, onCancel, currency,
   const [sort, setSort] = useDraftState(`HotelPicker/${orderId || 'free'}`, "sort", 'rec');
   const [liveHotels, setLiveHotels] = useDraftState(`HotelPicker/${orderId || 'free'}`, "liveHotels", []);
   const [searching, setSearching] = useState(false);
+  const [activeSearch, setActiveSearch] = useDraftState(`HotelPicker/${orderId || 'free'}`, 'activeSearch', null);
+  const [searchProgress, setSearchProgress] = useState('');
+  const searchRequest = useRef(0), searchAbort = useRef(null), searchInFlight = useRef(false);
+  useEffect(() => {
+    setSearching(false); searchInFlight.current = false;
+    return () => { searchRequest.current++; searchAbort.current?.abort(); searchInFlight.current = false; };
+  }, [dest, destLocation, checkin, checkout, occupancyRooms, meal, citizenship, radius, earlyArrivalTime, lateDepartureTime, currency]);
   const [openingHotel, setOpeningHotel] = useState(false);
   const selectingHotel = useRef(false);
   const [searchError, setSearchError] = useState('');
@@ -307,67 +315,45 @@ function HotelPicker({ participants, group = false, onApply, onCancel, currency,
     return b.rating - a.rating;
   });
   const resetFilters = () => { setStars({}); setDistSel({}); setFreeCancelOnly(false); setHotelQ(''); };
+  const criteriaFor = (overrides = {}) => hotelSearchCriteria({ dest, destLocation, checkin: overrides.checkin ?? checkin, checkout: overrides.checkout ?? checkout,
+    ...hotelStayTimes({ early_arrival_time: earlyArrivalTime, late_departure_time: lateDepartureTime }, overrides), occupancyRooms: overrides.occupancyRooms ?? occupancyRooms,
+    citizenship, meal, radius, currency });
+  const canResumeSearch = activeSearch?.signature === JSON.stringify(criteriaFor());
   const runHotelSearch = async (overrides = {}) => {
-    if (searching || selectingHotel.current) return undefined;
-    const requestedCheckin = overrides.checkin ?? checkin;
-    const requestedCheckout = overrides.checkout ?? checkout;
-    const requestedTimes = hotelStayTimes({ early_arrival_time: earlyArrivalTime, late_departure_time: lateDepartureTime }, overrides);
-    const requestedOccupancy = hotelOccupancy(overrides.occupancyRooms ?? occupancyRooms);
-    const requestedDateError = hotelDateError(requestedCheckin, requestedCheckout, today);
-    if (requestedDateError || !dest.trim() || !requestedOccupancy.valid) {
+    if (searchInFlight.current || selectingHotel.current) return undefined;
+    const requestedDateError = hotelDateError(overrides.checkin ?? checkin, overrides.checkout ?? checkout, today);
+    if (requestedDateError || !dest.trim() || !hotelOccupancy(overrides.occupancyRooms ?? occupancyRooms).valid) {
       const message = requestedDateError || (!dest.trim() ? 'Укажите локацию или отель' : 'Укажите возраст каждого ребёнка');
       setSearchError(message); toast(message, 'err'); return;
     }
-    setSearching(true); setSearchError(''); setHasSearched(true); setLiveHotels([]);
+    const criteria = criteriaFor(overrides), signature = JSON.stringify(criteria);
+    const request = ++searchRequest.current, controller = new AbortController();
+    searchAbort.current?.abort(); searchAbort.current = controller; searchInFlight.current = true;
+    setSearching(true); setSearchError(''); setHasSearched(true); setSearchProgress('Запускаем поиск…');
+    if (activeSearch?.signature !== signature) setLiveHotels([]);
     setStars({}); setDistSel({}); setHotelQ('');
     try {
-      const created = await servicesApi.search({
-        kind: 'hotel',
-        criteria: {
-          location: dest,
-          ...hotelProviderCriteria(destLocation, dest),
-          check_in: hotelDateOnly(requestedCheckin),
-          check_out: hotelDateOnly(requestedCheckout),
-          ...(requestedTimes.earlyArrivalTime ? { early_arrival_time: requestedTimes.earlyArrivalTime } : {}),
-          ...(requestedTimes.lateDepartureTime ? { late_departure_time: requestedTimes.lateDepartureTime } : {}),
-          citizenship: hotelCitizenship(citizenship),
-          guests: requestedOccupancy.guests,
-          rooms: requestedOccupancy.rooms,
-          meal_plan: meal,
-          radius,
-          currency,
+      const created = activeSearch?.signature === signature ? { search_id: activeSearch.id } : await servicesApi.search({ kind: 'hotel', criteria });
+      if (request !== searchRequest.current || controller.signal.aborted) return;
+      setActiveSearch({ id: created.search_id, signature });
+      const result = await pollHotelSearch(created.search_id, servicesApi, { signal: controller.signal,
+        onProgress: (rows, status) => {
+          if (request !== searchRequest.current) return;
+          setLiveHotels(rows.map(hotelOfferToUi));
+          setSearchProgress(status.status === 'pending' ? 'Запрос ожидает обработки в очереди. Повторно запускать поиск не нужно.' : 'Получаем цены и условия от поставщиков…');
         },
       });
-      for (let attempt = 0; attempt < 180; attempt += 1) {
-        const status = await servicesApi.searchStatus(created.search_id);
-        const payload = await servicesApi.offers(created.search_id, { page_size: 100 });
-        const rows = resultsOf(payload);
-        for (let page = 2; rows.length < payload.count; page += 1) {
-          const batch = resultsOf(await servicesApi.offers(created.search_id, { page_size: 100, page }));
-          if (!batch.length) break;
-          rows.push(...batch);
-        }
-        const offers = rows.map((offer) => hotelOfferToUi(offer));
-        setLiveHotels(offers);
-        if (['completed', 'partial', 'failed', 'cancelled'].includes(status.status)) {
-          if (status.status === 'failed') {
-            const codes = status.provider_runs?.map((run) => run.error_code).filter(Boolean) || [];
-            throw new Error(codes.includes('LOCATION_REQUIRED') || codes.includes('SEARCH_CRITERIA_INVALID')
-              ? 'Локация не найдена у поставщика. Выберите отель из подсказок или укажите его точное название.'
-              : 'Поставщики не вернули варианты гостиниц. Проверьте параметры поиска.');
-          }
-          toast(`Получено вариантов: ${offers.length}`, 'ok');
-          return offers;
-        }
-        await new Promise((resolve) => setTimeout(resolve, 500));
-      }
-      toast('Поиск ещё выполняется. Уже полученные варианты доступны в списке.', 'info');
+      if (!result || request !== searchRequest.current) return;
+      if (result.pending) { setSearchProgress('Поиск ещё выполняется. Нажмите «Продолжить поиск» — получим результат того же запроса.'); return; }
+      setActiveSearch(null); setSearchProgress('');
+      const offers = result.rows.map(hotelOfferToUi);
+      setLiveHotels(offers); toast(`Получено вариантов: ${offers.length}`, 'ok'); return offers;
     } catch (error) {
-      setSearchError(error.message || 'Не удалось выполнить поиск гостиниц');
+      if (controller.signal.aborted || request !== searchRequest.current) return;
+      if (error.terminal || error.code === 'NOT_FOUND' || error.status === 404) setActiveSearch(null);
+      setSearchError(error.message || 'Не удалось выполнить поиск гостиниц'); setSearchProgress('');
       toast(error.message || 'Не удалось выполнить поиск гостиниц', 'err');
-    } finally {
-      setSearching(false);
-    }
+    } finally { if (request === searchRequest.current) { setSearching(false); searchInFlight.current = false; } }
   };
   const openHotel = async (h, requestedGuests = searchGuests) => {
     if (selectingHotel.current) return false;
@@ -634,12 +620,13 @@ function HotelPicker({ participants, group = false, onApply, onCancel, currency,
           onReset={resetFilters} />
 
         <div className="hp-results" aria-busy={searching}>
-          {searching && <div className="hp-search-progress" role="status"><span className="hp-spinner" aria-hidden="true" /><div><b>Ищем доступные номера</b><small>Получаем цены и условия от поставщиков…</small></div></div>}
+          {searching && <div className="hp-search-progress" role="status"><span className="hp-spinner" aria-hidden="true" /><div><b>Ищем доступные номера</b><small>{searchProgress || 'Получаем цены и условия от поставщиков…'}</small></div></div>}
+          {!searching && canResumeSearch && <InfoNotice role="status"><span>{searchProgress || 'Поиск сохранён. Продолжите ожидание, чтобы получить актуальные номера.'}</span><Button variant="secondary" size="sm" onClick={() => runHotelSearch()}>Продолжить поиск</Button></InfoNotice>}
           {openingHotel && <InfoNotice role="status">Уточняем цену, штрафы и условия тарифа…</InfoNotice>}
           {searchError && <div className="hp-search-error" role="alert">{searchError}</div>}
           {list.length ? list.map((h) => (
-            <HotelResultCard key={h.id} h={h} onPick={(hotel) => !searching && openHotel(hotel)} />
-          )) : !searching && !searchError && <EmptyState icon="building" title={hasSearched ? 'Ничего не найдено' : 'Найдите отель'} sub={hasSearched ? 'Измените фильтры или параметры поиска' : 'Укажите отель и даты, затем нажмите «Найти»'} />}
+            <HotelResultCard key={h.id} h={h} onPick={hotel => openHotel(hotel)} />
+          )) : !searching && !searchError && !canResumeSearch && <EmptyState icon="building" title={hasSearched ? 'Ничего не найдено' : 'Найдите отель'} sub={hasSearched ? 'Измените фильтры или параметры поиска' : 'Укажите отель и даты, затем нажмите «Найти»'} />}
         </div>
       </div>
 
@@ -658,7 +645,7 @@ function HotelPicker({ participants, group = false, onApply, onCancel, currency,
             </button>)}</div>
             {!list.length && <EmptyState icon="building" title={hasSearched ? 'Ничего не найдено' : 'Сначала найдите отель'} sub="Задайте параметры поиска или измените фильтры" />}
           </div>
-          <HotelMap hotels={list} onPick={(hotel) => !searching && openHotel(hotel)} />
+          <HotelMap hotels={list} onPick={hotel => openHotel(hotel)} />
         </div>
       </StackPanel>}
 

@@ -55,6 +55,9 @@ export function hotelOccupancy(rooms) {
 
 
 export function hotelProviderCriteria(location, text) {
+  if (location?.source === 'hotelbook' && location.value === text && /^\d{1,20}$/.test(String(location.hotel_id || '')) && location.supplier_id) {
+    return { hotelbook: { hotels: [Number(location.hotel_id)] }, provider_selection: { provider_adapter: 'hotelbook', supplier_id: location.supplier_id } };
+  }
   if (['aanda', 'ostrovok'].includes(location?.source) && location.value === text && /^\d{1,20}$/.test(String(location.city_code || ''))) {
     return {
       [location.source]: location.source === 'ostrovok' ? { region_id: String(location.city_code) } : { city_code: String(location.city_code) },
@@ -62,6 +65,13 @@ export function hotelProviderCriteria(location, text) {
     };
   }
   return {};
+}
+
+export function hotelSearchCriteria({ dest, destLocation, checkin, checkout, earlyArrivalTime, lateDepartureTime, occupancyRooms, citizenship, meal, radius, currency }) {
+  const occupancy = hotelOccupancy(occupancyRooms);
+  return { location: dest, ...hotelProviderCriteria(destLocation, dest), check_in: hotelDateOnly(checkin), check_out: hotelDateOnly(checkout),
+    ...(earlyArrivalTime ? { early_arrival_time: earlyArrivalTime } : {}), ...(lateDepartureTime ? { late_departure_time: lateDepartureTime } : {}),
+    citizenship: hotelCitizenship(citizenship), guests: occupancy.guests, rooms: occupancy.rooms, meal_plan: meal, radius, currency };
 }
 export function hotelStayTimes(itinerary = {}, overrides = {}) {
   const earlyArrivalTime = overrides.earlyArrivalTime ?? itinerary.early_arrival_time ?? '';
