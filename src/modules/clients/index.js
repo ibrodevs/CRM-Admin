@@ -25,3 +25,5 @@ export { EntityPicker } from './ui/EntityPicker.jsx';
 export { PeoplePickerDrawer } from './ui/PeoplePickerDrawer.jsx';
 
 export { UF_INTAKE_DOC_LABELS, UnifiedPersonIntake, ufApplyRecognizedFields } from './ui/UnifiedForms.jsx';
+
+export { PersonEditDrawer } from './ui/PersonEditDrawer.jsx';

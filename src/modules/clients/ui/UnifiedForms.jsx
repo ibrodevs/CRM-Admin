@@ -349,7 +349,7 @@ function UnifiedPersonFields({ value, onChange, errors = {}, departments = [], s
   );
 }
 
-function UnifiedPersonDrawer({ open, kind = 'person', mode = 'create', initial, company, departments = [], showRole = false, showLoyalty = false, title, children, onClose, onSave }) {
+function UnifiedPersonDrawer({ open, kind = 'person', mode = 'create', initial, company, departments = [], showRole = false, showLoyalty = false, title, children, onClose, onSave, showDraftNotice, validate }) {
   const toast = useToast();
   const submitting = useRef(false);
   const [saving, setSaving] = useState(false);
@@ -382,7 +382,7 @@ function UnifiedPersonDrawer({ open, kind = 'person', mode = 'create', initial, 
   if (!open) return null;
   const submit = async () => {
     if (submitting.current) return;
-    const er = ufValidatePerson(p);
+    const er = { ...ufValidatePerson(p), ...validate?.(p) };
     setErrs(er);
     if (Object.keys(er).length) { toast('Проверьте обязательные поля', 'err'); return; }
     submitting.current = true; setSaving(true);
@@ -396,7 +396,7 @@ function UnifiedPersonDrawer({ open, kind = 'person', mode = 'create', initial, 
   const sub = company ? ('Компания: ' + (company.name || company)) : (kind === 'employee' ? 'Сотрудник компании' : 'Единая карточка физического лица');
   return (
     <>
-      <Drawer open={open} onClose={saving ? undefined : onClose} title={heading} sub={sub} width="min(960px,96vw)"
+      <Drawer open={open} showDraftNotice={showDraftNotice} onClose={saving ? undefined : onClose} title={heading} sub={sub} width="min(960px,96vw)"
         footer={<>
           <Button variant="secondary" disabled={saving} onClick={onClose}>Отмена</Button>
           <div style={{ flex: 1 }} />

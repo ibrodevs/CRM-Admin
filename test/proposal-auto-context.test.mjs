@@ -1,3 +1,4 @@
+import { proposalPassengerCounts } from '../src/modules/proposals/model/travellers.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire, Module } from 'node:module';
@@ -9,7 +10,7 @@ function mount() {
   const useState=initial=>{const i=cursor++;if(!(i in state))state[i]=typeof initial==='function'?initial():initial;return[state[i],v=>state[i]=typeof v==='function'?v(state[i]):v];};
   const useRef=initial=>useState({current:initial})[0];
   const useEffect=(fn,values)=>{const i=cursor++;if(!deps[i]||values.some((v,j)=>v!==deps[i][j])){deps[i]=values;effects.push(fn);}};
-  const bindings={useState,useRef,useEffect,useDraftState:(_s,_k,i)=>useState(i),apiPath:p=>p,apiRequest:async()=>({results:[]}),resultsOf:v=>v.results||[],servicesApi:{search:async()=>({search_id:'s'}),searchStatus:async()=>({status:'complete'}),offers:async()=>({results:[{id:'o',kind:'avia',price:{currency:'RUB',amount:'100'}}]})},proposalSearchPlan:()=>[{kind:'avia',criteria:{}}],autoProposalOption:o=>({title:'Москва → Стамбул',...o}),KP_KINDS:{avia:'Авиа'},kpMoney:a=>a,readableServiceTitle:v=>v,...Object.fromEntries(['Drawer','Button','Field','Input','Select'].map(v=>[v,v]))};
+  const bindings={ProposalTravellerValidation:'ProposalTravellerValidation',proposalPassengerCounts,useState,useRef,useEffect,useDraftState:(_s,_k,i)=>useState(i),apiPath:p=>p,apiRequest:async()=>({results:[]}),resultsOf:v=>v.results||[],servicesApi:{search:async()=>({search_id:'s'}),searchStatus:async()=>({status:'complete'}),offers:async()=>({results:[{id:'o',kind:'avia',price:{currency:'RUB',amount:'100'}}]})},proposalSearchPlan:()=>[{kind:'avia',criteria:{}}],autoProposalOption:o=>({title:'Москва → Стамбул',...o}),KP_KINDS:{avia:'Авиа'},kpMoney:a=>a,readableServiceTitle:v=>v,...Object.fromEntries(['Drawer','Button','Field','Input','Select'].map(v=>[v,v]))};
   const source=readFileSync(new URL('../src/modules/proposals/ui/ProposalAutoSearch.jsx',import.meta.url),'utf8').replace(/^import .*;\n/gm,'');
   const mod=new Module(import.meta.filename);mod.require=n=>n==='bindings'?bindings:require(n);
   mod._compile(babel.transformSync(`import React from 'react';import {${Object.keys(bindings)}} from 'bindings';${source}`,{filename:'auto.jsx',presets:['next/babel'],configFile:false,babelrc:false,envName:'test'}).code,import.meta.filename);

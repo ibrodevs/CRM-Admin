@@ -1,3 +1,4 @@
+import { ProposalTravellerValidation } from './ProposalTravellerValidation.jsx';
 import { ProposalPeopleSection } from './ProposalPeopleSection.jsx';
 import { travellerPeople, proposalPassengerCounts } from '../model/travellers.js';
 import { SelectionSummary } from '../../../shared/ui/SelectionSummary.jsx';
@@ -365,7 +366,7 @@ function KpServicePicker({ scopeId = 'standalone', ...props }) {
   return <DraftScope name={`kp-service-picker/${scopeId}`}><KpServicePickerContent {...props} scopeId={scopeId} /></DraftScope>;
 }
 
-function KpServicePickerContent({ participants = [], currency = getDefaultCurrency(), scopeId, items = [], initialKind, allowedKinds, tripContext, onRemove, onEdit, onAdd, onClose, onSaveDraft, onDiscardSelection }) {
+function KpServicePickerContent({ participants = [], currency = getDefaultCurrency(), scopeId, items = [], initialKind, allowedKinds, tripContext, onPersonUpdated, onRemove, onEdit, onAdd, onClose, onSaveDraft, onDiscardSelection }) {
   const toast = useToast();
   const [kind, setKind] = useDraftState('picker', 'kind', initialKind || 'Авиа');
   const selectedTravellers = tripContext?.travellers;
@@ -423,7 +424,7 @@ function KpServicePickerContent({ participants = [], currency = getDefaultCurren
       </>}>
       <ProposalComposition items={items} currency={currency} onEdit={onEdit} onRemove={onRemove} />
       {selectedTravellers && <p className="kp-explanation">Командируемые: {selectedTravellers.length} · {selectedTravellers.map(person=>person.name).join(', ')}</p>}
-      {kind === 'Авиа' && peopleError && <p className="kp-error" role="alert">{peopleError}. Дополните карточку перед поиском авиа.</p>}
+      {kind === 'Авиа' && <ProposalTravellerValidation error={peopleError} travellers={selectedTravellers} date={ufDateIso(aviaParams.depDate) || tripContext?.travel_start} onPersonUpdated={onPersonUpdated} />}
       <p className="kp-picker-hint">Выберите услуги через общую форму поиска. Они добавятся в черновик КП; бронирование не запускается.</p>
 
         <FreeBookingPanel selectionMode="proposal" participants={serviceParticipants} tripContext={tripContext} allowedKinds={allowedKinds} kind={kind} setKind={setKind} aviaParams={selectedTravellers?.length ? {...aviaParams, pax:selectedCounts || {adt:0,chd:0,infNoSeat:0,infSeat:0,special:{},subsidized:{}}} : aviaParams} setAviaParams={setAviaParams}

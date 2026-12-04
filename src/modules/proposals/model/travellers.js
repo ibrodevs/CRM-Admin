@@ -15,8 +15,9 @@ export function travellerPeople(rows = []) {
 export function proposalPassengerCounts(rows = [], date) {
   const counts = { adt: 0, chd: 0, infNoSeat: 0, infSeat: 0, special: {}, subsidized: {} };
   const travel = new Date(`${date}T12:00:00`);
+  if (rows.length && (!isoDate(date) || !Number.isFinite(travel.getTime()) || travel.toISOString().slice(0, 10) !== date)) throw new Error('Укажите корректную дату поездки');
   for (const row of rows) {
-    if (!isoDate(row.birth_date) || !Number.isFinite(travel.getTime())) throw new Error(`Укажите дату рождения: ${row.name || 'командируемый'}`);
+    if (!isoDate(row.birth_date)) throw new Error(`Укажите дату рождения: ${row.name || 'командируемый'}`);
     const birth = new Date(`${row.birth_date}T12:00:00`);
     if (!Number.isFinite(birth.getTime()) || birth > travel || birth.toISOString().slice(0,10) !== row.birth_date) throw new Error(`Проверьте дату рождения: ${row.name || 'командируемый'}`);
     const age = travel.getFullYear() - birth.getFullYear() - (travel.getMonth() < birth.getMonth() || (travel.getMonth() === birth.getMonth() && travel.getDate() < birth.getDate()) ? 1 : 0);
@@ -26,3 +27,21 @@ export function proposalPassengerCounts(rows = [], date) {
 }
 
 export const sameTravellerRoster = (left = [],right = []) => JSON.stringify(left.map(row=>[row.person_id,row.birth_date||'']).sort()) === JSON.stringify(right.map(row=>[row.person_id,row.birth_date||'']).sort());
+
+
+export function proposalTravellerIssues(rows = [], date) {
+  const travel = new Date(`${date}T12:00:00`);
+  if (!isoDate(date) || !Number.isFinite(travel.getTime()) || travel.toISOString().slice(0,10) !== date) return [];
+  return rows.flatMap(person => {
+    try { proposalPassengerCounts([person], date); return []; }
+    catch (error) { return person.person_id ? [{ person, message: error.message }] : []; }
+  });
+}
+
+export function refreshProposalPerson(draft, person) {
+  const travellers = (draft.travellers || []).map(row => String(row.person_id) === String(person.id)
+    ? { ...row, name: person.full_name || [person.surname, person.given_name, person.middle_name].filter(Boolean).join(' '), birth_date: person.birth_date || '' } : row);
+  const changed = !sameTravellerRoster(draft.travellers, travellers);
+  return { ...draft, travellers, groups: (draft.groups || []).map(group => ({ ...group, options: group.options.map(option => changed
+    ? { ...option, checked_at: null, mark_checked: false, clear_check: true } : option) })) };
+}

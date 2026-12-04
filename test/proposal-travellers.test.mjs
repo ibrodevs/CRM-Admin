@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { proposalTravellers, travellerPeople, proposalPassengerCounts } from '../src/modules/proposals/model/travellers.js';
+import { proposalTravellers, travellerPeople, proposalPassengerCounts, proposalTravellerIssues, refreshProposalPerson } from '../src/modules/proposals/model/travellers.js';
 import { peopleOption } from '../src/modules/clients/model/people-selection.js';
 import { proposalSearchPlan } from '../src/modules/proposals/model/auto-search.js';
 import { publicationErrors } from '../src/modules/proposals/model/publication.js';
@@ -33,4 +33,23 @@ test('hotel rooms start with selected guests instead of an unrelated pair and re
  assert.deepEqual(hotelRoomsForPeople([{dob:'1990-01-01'}],'2026-12-10'),[{adults:1,childrenAges:[]}]);
  assert.deepEqual(hotelRoomsForPeople([{dob:'1990-01-01'},{dob:'1991-01-01'},{dob:'2020-01-01'}],'2026-12-10'),[{adults:2,childrenAges:[6]}]);
  assert.deepEqual(hotelRoomsForPeople([{},{},{}],'2026-12-10'),[{adults:2,childrenAges:[]},{adults:1,childrenAges:[]}]);
+});
+
+
+test('validation identifies every affected person, without confusing missing travel dates with passenger errors',()=>{
+ const people=[{person_id:'a',name:'Без даты'},{person_id:'b',name:'Неверная дата',birth_date:'2026-02-30'},{person_id:'c',name:'Готовый',birth_date:'1990-01-01'}];
+ assert.deepEqual(proposalTravellerIssues(people,'2026-12-09').map(row=>row.person.person_id),['a','b']);
+ assert.deepEqual(proposalTravellerIssues(people,''),[]);
+ assert.deepEqual(proposalTravellerIssues(people,'2026-02-30'),[]);
+ assert.throws(()=>proposalPassengerCounts(people,''),/дату поездки/);
+});
+
+test('refreshing person data keeps source, independent roles and services and never adds a second traveller',()=>{
+ const source={type:'organization',id:'company',department_id:'dept'};
+ const draft={title:'КП',travellers:[{person_id:'person',name:'Старое имя',birth_date:'',source}],contact_ref:{type:'person',id:'contact'},groups:[{id:'air',options:[{id:'offer',price:'100',checked_at:'old',mark_checked:true}]}]};
+ const updated=refreshProposalPerson(draft,{id:'person',full_name:'Новое имя',birth_date:'1990-02-15'});
+ assert.equal(updated.travellers.length,1);assert.equal(updated.travellers[0].source,source);
+ assert.equal(updated.contact_ref,draft.contact_ref);
+ assert.equal(updated.groups[0].options[0].price,'100');assert.equal(updated.groups[0].options[0].clear_check,true);
+ assert.equal(draft.travellers[0].birth_date,'');
 });
