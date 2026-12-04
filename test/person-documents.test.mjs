@@ -25,3 +25,9 @@ test('retry after a partial document failure preserves existing records and adds
 test('a form containing only saved or empty documents makes no write or lookup requests', async () => {
   await savePersonDocuments({}, 'person', [{ id: 'saved' }, { type: 'visa', number: ' ' }]);
 });
+
+test('explicit document edits and archives call the scoped endpoint without deleting omitted records',async()=>{
+ const calls=[];
+ await savePersonDocuments({updatePersonDocument:async(...args)=>calls.push(args)},'person',[{id:'kept'},{id:'archived',_changed:true,status:'archived'}]);
+ assert.deepEqual(calls,[['person','archived',{status:'archived'}]]);
+});

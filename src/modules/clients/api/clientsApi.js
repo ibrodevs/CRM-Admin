@@ -15,6 +15,8 @@ export const clientsApi = {
   },
   updatePerson: (id, body) => patch(`persons/${id}/`, body),
   personDocuments: (id, signal) => get(`persons/${id}/documents/`, signal),
+  updatePersonDocument: (personId, id, body) => patch(`persons/${personId}/documents/${id}/`, body),
+  updatePersonLoyaltyCard: (personId, id, body) => patch(`persons/${personId}/loyalty-cards/${id}/`, body),
   addPersonDocument: (id, body) => create(`persons/${id}/documents/`, body),
   personLoyaltyCards: (id, signal) => get(`persons/${id}/loyalty-cards/`, signal),
   addPersonLoyaltyCard: (id, body) => create(`persons/${id}/loyalty-cards/`, body),

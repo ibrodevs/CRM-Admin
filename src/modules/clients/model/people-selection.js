@@ -1,3 +1,4 @@
+import { matchesPeopleQuery } from './people-picker-context.js';
 const text = value => String(value ?? '').trim();
 export const normalizePeopleSearch = value => text(value).toLocaleLowerCase('ru').replace(/ё/g, 'е');
 
@@ -23,7 +24,7 @@ export function peopleOption(row, { participant = false } = {}) {
     birthDate: person.birth_date || '', phone: person.phone || '', email: person.email || '',
     departmentId: text(typeof department === 'object' ? department?.id : department),
     departmentName: (typeof department === 'object' ? department?.name : row.department_name) || '',
-    position: row.position || '',
+    policyContext:row.policy_context || null,category:row.category || '',position: row.position || '', personnelNumber: row.personnel_number || '',
   };
 }
 
@@ -32,9 +33,8 @@ export function uniquePeople(rows) {
 }
 
 export function filterPeople(rows, query = '', departmentId = '') {
-  const terms = normalizePeopleSearch(query).split(/\s+/).filter(Boolean);
   return rows.filter(row => (!departmentId || row.departmentId === departmentId)
-    && terms.every(term => normalizePeopleSearch([row.name, row.phone, row.email, row.departmentName, row.position].join(' ')).includes(term)));
+    && matchesPeopleQuery([row.name, row.person?.latin_surname, row.person?.latin_given_name, row.person?.latin_middle_name, row.phone,String(row.phone || '').replace(/\D/g,''), row.email, row.departmentName, row.position, row.personnelNumber, row.person?.id].filter(Boolean).join(' '), query));
 }
 
 export function selectPeople(current, rows, { max = Infinity, excluded = [], deselect = false } = {}) {

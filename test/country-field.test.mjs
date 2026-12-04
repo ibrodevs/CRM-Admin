@@ -32,10 +32,10 @@ function harness(props) {
   const mod = new Module(import.meta.filename);
   mod.require = (name) => name === 'react' ? { ...require('react'), useState: (initial) => { const i = cursor++; if (!(i in values)) values[i] = initial; return [values[i], (next) => { values[i] = typeof next === 'function' ? next(values[i]) : next; }]; }, useRef: () => ({ current: { focus() { focused++; } } }) }
     : name.includes('countries.js') ? countries : name.includes('country-flag') ? { countryFlag: (code) => code }
-    : name.includes('Overlays') ? { Drawer: 'Drawer' } : name.includes('SearchBox') ? { SearchBox: 'SearchBox' } : name.includes('Button') ? { Button: 'Button' } : name.includes('icons') ? { Icon: 'Icon' } : require(name);
+    : name.includes('InlineChoice') ? { InlineChoice:'InlineChoice' } : name.includes('Overlays') ? { Drawer: 'Drawer' } : name.includes('SearchBox') ? { SearchBox: 'SearchBox' } : name.includes('Button') ? { Button: 'Button' } : name.includes('icons') ? { Icon: 'Icon' } : require(name);
   mod._compile(babel.transformSync(readFileSync(new URL('../src/shared/ui/CountryField.jsx', import.meta.url), 'utf8'), { filename: 'CountryField.jsx', presets: ['next/babel'], configFile: false, babelrc: false, envName: 'test' }).code, import.meta.filename);
   const nodes = (node) => Array.isArray(node) ? node.flatMap(nodes) : node?.props ? [node, ...nodes(node.props.children)] : [];
-  return { render: () => { cursor = 0; const tree = nodes(mod.exports.CountryField(props)); const drawer = tree.find((node) => node.type === 'Drawer'); return tree.filter((node) => node === drawer || !(!drawer.props.open && nodes(drawer).includes(node))); }, focused: () => focused };
+  return { render: () => { cursor = 0; const tree = nodes(mod.exports.CountryField(props)); const drawer = tree.find((node) => node.type === (props.inline?'InlineChoice':'Drawer')); return tree.filter((node) => node === drawer || !(!drawer.props.open && nodes(drawer).includes(node))); }, focused: () => focused };
 }
 
 test('citizenship opens a search drawer, commits a code and returns focus to its trigger', () => {
@@ -77,3 +77,5 @@ test('citizenship controls across the application cannot regress to local text o
   }
   assert.deepEqual(violations, []);
 });
+
+ test('country selection inside a nested person editor expands inline without a third drawer',()=>{const changed=[];const h=harness({inline:true,value:'RU',onChange:value=>changed.push(value)});let tree=h.render();tree.find(n=>n.type==='button'&&n.props['aria-haspopup']).props.onClick();tree=h.render();assert.equal(tree.some(n=>n.type==='Drawer'),false);assert.equal(tree.find(n=>n.type==='InlineChoice').props.open,true);tree.find(n=>n.key==='KG').props.onClick();assert.deepEqual(changed,['KG']);});

@@ -31,7 +31,7 @@ test('passenger errors open only the matching unified person card and preserve t
 function personEditor({loadFails=false,saveFails=false}={}){
  const calls=[];let savedBody, loads=0;
  const raw={id:'person-id',full_name:'Составная фамилия Имя Отчество',surname:'Составная фамилия',given_name:'Имя',middle_name:'Отчество',latin_surname:'SURNAME',latin_given_name:'NAME',birth_date:null,email:'person@example.invalid'};
- const api={person:async id=>{calls.push(['load',id]);if(loadFails&&loads++===0)throw new Error('Нет связи');return raw;},updatePerson:async(id,body)=>{calls.push(['patch',id]);if(saveFails)throw new Error('Сохранение отклонено');savedBody=body;return{...raw,...body};}};
+ const api={person:async id=>{calls.push(['load',id]);if(loadFails&&loads++===0)throw new Error('Нет связи');return raw;},updatePerson:async(id,body)=>{calls.push(['patch',id]);if(saveFails)throw new Error('Сохранение отклонено');savedBody=body;Object.assign(raw,body);return{...raw,...body};}};
  const h=mount('../src/modules/clients/ui/PersonEditDrawer.jsx','PersonEditDrawer',{personId:'person-id',requireBirthDate:true,onClose:()=>calls.push('close'),onSaved:value=>calls.push(['saved',value.birth_date])},{ufDateIso:value=>value,clientsApi:api,UnifiedPersonDrawer:'UnifiedPersonDrawer',ufFromClient:value=>({...value,latLast:value.source.latin_surname,latFirst:value.source.latin_given_name}),personPayloadFromUnified:form=>({surname:form.lastName,given_name:form.firstName,birth_date:form.dob,documents:form.documents}),Drawer:'Drawer',Button:'Button',validateLoyaltyCards:()=>{},savePersonDocuments:async()=>calls.push('documents'),saveLoyaltyCards:async()=>calls.push('cards')});
  return{...h,calls,body:()=>savedBody};
 }
@@ -43,7 +43,7 @@ test('the editor loads fresh person data, saves by person ID and notifies the se
  assert.equal(editor.props.mode,'edit');assert.equal(editor.props.showDraftNotice,false);
  assert.equal(editor.props.initial.lastName,'Составная фамилия');
  await editor.props.onSave({...editor.props.initial,dob:'1990-02-15',documents:[],loyaltyCards:[]});
- assert.equal(h.body().birth_date,'1990-02-15');assert.deepEqual(h.calls,[['load','person-id'],['patch','person-id'],'documents','cards',['saved','1990-02-15'],'close']);
+ assert.equal(h.body().birth_date,'1990-02-15');assert.deepEqual(h.calls,[['load','person-id'],['patch','person-id'],'documents','cards',['load','person-id'],['saved','1990-02-15'],'close']);
 });
 
 test('failed loading is retryable and failed saving neither closes the editor nor announces updated passenger data',async()=>{

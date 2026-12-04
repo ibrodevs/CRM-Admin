@@ -27,13 +27,13 @@ function ufDateFromIso(value) {
   return m ? `${m[3]}.${m[2]}.${m[1]}` : '';
 }
 
-function UFDateField({ value, onChange, label, required, error, hint, minYear, maxYear, minDate = null, maxDate = null, placeholder = 'дд.мм.гггг', ...props }) {
+function UFDateField({ inline = false, value, onChange, label, required, error, hint, minYear, maxYear, minDate = null, maxDate = null, placeholder = 'дд.мм.гггг', ...props }) {
   const isBirthDate = /дата рождения/i.test(label || '');
   const today = new Date();
   const minimum = minDate || (minYear ? new Date(minYear, 0, 1) : isBirthDate ? new Date(1900, 0, 1) : null);
   const maximum = maxDate || (maxYear ? new Date(maxYear, 11, 31) : isBirthDate ? today : null);
   return <Field label={label} required={required} hint={hint} error={error}>
-    <DateField value={ufParseDate(value)} onChange={(date) => onChange(ufDateString(date))} minDate={minimum} maxDate={maximum}
+    <DateField inline={inline} value={ufParseDate(value)} onChange={(date) => onChange(ufDateString(date))} minDate={minimum} maxDate={maximum}
       placeholder={placeholder} triggerProps={{ ...props, 'aria-invalid': Boolean(error) }} formatValue={ufDateString} />
   </Field>;
 }

@@ -78,4 +78,12 @@ test('four adults receive distinct real individual quotes and CRM assignments wi
  assert.equal(rulesPanel.props.rules.refund,'Штраф 500 RUB');
  assert.equal(rulesPanel.props.fare.priceChanged,true);
  assert.equal(nodes(render().props.footer).find(n=>n.type==='SelectionSummary').props.amount,5100,'revalidation updates the actual assigned total');
+ nodes(render()).find(n=>n.type==='Button'&&n.props.children==='Тариф ко всем').props.onClick();
+ nodes(render()).find(n=>n.type==='FlightFareSelector').props.onSelect('offer-1');
+ assert.equal(nodes(render().props.footer).find(n=>n.type==='SelectionSummary').props.amount,4400,'bulk assignment uses the actual one-person offer for every named passenger');
+ for(const index of [2,3]) nodes(rows()[index]).find(n=>n.type==='input'&&n.props.type==='checkbox').props.onChange({target:{checked:false}});
+ nodes(render()).find(n=>n.type==='Button'&&Array.isArray(n.props.children)&&n.props.children[0]==='Тариф выбранным · ').props.onClick();
+ nodes(render()).find(n=>n.type==='FlightFareSelector').props.onSelect('offer-3');
+ assert.equal(nodes(render().props.footer).find(n=>n.type==='SelectionSummary').props.amount,4800,'only the two checked passengers receive the replacement quote');
+
 });

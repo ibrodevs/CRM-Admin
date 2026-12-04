@@ -4703,3 +4703,45 @@ table.tbl.clients-registry :is(th,td):last-child{width:118px;white-space:nowrap}
 .clients-registry-person>:first-child{flex-shrink:0}
 .clients-registry-person>span:last-child{min-width:0;overflow-wrap:anywhere}
 table.tbl.clients-registry td.clients-registry-money{white-space:nowrap;overflow-wrap:normal;word-break:normal}
+
+/* Shared passenger workspace: stable source controls, compact roster, fixed actions. */
+.people-picker-source{display:flex;gap:10px;align-items:center;min-width:0}
+.people-picker-source>.combobox{flex:1;min-width:0}
+.people-picker-source>.btn{flex-shrink:0}
+.people-picker-policy{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:16px;font-size:13px;line-height:1.5}
+.people-picker-policy>summary{cursor:pointer;font-weight:600;color:var(--ink)}
+.people-picker-policy p{margin:10px 0 0;color:var(--muted)}
+.people-picker-view{margin-top:16px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;color:var(--muted);background:var(--surface);cursor:pointer;font:inherit;font-size:13px}
+.people-picker-view:hover,.people-picker-view.active{border-color:var(--blue);color:var(--blue);background:var(--blue-soft)}
+.people-picker-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.people-picker-chips>span{display:flex;align-items:center;gap:6px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-size:12px;max-width:100%;overflow-wrap:anywhere}
+.people-picker-chips button{display:flex;border:0;background:transparent;color:var(--muted);cursor:pointer;padding:2px;flex-shrink:0}
+.people-picker-chips svg{width:14px;height:14px}
+.people-picker-drawer .combobox-field[aria-disabled=true]{opacity:.65;cursor:default!important}
+.people-picker-drawer .drawer-foot{flex-wrap:wrap;gap:8px}
+
+.uf-person-section{margin:14px 0;border:1px solid var(--line);border-radius:12px;padding:14px 16px;min-width:0}
+.uf-person-section>summary{cursor:pointer;font-size:14px;font-weight:700;color:var(--ink)}
+.uf-person-section>div{padding-top:14px}
+.uf-person-section .form-grid{gap:12px}
+.uf-inline-document{margin-top:16px;border:1px solid var(--blue);border-radius:12px;padding:16px;background:var(--surface)}
+.uf-inline-document h3{font-size:16px;margin:0 0 14px}
+.uf-inline-actions,.uf-ocr-conflict{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-top:12px}
+.uf-ocr-conflict{border-top:1px solid var(--line);padding-top:10px}
+@media(max-width:600px){.uf-person-section .form-grid,.uf-inline-document .form-grid{grid-template-columns:minmax(0,1fr)}}
+
+.passenger-fare-bulk{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}
+.passenger-fare-target{display:flex;gap:10px;align-items:center;cursor:pointer}
+.passenger-fare-target input{width:18px;height:18px;accent-color:var(--blue)}
+.people-picker-recent{font-size:11px;color:var(--muted);font-weight:400}
+.people-picker-indicators{font-size:11px!important}
+.people-policy-limits{display:block;font-size:12px;line-height:1.5;margin-top:5px}
+
+.inline-choice{margin-top:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden;min-width:0}
+.inline-choice>header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);font-size:14px}
+.inline-choice-body{max-height:420px;overflow:auto;padding:12px;overscroll-behavior:contain;scrollbar-gutter:stable}
+.inline-choice>footer{display:flex;gap:10px;justify-content:flex-end;padding:10px 14px;border-top:1px solid var(--line)}
+.inline-choice.calendar-drawer .calendar-picker-content{padding:8px}
+.inline-choice.calendar-drawer .calendar-picker-footer{padding:8px}
+.inline-choice.calendar-drawer .calendar-picker-header{gap:4px}
+.inline-choice .loyalty-program-types{flex-wrap:wrap}

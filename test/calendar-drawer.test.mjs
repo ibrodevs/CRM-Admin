@@ -13,7 +13,7 @@ for (const range of [false, true]) test(`${range ? 'period' : 'single date'} ope
   if (range) source = source.slice(source.indexOf('function DateRangeField('), source.indexOf('// Travel searches')) + '\nexport { DateRangeField };';
   const mod = new Module(import.meta.filename);
   mod.require = (name) => name === 'react' ? { ...require('react'), useState: () => [open, (next) => { open = typeof next === 'function' ? next(open) : next; }], useRef: () => ref }
-    : name.includes('Overlays') ? { Drawer: 'Drawer' } : name.includes('CalendarPicker') ? { CalendarPicker: 'Calendar', fmtDate: () => 'дата' }
+    : name.includes('InlineChoice') ? { InlineChoice:'InlineChoice' } : name.includes('Overlays') ? { Drawer: 'Drawer' } : name.includes('CalendarPicker') ? { CalendarPicker: 'Calendar', fmtDate: () => 'дата' }
     : name.includes('icons') ? { Icon: 'Icon' } : name.includes('date-range') ? dates : require(name);
   const prefix = range ? `import {useState,useRef} from 'react'; import {Drawer} from './Overlays.jsx'; import {CalendarPicker,fmtDate} from './CalendarPicker.jsx'; import {Icon} from '../icons/index.jsx'; import {parseCalendarDate,dateWithinBounds,completeDateRange} from './date-range.js';` : '';
   mod._compile(babel.transformSync(prefix + source, { filename: file, presets: ['next/babel'], configFile: false, babelrc: false, envName: 'test' }).code, import.meta.filename);

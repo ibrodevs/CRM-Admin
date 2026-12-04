@@ -1,5 +1,6 @@
 import { RegistryWorkspace } from '../../../shared/drafts/RegistryWorkspace.jsx';
 import { useAuth } from '../../../shared/auth/auth-context.jsx';
+import { savePersonDocuments } from '../../../shared/lib/person-documents.js';
 import { saveLoyaltyCards, validateLoyaltyCards } from '../../../shared/lib/loyalty.js';
 import { countryCode } from '../../../shared/lib/countries.js';
 import { clientRegistry, filterClientRegistry } from '../model/client-registry.js';
@@ -14,6 +15,9 @@ import { Drawer } from '../../../shared/ui/Overlays.jsx';
 import { documentsApi } from '../../documents/api.js';
 import { clientsApi } from '../api/clientsApi.js';
 import { useState, useEffect } from 'react';
+import { Field } from '../../../shared/ui/Field.jsx';
+import { Input } from '../../../shared/ui/Input.jsx';
+import { Combobox } from '../../../shared/ui/Combobox.jsx';
 import { Icon } from '../../../shared/icons/index.jsx';
 import { Avatar } from '../../../shared/ui/Avatar.jsx';
 import { Button } from '../../../shared/ui/Button.jsx';
@@ -55,7 +59,8 @@ const personPayloadFromUnified = (person) => ({
   email: person.email || '',
   city: person.city || '',
   notes: person.comment || '',
-  documents: [...(person.documents || []), ...(person.docNo && !(person.documents || []).some((doc) => doc.docNo === person.docNo) ? [{ docNo: person.docNo, docType: person.docType, docExpiry: person.docExpiry }] : [])].map((doc) => doc.id ? { id: doc.id } : ({ type: ({ 'Загранпаспорт': 'foreign_passport', 'Общегражданский паспорт': 'national_passport', 'ID-карта': 'id_card', 'Виза': 'visa', 'Свидетельство о рождении': 'birth_certificate' })[doc.docType] || 'other', number: doc.docNo || '', expires_at: ufDateIso(doc.docExpiry) || null, issuing_country: citizenshipCode(person.citizenship), notes: doc.comment || '' })),
+  travel_preferences: person.travelPreferences || {},
+  documents: [...(person.documents || []), ...(person.docNo && !(person.documents || []).some((doc) => doc.docNo === person.docNo) ? [{ docNo: person.docNo, docType: person.docType, docExpiry: person.docExpiry }] : [])].map((doc) => doc.id ? { id: doc.id, ...(doc._changed ? { _changed:true,status:doc.status || 'active',type:doc.type,expires_at:ufDateIso(doc.docExpiry) || null,notes:doc.comment || doc.notes || '', ...(doc._numberChanged ? {number:doc.docNo} : {})} : {}) } : ({ type: ({ 'Загранпаспорт': 'foreign_passport', 'Общегражданский паспорт': 'national_passport', 'ID-карта': 'id_card', 'Виза': 'visa', 'Свидетельство о рождении': 'birth_certificate' })[doc.docType] || 'other', number: doc.docNo || '', expires_at: ufDateIso(doc.docExpiry) || null, issuing_country: citizenshipCode(person.citizenship), notes: doc.comment || '' })),
 });
 
 function ClientCard({ c: c0, orders: allOrders = ORDERS, onBack, onOpenOrder, onUpdate, onCreateOrder, onOpenChat, clients = [], onMerged }) {
@@ -179,9 +184,12 @@ function ClientCard({ c: c0, orders: allOrders = ORDERS, onBack, onOpenOrder, on
   );
 }
 
-function ClientCreateModal({ open, initial, defaults, onClose, onCreated, title, showRole = false, children }) {
+function ClientCreateModal({ open, initial, defaults, drawerWidth, employmentContext, onClose, onCreated, title, showRole = false, children }) {
+  const [employment,setEmployment]=useState(employmentContext || {});
+  useEffect(()=>{if(open)setEmployment(employmentContext || {});},[open]);
+  const [duplicates,setDuplicates] = useState([]);
   const [savedProfile,setSavedProfile] = useState(null);
-  useEffect(() => { if(open) setSavedProfile(null); },[open,initial?.profileId]);
+  useEffect(() => { if(open) {setSavedProfile(null);setDuplicates([]);} },[open,initial?.profileId]);
   const toast = useToast();
   const mode = initial ? 'edit' : 'create';
   const save = async (person) => {
@@ -191,12 +199,12 @@ function ClientCreateModal({ open, initial, defaults, onClose, onCreated, title,
       birth_date: ufDateIso(person.dob) || null,
       gender: { 'Мужской': 'male', 'Женский': 'female' }[person.gender] || '',
       citizenship: citizenshipCode(person.citizenship),
-      phone: person.phone, secondary_phone: person.phone2 || '', email: person.email, city: person.city, notes: person.comment,
+      phone: person.phone, secondary_phone: person.phone2 || '', email: person.email, city: person.city, notes: person.comment, travel_preferences: person.travelPreferences || {},
       status: { 'Новый': 'new', 'Активный': 'active', VIP: 'vip', 'Неактивный': 'inactive' }[person.status] || 'active',
     };
     const drafts = [...(person.documents || [])];
     if (person.docNo && !drafts.some((doc) => doc.docNo === person.docNo)) drafts.push({ docType: person.docType, docNo: person.docNo, docExpiry: person.docExpiry });
-    const documents = drafts.map((doc) => doc.id ? { id: doc.id } : ({ type: { 'Загранпаспорт': 'foreign_passport', 'Общегражданский паспорт': 'national_passport', 'Паспорт РФ': 'national_passport', 'ID-карта': 'id_card', 'Свидетельство о рождении': 'birth_certificate', 'Виза': 'visa' }[doc.docType] || 'other', number: doc.docNo || '', expires_at: ufDateIso(doc.docExpiry) || null, issuing_country: payload.citizenship }));
+    const documents = drafts.map((doc) => doc.id ? { id: doc.id, ...(doc._changed ? { _changed:true,status:doc.status || 'active',type:doc.type,expires_at:ufDateIso(doc.docExpiry) || null,notes:doc.comment || doc.notes || '', ...(doc._numberChanged ? {number:doc.docNo} : {})} : {}) } : ({ type: { 'Загранпаспорт': 'foreign_passport', 'Общегражданский паспорт': 'national_passport', 'Паспорт РФ': 'national_passport', 'ID-карта': 'id_card', 'Свидетельство о рождении': 'birth_certificate', 'Виза': 'visa' }[doc.docType] || 'other', number: doc.docNo || '', expires_at: ufDateIso(doc.docExpiry) || null, issuing_country: payload.citizenship }));
     try {
       validateLoyaltyCards(person.loyaltyCards);
       let profile;
@@ -208,16 +216,19 @@ function ClientCreateModal({ open, initial, defaults, onClose, onCreated, title,
         profile = toUiClient(created);
       }
       setSavedProfile(profile);
+      await savePersonDocuments(clientsApi,profile.id,personPayloadFromUnified(person).documents);
       await saveLoyaltyCards(clientsApi,profile.id,person.loyaltyCards);
-      if (await onCreated(profile, person) === false) return false;
+      if (await onCreated({...profile,peopleEmployment:employment}, person) === false) return false;
       toast('Клиент «' + profile.name + '» ' + (mode === 'edit' ? 'обновлён' : 'добавлен'), 'ok'); onClose();
     } catch (error) {
+      const candidates=error.details?.candidates || error.payload?.error?.details?.candidates || [];
+      if(candidates.length)setDuplicates(candidates);
       toast(error.message || 'Не удалось сохранить клиента', 'err'); return false;
     }
   };
   return (
-    <UnifiedPersonDrawer open={open} kind="person" title={title} showRole={showRole} showLoyalty mode={mode} initial={initial || defaults}
-      onClose={onClose} onSave={save}>{children}</UnifiedPersonDrawer>
+    <UnifiedPersonDrawer open={open} width={drawerWidth} company={employmentContext?{id:employmentContext.company_id || employmentContext.id,name:employmentContext.label}:undefined} externallyDirty={JSON.stringify(employment)!==JSON.stringify(employmentContext || {})} kind="person" title={title} showRole={showRole} showLoyalty mode={mode} initial={initial || defaults}
+      onExistingPerson={async person=>{if(await onCreated({...person,person_detail:person,peopleEmployment:employment})!==false)onClose();}} onClose={onClose} onSave={save}>{employmentContext&&<details className="uf-person-section" open><summary>Организация и подразделение</summary><div><p>{employmentContext.label}</p><div className="form-grid"><Field label="Подразделение"><Combobox value={employment.department_id || ''} options={[{value:'',label:'Без подразделения'},...(employmentContext.departments || []).map(row=>({value:String(row.id),label:row.name}))]} onChange={next=>setEmployment(old=>({...old,department_id:next}))} /></Field><Field label="Должность"><Input value={employment.position || ''} onChange={e=>setEmployment(old=>({...old,position:e.target.value}))} /></Field><Field label="Категория сотрудника"><Input maxLength={100} value={employment.category || ''} onChange={e=>setEmployment(old=>({...old,category:e.target.value}))} /></Field><Field label="Табельный номер"><Input maxLength={32} value={employment.personnel_number || ''} onChange={e=>setEmployment(old=>({...old,personnel_number:e.target.value}))} /></Field></div><p className="people-picker-hint">После сохранения человек будет добавлен сотрудником этой организации.</p></div></details>}{duplicates.length>0&&<section className="people-picker-error" role="alert"><strong>Похожие карточки уже есть в CRM</strong><p>Проверьте данные и используйте существующего человека. Новая карточка не создана.</p>{duplicates.map(person=><Button key={person.id} variant="secondary" onClick={async()=>{if(await onCreated({...person,person_detail:person})!==false)onClose();}}>{person.full_name} · {person.birth_date || person.phone || person.email}</Button>)}</section>}{children}</UnifiedPersonDrawer>
   );
 }
 

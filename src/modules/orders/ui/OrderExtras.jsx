@@ -68,7 +68,7 @@ function PassportModal({ passenger, participants, onClose, onAddDoc }) {
   const filtered = pax.map((p, i) => ({ p, i })).filter(({ p }) => !s || p.name.toLowerCase().includes(s));
   const currentDocs = cur?.documents || [];
   return (
-    <Drawer open onClose={onClose} width="min(720px,96vw)"
+    <Drawer open onClose={onClose} width={width} showDraftNotice={false}
       title="Документация" sub={passenger ? `Документы пассажира: ${passenger}` : 'Документы пассажира'}
       footer={<div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', justifyContent: 'flex-end', flex: 1 }}>
         <Button variant="secondary" icon="plus" disabled={!cur} onClick={() => onAddDoc && onAddDoc(cur ? cur.source : null)}>Добавить документ</Button>
@@ -183,10 +183,10 @@ const ORG_REGISTRY = {
 };
 if (!ENABLE_DEMO_BUSINESS_DATA) Object.keys(ORG_REGISTRY).forEach((key) => { delete ORG_REGISTRY[key]; });
 
-function NewOrgDrawer({ open, onClose, onCreated, onSaved, onSelectExisting, onLogoUploaded, initial = null }) {
+function NewOrgDrawer({ open, onClose, onCreated, onSaved, onSelectExisting, onLogoUploaded, initial = null, defaults = null, width = 'min(600px,100vw)', submitLabel }) {
   const toast = useToast();
   const empty = {
-    full: '', short: '', email: '', phone: '', orgType: '', inn: '', okpo: '',
+    full: '', short: '', email: '', phone: '', orgType: 'Корпоративный клиент', inn: '', okpo: '', kpp:'', ogrn:'',
     legalAddr: '', director: '', account: '', bank: '', vat: '', status: 'Действующий',
     requiresESign: false,
   };
@@ -229,7 +229,7 @@ function NewOrgDrawer({ open, onClose, onCreated, onSaved, onSelectExisting, onL
         return;
       }
       setForm(current => ({ ...current, full: result.company.legal_name || current.full,
-        short: result.company.short_name || current.short, okpo: result.company.okpo || current.okpo,
+        short: result.company.short_name || current.short, okpo: result.company.okpo || current.okpo,kpp:result.company.kpp || current.kpp,ogrn:result.company.ogrn || current.ogrn,
         legalAddr: result.company.legal_address || current.legalAddr, director: result.company.director || current.director }));
       setErrors(current => ({ ...current, full: undefined, inn: undefined }));
       setLookup({ busy: false, message: 'Реквизиты заполнены. Проверьте данные перед сохранением.', existing: null });
@@ -247,7 +247,7 @@ function NewOrgDrawer({ open, onClose, onCreated, onSaved, onSelectExisting, onL
 
   useEffect(() => {
     if (open) {
-      setForm(initial ? { ...empty, full: initial.fullName || initial.name || '', short: initial.shortName || '', email: initial.email === '—' ? '' : initial.email || '', phone: initial.phone === '—' ? '' : initial.phone || '', orgType: initial.type || '', inn: initial.inn === '—' ? '' : initial.inn || '', okpo: initial.okpo === '—' ? '' : initial.okpo || '', legalAddr: initial.addr === '—' ? '' : initial.addr || '', director: initial.dir === '—' ? '' : initial.dir || '', bank: initial.bank === '—' ? '' : initial.bank || '', vat: initial.vat === '—' ? '' : initial.vat || '', status: initial.status, requiresESign: initial.requiresESign } : empty);
+      setForm(initial ? { ...empty, full: initial.fullName || initial.name || '', short: initial.shortName || '', kpp:initial.kpp || '',ogrn:initial.ogrn || '', email: initial.email === '—' ? '' : initial.email || '', phone: initial.phone === '—' ? '' : initial.phone || '', orgType: initial.type || '', inn: initial.inn === '—' ? '' : initial.inn || '', okpo: initial.okpo === '—' ? '' : initial.okpo || '', legalAddr: initial.addr === '—' ? '' : initial.addr || '', director: initial.dir === '—' ? '' : initial.dir || '', bank: initial.bank === '—' ? '' : initial.bank || '', vat: initial.vat === '—' ? '' : initial.vat || '', status: initial.status, requiresESign: initial.requiresESign } : { ...empty, ...defaults });
       setErrors({});
       setLookup({ busy: false, message: '', existing: null });
       setLogoFile(null);
@@ -275,7 +275,7 @@ function NewOrgDrawer({ open, onClose, onCreated, onSaved, onSelectExisting, onL
       type: form.orgType,
       status: form.status,
       inn: form.inn.trim(),
-      okpo: form.okpo.trim(),
+      okpo: form.okpo.trim(), kpp:form.kpp.trim(),ogrn:form.ogrn.trim(),
       dir: form.director.trim(),
       phone: form.phone.trim(),
       email: form.email.trim(),
@@ -317,8 +317,8 @@ function NewOrgDrawer({ open, onClose, onCreated, onSaved, onSelectExisting, onL
   };
 
   return (
-    <Drawer open={open} onClose={onClose} title={initial ? "Редактирование организации" : "Новая организация"} width="min(720px,96vw)"
-      footer={<><Button type="button" variant="secondary" onClick={onClose} disabled={saving}>Отмена</Button><Button type="button" icon="check" onClick={submit} disabled={saving || lookup.busy || Boolean(lookup.existing)}>{saving ? 'Сохранение…' : initial ? 'Сохранить' : 'Создать организацию'}</Button></>}>
+    <Drawer open={open} onClose={onClose} title={initial ? "Редактирование организации" : "Новая организация"} width={width} showDraftNotice={false}
+      footer={<><Button type="button" variant="secondary" onClick={onClose} disabled={saving}>Отмена</Button><Button type="button" icon="check" onClick={submit} disabled={saving || lookup.busy || Boolean(lookup.existing)}>{saving ? 'Сохранение…' : submitLabel || (initial ? 'Сохранить' : 'Создать организацию')}</Button></>}>
       <div className="card" style={{ padding: 16, marginBottom: 16 }}>
         <Field label="ИНН организации" required error={errors.inn}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
@@ -351,9 +351,9 @@ function NewOrgDrawer({ open, onClose, onCreated, onSaved, onSelectExisting, onL
           </div>
         </CollapseSection>
 
-        <CollapseSection title="Регистрационные данные" note="ИНН, ОКПО и юридический адрес" defaultOpen>
+        <CollapseSection title="Регистрационные данные" note="ИНН, КПП, ОГРН и юридический адрес">
           <div className="form-grid">
-            <Field label="ОКПО"><Input value={form.okpo} onChange={set('okpo')} /></Field>
+            <Field label="КПП"><Input inputMode="numeric" maxLength={9} value={form.kpp} onChange={set('kpp')} /></Field><Field label="ОГРН"><Input inputMode="numeric" maxLength={15} value={form.ogrn} onChange={set('ogrn')} /></Field><Field label="ОКПО"><Input value={form.okpo} onChange={set('okpo')} /></Field>
             <div className="full"><Field label="Юридический адрес"><Input value={form.legalAddr} onChange={set('legalAddr')} /></Field></div>
           </div>
         </CollapseSection>

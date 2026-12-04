@@ -9,7 +9,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Icon } from '../../../shared/icons/index.jsx';
 import { Avatar } from '../../../shared/ui/Avatar.jsx';
 import { Button } from '../../../shared/ui/Button.jsx';
-import { Drawer } from '../../../shared/ui/Overlays.jsx';
+import { Drawer, ConfirmDialog } from '../../../shared/ui/Overlays.jsx';
 import { EmptyState } from '../../../shared/ui/EmptyState.jsx';
 import { Field } from '../../../shared/ui/Field.jsx';
 import { Input } from '../../../shared/ui/Input.jsx';
@@ -43,7 +43,7 @@ function ufBlankPerson(kind) {
     status: 'Новый', category: 'Физлицо',
     dept: '', position: '', inPolicy: true,
     comment: '',
-    documents: [], loyaltyCards: [],
+    documents: [], loyaltyCards: [], travelPreferences:{},
   };
 }
 
@@ -81,6 +81,7 @@ function ufFromClient(c, kind) {
     category: c.type || 'Физлицо',
     role: c.role || 'Взрослый',
     position: c.position || '', dept: c.dept || '',
+    travelPreferences:c.travelPreferences || c.source?.travel_preferences || c.personSource?.travel_preferences || {},
     documents: c.documents || [], loyaltyCards: c.loyaltyCards || [],
   };
 }
@@ -128,6 +129,12 @@ const UF_INTAKE_DOC_LABELS = {
   visa: 'Виза',
 };
 
+// Refresh server records without discarding edits restored from a form draft.
+function ufMergePersonRecords(stored, local = []) {
+  const drafts = new Map(local.filter(row => row.id && row._changed).map(row => [String(row.id), row]));
+  return [...stored.map(row => drafts.get(String(row.id)) || row), ...local.filter(row => !row.id || (row._changed && !stored.some(saved => String(saved.id) === String(row.id))))];
+}
+
 function ufDateFromRecognized(value) {
   const iso = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
   return iso ? `${iso[3]}.${iso[2]}.${iso[1]}` : '';
@@ -151,10 +158,11 @@ function ufApplyRecognizedFields(person, fields = {}) {
   fill('docExpiry', ufDateFromRecognized(fields.expiry_date));
   const docLabel = fields.document_label || UF_INTAKE_DOC_LABELS[fields.document_kind];
   if (docLabel && UF_DOC_TYPES.includes(docLabel)) next.docType = docLabel;
-  if (countryName(fields.citizenship)) next.citizenship = countryName(fields.citizenship);
+  if (!next.citizenship && countryName(fields.citizenship)) next.citizenship = countryName(fields.citizenship);
+  fill('latLast',fields.latin_surname);fill('latFirst',fields.latin_given_name);fill('latMiddle',fields.latin_middle_name);
   const documentRow = {
     docType: next.docType,
-    citizenship: next.citizenship,
+    citizenship: countryName(fields.citizenship) || next.citizenship,
     docNo: fields.number || next.docNo || '',
     docExpiry: ufDateFromRecognized(fields.expiry_date),
     latLast: fields.latin_surname || '',
@@ -181,13 +189,15 @@ const UF_INTAKE_STATUS_TEXT = {
 
 function UnifiedPersonIntake({ mode, onMode, onApply, disabled }) {
   const toast = useToast();
-  const fileRef = useRef(null);
+  const fileRef = useRef(null), cameraRef=useRef(null);
+  const recognizing=useRef(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
   const [fileName, setFileName] = useState('');
 
   const recognize = async (file) => {
-    if (!file) return;
+    if (!file || disabled || recognizing.current) return;
+    recognizing.current=true;
     setBusy(true);
     setFileName(file.name);
     try {
@@ -203,7 +213,7 @@ function UnifiedPersonIntake({ mode, onMode, onApply, disabled }) {
       setResult({ status: 'manual_required', fields: {} });
       toast(error.message || 'Не удалось распознать документ', 'err');
     } finally {
-      setBusy(false);
+      recognizing.current=false;setBusy(false);
     }
   };
 
@@ -215,7 +225,7 @@ function UnifiedPersonIntake({ mode, onMode, onApply, disabled }) {
   };
 
   return (
-    <section className="uf-intake" aria-label="Способ заполнения карточки">
+    <section className="uf-intake" aria-label="Способ заполнения карточки" onPaste={event=>{const file=[...(event.clipboardData?.items || [])].find(item=>item.type.startsWith('image/'))?.getAsFile();if(file){event.preventDefault();recognize(file);}}}>
       <div className="uf-seg uf-intake-seg">
         <button type="button" className={mode === 'ocr' ? 'on' : ''} onClick={() => onMode('ocr')}>
           <Icon name="zap" />Заполнить по документу
@@ -230,13 +240,14 @@ function UnifiedPersonIntake({ mode, onMode, onApply, disabled }) {
             <Icon name={busy ? 'loader' : 'idcard'} style={{ width: 28, height: 28, color: 'var(--muted-2)' }} />
             <div className="uf-drop-t">{busy ? 'Распознаём документ…' : (fileName || 'Перетащите скан паспорта или ID-карты')}</div>
             <div style={{ margin: '10px 0' }}>
-              <Button variant="secondary" size="sm" disabled={busy}
-                onClick={(event) => { event.stopPropagation(); pick(); }}>Выбрать файл</Button>
+              <Button variant="secondary" size="sm" disabled={busy || disabled}
+                onClick={(event) => { event.stopPropagation(); pick(); }}>Выбрать файл</Button><Button variant="ghost" size="sm" disabled={busy || disabled} onClick={event=>{event.stopPropagation();cameraRef.current?.click();}}>Сделать фото</Button>
             </div>
-            <div className="uf-drop-s">JPG, PNG, PDF · до 25 МБ · данные подставятся в анкету ниже</div>
+            <div className="uf-drop-s">JPG, PNG, PDF · до 25 МБ · можно вставить изображение из буфера</div>
           </div>
           <input ref={fileRef} type="file" hidden accept="image/jpeg,image/png,application/pdf"
             onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; recognize(file); }} />
+          <input ref={cameraRef} type="file" hidden accept="image/*" capture="environment" onChange={event=>{const file=event.target.files?.[0];event.target.value='';recognize(file);}} />
           {result && (
             <div className={'uf-ocr-ok' + (result.status === 'recognized' ? '' : ' is-partial')}>
               <Icon name={result.status === 'recognized' ? 'checkCircle' : 'alertCircle'}
@@ -258,31 +269,39 @@ function UnifiedPersonIntake({ mode, onMode, onApply, disabled }) {
   );
 }
 
-function UnifiedPersonFields({ value, onChange, errors = {}, departments = [], showRole = false, showStatus = true, showDocuments = false, onManageDocs, intake = null, compact = false, showLatin = false, latinRequired = false, showLoyalty = false, bookingDocumentRequired = false }) {
+function PersonFormSection({title,children,defaultOpen=false,hasError=false}) {
+  const ref=useRef(null);
+  useEffect(()=>{if(hasError && ref.current)ref.current.open=true;},[hasError]);
+  return <details className="uf-person-section" ref={ref} open={defaultOpen}><summary>{title}</summary><div>{children}</div></details>;
+}
+
+function UnifiedPersonFields({ value, onChange, errors = {}, departments = [], showRole = false, showStatus = true, showDocuments = false, onManageDocs, onEditDoc, intake = null, compact = false, showLatin = false, latinRequired = false, showLoyalty = false, bookingDocumentRequired = false }) {
   const p = value;
-  const set = (k, v) => onChange({ ...p, [k]: v });
+  const set = (k, v) => onChange({ ...p, [k]: v,ocrReview:(p.ocrReview || []).filter(key=>key!==k) });
+  const review=key=>p.ocrReview?.includes(key)?'Проверьте распознанное значение':undefined;
   const isEmp = p.kind === 'employee';
   return (
     <>
       {intake}
-      <div className="uf-person-section-head"><PanelSub style={{ marginTop: 0 }}>Личные данные</PanelSub>{showLatin && <Button variant="secondary" size="sm" title="Заполним пустые поля. Проверьте написание по документу гостя." onClick={() => onChange({ ...p, latLast: p.latLast || translit(p.lastName), latFirst: p.latFirst || translit(p.firstName), latMiddle: p.latMiddle || translit(p.middleName) })}>Заполнить латиницу</Button>}</div>
+      <PersonFormSection title="Основные данные" defaultOpen hasError={Object.keys(errors).length>0}><div className="uf-person-section-head"><PanelSub style={{ marginTop: 0 }}>Личные данные</PanelSub>{showLatin && <Button variant="secondary" size="sm" title="Заполним пустые поля. Проверьте написание по документу гостя." onClick={() => onChange({ ...p, latLast: p.latLast || translit(p.lastName), latFirst: p.latFirst || translit(p.firstName), latMiddle: p.latMiddle || translit(p.middleName) })}>Заполнить латиницу</Button>}</div>
       <div className="form-grid">
-        <Field label="Фамилия" required error={errors.lastName || errors.name}><Input value={p.lastName} onChange={(e) => set('lastName', e.target.value)} placeholder="Иванов" error={errors.lastName || errors.name} /></Field>
-        <Field label="Имя" required error={errors.firstName}><Input value={p.firstName} onChange={(e) => set('firstName', e.target.value)} placeholder="Иван" error={errors.firstName} /></Field>
+        <Field label="Фамилия" hint={review('lastName')} required error={errors.lastName || errors.name}><Input value={p.lastName} onChange={(e) => set('lastName', e.target.value)} placeholder="Иванов" error={errors.lastName || errors.name} /></Field>
+        <Field label="Имя" hint={review('firstName')} required error={errors.firstName}><Input value={p.firstName} onChange={(e) => set('firstName', e.target.value)} placeholder="Иван" error={errors.firstName} /></Field>
         <Field label="Отчество"><Input value={p.middleName} onChange={(e) => set('middleName', e.target.value)} placeholder="Иванович" /></Field>
         {showLatin && <>
           <Field label="Фамилия латиницей" required={latinRequired} error={errors.latLast}><Input value={p.latLast || ''} onChange={(e) => set('latLast', e.target.value)} placeholder="IVANOV" /></Field>
           <Field label="Имя латиницей" required={latinRequired} error={errors.latFirst}><Input value={p.latFirst || ''} onChange={(e) => set('latFirst', e.target.value)} placeholder="IVAN" /></Field>
         </>}
-        <UFDateField label="Дата рождения" required={compact} error={errors.dob} value={p.dob || null} onChange={(v) => set('dob', v)} placeholder="дд.мм.гггг" />
-        <Field label="Пол" required={compact} error={errors.gender}><Select placeholder="Не указан" options={UF_GENDER} value={p.gender} onChange={(e) => set('gender', e.target.value)} /></Field>
-        <Field label="Гражданство" required={compact} error={errors.citizenship}><CountryField valueFormat="name" placeholder="Выберите гражданство" title="Гражданство" value={p.citizenship} error={errors.citizenship} onChange={(value) => set('citizenship', value)} /></Field>
+        <UFDateField inline label="Дата рождения" hint={review('dob')} required={compact} error={errors.dob} value={p.dob || null} onChange={(v) => set('dob', v)} placeholder="дд.мм.гггг" />
+        <Field label="Пол" hint={review('gender')} required={compact} error={errors.gender}><Select placeholder="Не указан" options={UF_GENDER} value={p.gender} onChange={(e) => set('gender', e.target.value)} /></Field>
+        <Field label="Гражданство" hint={review('citizenship')} required={compact} error={errors.citizenship}><CountryField inline valueFormat="name" placeholder="Выберите гражданство" title="Гражданство" value={p.citizenship} error={errors.citizenship} onChange={(value) => set('citizenship', value)} /></Field>
         {showRole && <Field label="Категория в поездке"><Select options={UF_PAX_ROLES} value={p.role} onChange={(e) => set('role', e.target.value)} /></Field>}
       </div>
 
+      </PersonFormSection>
       {isEmp && (
         <>
-          <PanelSub>Место в компании</PanelSub>
+          <PersonFormSection title="Организация и подразделение" defaultOpen><PanelSub>Место в компании</PanelSub>
           <div className="form-grid">
             <Field label="Подразделение">
               <Select placeholder={departments.length ? 'Выберите подразделение' : '— нет подразделений'}
@@ -297,21 +316,21 @@ function UnifiedPersonFields({ value, onChange, errors = {}, departments = [], s
               <div className="uf-toggle-s">Сотрудник подчиняется правилам подбора и лимитам компании</div>
             </div>
             <Toggle on={p.inPolicy} onChange={(v) => set('inPolicy', v)} />
-          </label>
+          </label></PersonFormSection>
         </>
       )}
 
       {(!compact || bookingDocumentRequired) && <>
-      <PanelSub>Документ</PanelSub>
+      <PersonFormSection title="Документы" hasError={!!errors.docNo}><PanelSub>Основной документ</PanelSub>
       <div className="form-grid">
         <Field label="Тип документа"><Select options={UF_DOC_TYPES} value={p.docType} onChange={(e) => set('docType', e.target.value)} /></Field>
         <Field label="Номер документа" required={bookingDocumentRequired} error={errors.docNo}><Input value={p.docNo} onChange={(e) => set('docNo', e.target.value)} placeholder="AC 1234567" leadIcon="idcard" /></Field>
-        <UFDateField label="Срок действия" error={errors.docExpiry} value={p.docExpiry || null} onChange={(v) => set('docExpiry', v)} placeholder="дд.мм.гггг" />
+        <UFDateField inline label="Срок действия" error={errors.docExpiry} value={p.docExpiry || null} onChange={(v) => set('docExpiry', v)} placeholder="дд.мм.гггг" />
       </div>
 
-      </>}
+      </PersonFormSection></>}
       {!compact && <>
-      <PanelSub>Контакты</PanelSub>
+      <PersonFormSection title="Контактные данные" hasError={!!errors.email}><PanelSub>Контакты</PanelSub>
       <div className="form-grid">
         <Field label="Основной телефон"><Input value={p.phone} onChange={(e) => set('phone', e.target.value)} placeholder="+996 (___) __-__-__" leadIcon="phone" /></Field>
         <Field label="Дополнительный телефон"><Input value={p.phone2} onChange={(e) => set('phone2', e.target.value)} placeholder="+996 (___) __-__-__" leadIcon="phone" /></Field>
@@ -320,36 +339,38 @@ function UnifiedPersonFields({ value, onChange, errors = {}, departments = [], s
         {showStatus && !isEmp && <Field label="Статус клиента"><Select options={UF_CLIENT_STATUSES} value={p.status} onChange={(e) => set('status', e.target.value)} /></Field>}
       </div>
 
+      </PersonFormSection>
       {showDocuments && (
         <>
-          <PanelSub>Документы персоны</PanelSub>
+          <PersonFormSection title={`Документы пассажира · ${(p.documents || []).filter(doc=>doc.status!=='archived').length}`}><PanelSub>Документы персоны</PanelSub>
           <div className="uf-doclist">
             {(p.documents || []).length === 0 && <div className="uf-doclist-empty">Документов пока нет</div>}
-            {(p.documents || []).map((doc, i) => (
+            {(p.documents || []).map((doc, i) => doc.status==='archived'?null:(
               <div key={i} className="uf-doc-row">
                 <span className="uf-doc-ic"><Icon name="idcard" /></span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div className="uf-doc-t">{doc.docType || 'Документ'} · {doc.docNo || '—'}</div>
                   <div className="uf-doc-s">{doc.citizenship || '—'}{doc.docExpiry ? ' · до ' + doc.docExpiry : ''}</div>
                 </div>
-                <button type="button" className="btn btn-ghost btn-icon btn-sm" title="Удалить документ"
-                  onClick={() => set('documents', p.documents.filter((_, x) => x !== i))}><Icon name="trash" /></button>
+                <Button variant="ghost" size="sm" icon="edit" aria-label={`Изменить документ ${doc.docType}`} onClick={()=>onEditDoc?.(doc,i)} /><button type="button" className="btn btn-ghost btn-icon btn-sm" title={doc.id ? "В архив" : "Убрать документ"}
+                  onClick={() => set('documents', doc.id ? p.documents.map((item,x)=>x===i?{...item,status:'archived',_changed:true}:item) : p.documents.filter((_, x) => x !== i))}><Icon name="trash" /></button>
               </div>
             ))}
           </div>
-          <button type="button" className="oce-add" onClick={onManageDocs}><Icon name="plus" style={{ width: 16, height: 16 }} />Добавить документ</button>
+          <button type="button" className="oce-add" onClick={onManageDocs}><Icon name="plus" style={{ width: 16, height: 16 }} />Добавить документ</button></PersonFormSection>
         </>
       )}
 
-      {showLoyalty && <><PanelSub>Бонусные карты</PanelSub><div className="uf-doclist">{(p.loyaltyCards || []).map((card,index) => <div className="form-grid" key={card.id || index}><Field label="Программа"><LoyaltyProgramField disabled={!!card.id} value={card.provider || ''} programType={card.program_type || 'airline'} onChange={program => set('loyaltyCards',p.loyaltyCards.map((row,i)=>i===index?{...row,provider:program.name,program_type:program.program_type}:row))} /></Field><Field label="Номер карты"><Input disabled={!!card.id} value={card.number || ''} maxLength={64} onChange={e => set('loyaltyCards',p.loyaltyCards.map((row,i)=>i===index?{...row,number:e.target.value}:row))} /></Field><Button variant="secondary" size="sm" onClick={() => set('loyaltyCards',p.loyaltyCards.filter((_,i)=>i!==index))}>Убрать из формы</Button></div>)}<Button variant="secondary" size="sm" icon="plus" onClick={() => set('loyaltyCards',[...(p.loyaltyCards || []),{provider:'',number:'',program_type:'airline'}])}>Добавить бонусную карту</Button></div></>}
-      <PanelSub>Дополнительно <span style={{ textTransform: 'none', fontWeight: 400, color: 'var(--faint)' }}>(необязательно)</span></PanelSub>
-      <textarea className="input" rows={3} placeholder="Комментарий" value={p.comment} onChange={(e) => set('comment', e.target.value)} style={{ resize: 'vertical', width: '100%' }} />
+      {showLoyalty && <PersonFormSection title={`Бонусные программы · ${(p.loyaltyCards || []).filter(card=>card.status!=='archived').length}`}><PanelSub>Бонусные карты</PanelSub><div className="uf-doclist">{(p.loyaltyCards || []).map((card,index) => card.status==='archived'?null:<div className="form-grid" key={card.id || index}><Field label="Программа"><LoyaltyProgramField inline value={card.provider || ''} programType={card.program_type || 'airline'} onChange={program => set('loyaltyCards',p.loyaltyCards.map((row,i)=>i===index?{...row,provider:program.name,program_type:program.program_type,_changed:true}:row))} /></Field><Field label="Номер карты"><Input value={card.number || ''} maxLength={64} onChange={e => set('loyaltyCards',p.loyaltyCards.map((row,i)=>i===index?{...row,number:e.target.value,_changed:true}:row))} /></Field><Field label="Уровень"><Input value={card.metadata?.level || ''} onChange={e=>set('loyaltyCards',p.loyaltyCards.map((row,i)=>i===index?{...row,_changed:true,metadata:{...row.metadata,level:e.target.value}}:row))} /></Field><Button variant="secondary" size="sm" onClick={() => set('loyaltyCards',card.id?p.loyaltyCards.map((row,i)=>i===index?{...row,status:'archived',_changed:true}:row):p.loyaltyCards.filter((_,i)=>i!==index))}>{card.id?'В архив':'Убрать из формы'}</Button></div>)}<Button variant="secondary" size="sm" icon="plus" onClick={() => set('loyaltyCards',[...(p.loyaltyCards || []),{provider:'',number:'',program_type:'airline'}])}>Добавить бонусную карту</Button></div></PersonFormSection>}
+      <PersonFormSection title="Travel-предпочтения"><p className="people-picker-hint">Пожелания учитываются при подборе, но не заменяют ограничения компании.</p><div className="form-grid">{[['airlines','Авиакомпании'],['seat','Место: окно / проход'],['baggage','Багаж'],['meal','Питание'],['cabin','Класс обслуживания'],['hotels','Отели'],['rail','ЖД'],['notes','Дополнительные пожелания']].map(([key,label])=><Field key={key} label={label}><Input maxLength={2000} value={p.travelPreferences?.[key] || ''} onChange={e=>set('travelPreferences',{...p.travelPreferences,[key]:e.target.value})} /></Field>)}</div></PersonFormSection>
+      <PersonFormSection title="Примечание"><PanelSub>Дополнительно <span style={{ textTransform: 'none', fontWeight: 400, color: 'var(--faint)' }}>(необязательно)</span></PanelSub>
+      <textarea className="input" rows={3} placeholder="Комментарий" value={p.comment} onChange={(e) => set('comment', e.target.value)} style={{ resize: 'vertical', width: '100%' }} /></PersonFormSection>
       </>}
     </>
   );
 }
 
-function UnifiedPersonDrawer({ open, kind = 'person', mode = 'create', initial, company, departments = [], showRole = false, showLoyalty = false, title, children, onClose, onSave, showDraftNotice, validate }) {
+function UnifiedPersonDrawer({ open, width = 'min(600px,100vw)', kind = 'person', mode = 'create', initial, company, departments = [], showRole = false, showLoyalty = false, title, children, onClose, onSave, showDraftNotice, validate, onExistingPerson, externallyDirty = false }) {
   const toast = useToast();
   const submitting = useRef(false);
   const [saving, setSaving] = useState(false);
@@ -357,7 +378,12 @@ function UnifiedPersonDrawer({ open, kind = 'person', mode = 'create', initial, 
   const draft = useDraftControls(`Person/${kind}/${initial?.id || initial?.serverId || 'new'}/${(typeof company === 'string' ? company : company?.id || company?.name) || ''}`);
   const [p, setP] = useDraftState(`Person/${kind}/${initial?.id || initial?.serverId || 'new'}/${(typeof company === 'string' ? company : company?.id || company?.name) || ''}`, "p", ufBlankPerson(kind));
   const [errs, setErrs] = useState({});
+  const [editingDoc,setEditingDoc]=useState(null);
+  const [conflicts,setConflicts]=useState([]),[ocrCandidates,setOcrCandidates]=useState([]);
+  const [closeConfirm,setCloseConfirm]=useState(false);
+  const changed=useRef(false), inlineDoc=useRef(null);
   const [docFor, setDocFor] = useDraftState(`Person/${kind}/${initial?.id || initial?.serverId || 'new'}/${(typeof company === 'string' ? company : company?.id || company?.name) || ''}`, "docFor", false);
+  useEffect(()=>{if(docFor)inlineDoc.current?.scrollIntoView?.({block:'nearest',behavior:'smooth'});},[docFor]);
   // Новая карточка по умолчанию предлагает распознавание документа: это
   // альтернатива ручному вводу, а не действие в конце анкеты. При
   // редактировании данные уже есть — там сразу ручной режим.
@@ -375,7 +401,7 @@ function UnifiedPersonDrawer({ open, kind = 'person', mode = 'create', initial, 
     Promise.all([clientsApi.personDocuments(personId,controller.signal),clientsApi.personLoyaltyCards(personId,controller.signal)]).then(([documents,cards]) => {
       if(controller.signal.aborted)return;
       const list=value=>Array.isArray(value)?value:value?.results || [];
-      setP(current=>({...current,documents:[...list(documents).map(doc=>({...doc,docType:UF_INTAKE_DOC_LABELS[doc.type] || doc.type,docNo:doc.number_masked || doc.number || '',docExpiry:doc.expires_at || ''})),...(current.documents || []).filter(doc=>!doc.id)],loyaltyCards:[...list(cards),...(current.loyaltyCards || []).filter(card=>!card.id)]}));
+      setP(current=>({...current,documents:ufMergePersonRecords(list(documents).map(doc=>({...doc,docType:UF_INTAKE_DOC_LABELS[doc.type] || doc.type,docNo:doc.number_masked || doc.number || '',docExpiry:doc.expires_at || ''})),current.documents),loyaltyCards:ufMergePersonRecords(list(cards),current.loyaltyCards)}));
     }).catch(error=>{if(!controller.signal.aborted)toast(error.message || 'Не удалось загрузить документы и бонусные карты','err');});
     return()=>controller.abort();
   },[open,personId]);
@@ -396,24 +422,25 @@ function UnifiedPersonDrawer({ open, kind = 'person', mode = 'create', initial, 
   const sub = company ? ('Компания: ' + (company.name || company)) : (kind === 'employee' ? 'Сотрудник компании' : 'Единая карточка физического лица');
   return (
     <>
-      <Drawer open={open} showDraftNotice={showDraftNotice} onClose={saving ? undefined : onClose} title={heading} sub={sub} width="min(960px,96vw)"
+      <Drawer open={open} showDraftNotice={showDraftNotice} onClose={saving ? undefined : ()=>(changed.current || externallyDirty)?setCloseConfirm(true):onClose()} title={heading} sub={sub} width={width}
         footer={<>
-          <Button variant="secondary" disabled={saving} onClick={onClose}>Отмена</Button>
+          <Button variant="secondary" disabled={saving} onClick={()=>(changed.current || externallyDirty)?setCloseConfirm(true):onClose()}>Отмена</Button>
           <div style={{ flex: 1 }} />
           <Button icon="check" disabled={saving} onClick={submit}>{mode === 'edit' ? 'Сохранить изменения' : 'Сохранить'}</Button>
         </>}>
-        <UnifiedPersonFields value={p} onChange={setP} errors={errs} departments={departments}
-          showRole={showRole} showLoyalty={showLoyalty} showLatin showDocuments onManageDocs={() => setDocFor(true)}
+        <UnifiedPersonFields value={p} onChange={next=>{changed.current=true;setP(next);}} errors={errs} departments={departments}
+          showRole={showRole} showLoyalty={showLoyalty} showLatin showDocuments onManageDocs={() => {setEditingDoc({...ufBlankDoc({citizenship:p.citizenship}),_index:-1});setDocFor(true);}} onEditDoc={(doc,index)=>{setEditingDoc({...doc,_index:index});setDocFor(true);}}
           intake={<UnifiedPersonIntake mode={intakeMode} onMode={setIntakeMode}
             onApply={(fields, meta) => {
-              setP((current) => ufApplyRecognizedFields(current, { ...fields, file_name: meta?.file_name || '' }));
+              setOcrCandidates((meta?.candidates || []).filter(row=>String(row.id)!==String(personId)));changed.current=true;setP((current) => {const candidates=ufApplyRecognizedFields({...ufBlankPerson(kind),citizenship:''},fields);setConflicts(['lastName','firstName','middleName','dob','gender','citizenship','latLast','latFirst'].filter(key=>current[key]&&candidates[key]&&current[key]!==candidates[key]).map(key=>({key,old:current[key],next:candidates[key]})));return {...ufApplyRecognizedFields(current, { ...fields, file_name: meta?.file_name || '' }),ocrReview:meta?.status==='recognized'?[]:['lastName','firstName','dob','gender','citizenship']};});
               setErrs({});
             }} />} />
+        {ocrCandidates.length>0&&<section className="people-picker-error" role="alert"><strong>Документ может относиться к существующему пассажиру</strong><p>Проверьте совпадение перед созданием новой карточки.</p>{ocrCandidates.map(person=><div key={person.id}><span>{person.full_name} · {person.birth_date}</span>{onExistingPerson&&<Button variant="secondary" onClick={()=>onExistingPerson(person)}>Использовать карточку</Button>}</div>)}</section>}
+        {conflicts.length>0&&<section className="people-picker-error"><strong>Распознанные данные отличаются от карточки</strong><p>Сохранённые значения не заменены. Примените только проверенные изменения.</p>{conflicts.map(item=><div key={item.key} className="uf-ocr-conflict"><span>{item.old} → {item.next}</span><Button size="sm" variant="secondary" onClick={()=>{setP(current=>({...current,[item.key]:item.next}));setConflicts(old=>old.filter(row=>row.key!==item.key));}}>Применить значение</Button></div>)}</section>}
+        {docFor&&editingDoc&&<section ref={inlineDoc} className="uf-inline-document" aria-label="Редактирование документа"><h3>{editingDoc._index<0?'Новый документ':'Данные документа'}</h3><div className="form-grid"><Field label="Тип документа"><Select options={UF_DOC_TYPES} value={editingDoc.docType} onChange={e=>setEditingDoc(current=>({...current,docType:e.target.value,type:Object.entries(UF_INTAKE_DOC_LABELS).find(([,label])=>label===e.target.value)?.[0] || 'other'}))} /></Field><Field label="Номер документа"><Input value={editingDoc.docNo} onChange={e=>setEditingDoc(current=>({...current,docNo:e.target.value,_numberChanged:true}))} /></Field><UFDateField inline label="Срок действия" value={editingDoc.docExpiry || null} onChange={value=>setEditingDoc(current=>({...current,docExpiry:value}))} /><Field label="Примечание"><Input value={editingDoc.comment || editingDoc.notes || ''} onChange={e=>setEditingDoc(current=>({...current,comment:e.target.value}))} /></Field></div><div className="uf-inline-actions"><Button variant="secondary" onClick={()=>setDocFor(false)}>Отменить правку документа</Button><Button onClick={()=>{if(!editingDoc.docNo?.trim()){toast('Укажите номер документа','err');return;}const {_index,...doc}=editingDoc;changed.current=true;setP(current=>({...current,documents:_index<0?[...(current.documents || []),doc]:current.documents.map((row,i)=>i===_index?{...doc,_changed:true}:row)}));setDocFor(false);}}>Готово</Button></div>{editingDoc.id&&<Button variant="ghost" size="sm" onClick={()=>{const {id,_index,_changed,...copy}=editingDoc;setEditingDoc({...copy,_index:-1});}}>Сохранить как новый документ</Button>}<p className="people-picker-hint">Документ сохранится вместе с карточкой пассажира. Документы, уже использованные в заказах, не перезаписываются: добавьте новый документ и при необходимости архивируйте старый.</p></section>}
         {children}
-      </Drawer>
-      <UnifiedDocumentDrawer open={docFor} person={{ name: ufFullName(p), citizenship: p.citizenship }}
-        onClose={() => setDocFor(false)}
-        onSave={(doc) => { setP((cur) => ({ ...cur, documents: [...(cur.documents || []), doc] })); setDocFor(false); toast('Документ добавлен', 'ok'); }} />
+      </Drawer><ConfirmDialog open={closeConfirm} title="Закрыть карточку?" message="Изменения ещё не записаны в CRM. Они останутся в черновике формы; текущий подбор и выбранные пассажиры сохранятся." confirmLabel="Закрыть с черновиком" confirmVariant="secondary" onCancel={()=>setCloseConfirm(false)} onConfirm={()=>{setCloseConfirm(false);onClose();}} />
+
     </>
   );
 }

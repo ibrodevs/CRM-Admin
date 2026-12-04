@@ -26,7 +26,7 @@ test('document recognition is offered as an alternative at the top of the form',
   assert.match(forms, /Заполнить по документу/);
   assert.match(forms, /Заполнить вручную/);
   // Блок стоит первым в анкете, а не в конце.
-  assert.match(forms, /return \(\n    <>\n      \{intake\}\n      <div className="uf-person-section-head"><PanelSub/);
+  assert.match(forms, /return \(\n    <>\n      \{intake\}\n      <PersonFormSection[^\n]+><div className="uf-person-section-head"><PanelSub/);
   // Для новой карточки распознавание предлагается сразу.
   assert.match(forms, /const \[intakeMode, setIntakeMode\] = useDraftState\([^\n]+mode === 'edit' \? 'manual' : 'ocr'\)/);
   assert.match(styles, /\.uf-intake \{/);
@@ -65,7 +65,8 @@ test('recognized fields fill the card without overwriting operator input', () =>
   assert.equal(filled.gender, 'Женский');
   assert.equal(filled.docNo, 'L898902C3');
   assert.equal(filled.docExpiry, '15.04.2032');
-  assert.equal(filled.citizenship, 'Германия');
+  assert.equal(filled.citizenship, 'Кыргызстан');
+  assert.equal(filled.documents[0].citizenship, 'Германия');
   // Документ попадает в список документов персоны одной строкой.
   assert.equal(filled.documents.length, 1);
   assert.equal(filled.documents[0].docNo, 'L898902C3');

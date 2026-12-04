@@ -294,7 +294,7 @@ export function WorkspaceProvider({ children }) {
       short_name: draft.short_name || draft.shortName || draft.name,
       status: draft.status_code || 'active',
       tax_id: draft.tax_id || draft.inn || '',
-      okpo: draft.okpo || '',
+      okpo: draft.okpo || '', kpp:draft.kpp || '',ogrn:draft.ogrn || '', type:draft.type || '',
       legal_address: draft.legal_address || draft.addr || '',
       phone: draft.phone || '',
       email: draft.email || '',
