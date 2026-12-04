@@ -82,7 +82,7 @@ test('Amadeus FRxCAT rules from the reported Moscow–Istanbul business quote po
     {title:'FR1CAT33',content:'VALID FOR INFANT WITHOUT A SEAT. OTHER CONDITIONS APPLY TO ADULTS'}];
   const source={fare:{booking_class:'U'},itinerary:{segments:[{origin:'DME',destination:'IST',baggage:'1PC'}]},fare_rules:{respond:{remarkGroups:{remarkGroup:[{segment:{locationBegin:{code:'MOW'},locationEnd:{code:'IST'},travelDate:'2026-12-07'},remarks:{remark:remarks}}]}}}};
   const details=freeFlightFareDetails({backendOffer:source});
-  assert.equal(condition(details,'Ручная кладь').v,'15 кг · по правилам');
+  assert.equal(condition(details,'Ручная кладь').v,'До 15 кг');
   assert.equal(condition(details,'Багаж').v,'1 место');
   assert.equal(condition(details,'Возврат').v,'По условиям тарифа');
   assert.equal(condition(details,'Обмен').v,'По условиям тарифа');
@@ -91,8 +91,18 @@ test('Amadeus FRxCAT rules from the reported Moscow–Istanbul business quote po
   assert.match(condition(details,'Возврат').details[0].text,/NONREFUNDABLE/);
   assert.equal(condition(details,'Возврат').tone,'unknown','conditional text is not treated as a universal prohibition');
   remarks[0].content='NOT INCLUDED-\n -CABIN BAGGAGE UP TO 15 KG';
-  assert.equal(condition(freeFlightFareDetails({backendOffer:source}),'Ручная кладь').v,'По условиям тарифа');
+  assert.equal(condition(freeFlightFareDetails({backendOffer:source}),'Ручная кладь').v,'Норма в кг не указана');
   remarks[0].content='INCLUDED-\n -CABIN BAGGAGE UP TO 15 KG';
   source.fare_rules.respond.remarkGroups.remarkGroup.push({segment:{locationBegin:{code:'IST'},locationEnd:{code:'VKO'}},remarks:{remark:[{title:'FR2CAT0',content:'INCLUDED-\n -CABIN BAGGAGE UP TO 8 KG'}]}});
-  assert.equal(condition(freeFlightFareDetails({backendOffer:source}),'Ручная кладь').v,'По условиям тарифа','conflicting segment allowances must not collapse into a single weight');
+  assert.equal(condition(freeFlightFareDetails({backendOffer:source}),'Ручная кладь').v,'По сегментам','conflicting segment allowances must not collapse into a single weight');
+  assert.deepEqual(condition(freeFlightFareDetails({backendOffer:source}),'Ручная кладь').segments.map(s=>s.v),['До 15 кг','До 8 кг']);
+});
+
+test('known allowances never mask missing routes or contradictory text for one route',()=>{
+ const make=(code,text)=>({segment:{locationBegin:{code},locationEnd:{code:'IST'}},remarks:{remark:[{title:'FR1CAT0',content:text}]}});
+ const source={fare_rules:{respond:{remarkGroups:{remarkGroup:[make('DME','INCLUDED-\n CABIN BAGGAGE UP TO 8 KG'),make('VKO','No cabin allowance specified')]}}}};
+ const row=()=>condition(freeFlightFareDetails({backendOffer:source}),'Ручная кладь');
+ assert.equal(row().v,'По сегментам');assert.deepEqual(row().segments.map(s=>s.v),['До 8 кг','Норма не передана']);
+ source.fare_rules.respond.remarkGroups.remarkGroup=[make('DME','INCLUDED-\n CABIN BAGGAGE UP TO 8 KG\n HAND BAGGAGE UP TO 10 KG')];
+ assert.equal(row().v,'Норма в кг не указана');
 });

@@ -14,15 +14,17 @@ test('hotel catalogue stays compact until requested, keeps real rooms/photos/exp
  const mod=load('../src/modules/services/hotels/HotelContent.jsx',n=>n==='react'?react:n.includes('servicesApi')?{servicesApi:{hotelContent:async()=>{calls++;return data;}}}:n.endsWith('.jsx')?new Proxy({},{get:(_,k)=>String(k)}):n.includes('client.js')?{}:n.includes('documents/api')?{}:undefined);
  const render=()=>{cursor=0;return mod.HotelContent({offerId:'offer-1'});};
  let tree=render();effects.splice(0).forEach(fn=>fn());
- assert.equal(calls,0);assert.equal(nodes(tree).find(n=>n.type==='button').props['aria-expanded'],false);
+ assert.equal(calls,0);assert.equal(nodes(tree).find(n=>n.props.className==='hotel-catalog-trigger').props['aria-expanded'],false);
  assert.equal(nodes(tree).filter(n=>n.type==='article').length,0);
- nodes(tree).find(n=>n.type==='button').props.onClick();tree=render();effects.splice(0).forEach(fn=>fn());await new Promise(setImmediate);tree=render();
- assert.equal(calls,1);assert.equal(nodes(tree).filter(n=>n.type==='article').length,2);
+ nodes(tree).find(n=>n.props.className==='hotel-catalog-trigger').props.onClick();tree=render();effects.splice(0).forEach(fn=>fn());await new Promise(setImmediate);tree=render();
+ assert.equal(calls,1);assert.equal(nodes(tree).filter(n=>n.props.className==='hotel-catalog-room-detail').length,0,'empty categories never create empty cards');
+ assert.equal(nodes(tree).find(n=>n.type==='Drawer').props.open,true);
+ assert.ok(nodes(tree).some(n=>n.props.children==='Эконом'));assert.ok(nodes(tree).some(n=>n.props.children==='Стандарт'));
  assert.equal(nodes(tree).filter(n=>n.props.children==='Фотографии не предоставлены поставщиком.').length,1);
  assert.ok(!nodes(tree).some(n=>n.props.children==='Repeated hotel name'||n.props.children==='Repeated address'));
  assert.ok(nodes(tree).some(n=>n.props.children==='Скачать CSV'));
  assert.equal(mod.hotelCatalogText('<p>Test&amp;nbsp;hotel</p>'),'Test hotel');
- nodes(tree).find(n=>n.type==='button').props.onClick();tree=render();assert.equal(nodes(tree).filter(n=>n.type==='article').length,0);
+ nodes(tree).find(n=>n.type==='Drawer').props.onClose();tree=render();assert.equal(nodes(tree).find(n=>n.type==='Drawer').props.open,false);
 });
 
 test('service root and category breadcrumbs preserve real destinations and semantic keyboard buttons',()=>{

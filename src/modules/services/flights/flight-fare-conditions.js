@@ -9,6 +9,19 @@ const fields = [
   { k: 'Обмен', icon: 'swap', keys: ['changeable', 'exchangeable'], yes: 'Разрешён', no: 'Не разрешён' },
 ];
 
+// Only clear included allowances may become short numeric labels. Keep
+// conditional clauses and conflicting routes available as source text.
+function ruleAllowances(sections) {
+  return sections.flatMap(section => {
+    const normalized = section.text.replace(/\u00a0/g, ' ');
+    const included = normalized.split(/(?:^|\n)\s*INCLUDED\s*[-:]/i)[1]?.split(/(?:^|\n)\s*(?:AT\s+CHARGE|NOT\s+INCLUDED|EXCLUDED)\s*[-:]/i)[0];
+    const dedicated = /^(?:ручн.*клад|hand baggage|cabin baggage|carry.on)/i.test(section.title) && !/(?:\bIF\b|EXCEPT|NOT INCLUDED|NOT PROVIDED|если|не предусмотр|не включ)/i.test(normalized);
+    const text = included || (dedicated ? normalized : '');
+    const matches = [...text.matchAll(/(?:(?:CABIN|HAND)\s+(?:BAGGAGE|LUGGAGE)|CARRY[ -]?ON|РУЧН[А-ЯЁ]*\s+КЛАД[А-ЯЁ]*)[^.\n]{0,50}?(\d+(?:[.,]\d+)?)\s*(?:KGS?|КГ)(?![A-ZА-ЯЁ])/gi)];
+    return matches.map(match => ({weight:Number(match[1].replace(',', '.')),route:section.route || ''})).filter(item => item.weight > 0 && item.weight < 100);
+  });
+}
+
 // Search providers may supply allowances per segment rather than in the fare.
 // Keep unknown conditions distinct from an explicit prohibition.
 export function flightFareConditions(source = {}) {
@@ -36,13 +49,26 @@ export function flightFareConditions(source = {}) {
     });
     const same = values.every(value => value.v === values[0].v && value.tone === values[0].tone);
     const details = sections.filter(section => topics[field.k].test(section.title) || (field.k === 'Ручная кладь' && topics[field.k].test(section.text)));
-    // Only an explicit, consistent allowance is suitable for a short label.
-    // Conditional refund/change clauses remain linked, never inferred booleans.
-    const ruleWeights = field.k === 'Ручная кладь' ? details.flatMap(section => { const included = section.text.split(/(?:^|\n)\s*INCLUDED\s*[-:]/i)[1]?.split(/(?:^|\n)\s*(?:AT\s+CHARGE|NOT\s+INCLUDED|EXCLUDED)\s*[-:]/i)[0] || ''; return [...included.matchAll(/(?:CABIN|HAND)\s+BAGGAGE\s+(?:UP\s+TO|ALLOWANCE[:\s]*)\s*(\d+(?:[.,]\d+)?)\s*(KG|KGS|КГ)\b/gi)].map(match => Number(match[1].replace(',', '.'))); }) : [];
-    const fromRules = ruleWeights.length > 0 && ruleWeights.every(weight => weight === ruleWeights[0]);
+    const allowances = field.k === 'Ручная кладь' ? ruleAllowances(details) : [];
+    const routes = [...new Set(sections.map(section => section.route).filter(Boolean))];
+    const byRoute = new Map();
+    allowances.forEach(item => {const weights = byRoute.get(item.route) || new Set();weights.add(item.weight);byRoute.set(item.route,weights);});
+    const consistent = allowances.length > 0 && allowances.every(item => item.weight === allowances[0].weight);
     const unknown = values.every(value => value.tone === 'unknown');
-    // UPT clauses can vary by segment, time and passenger category. Link to the
-    // actual clauses instead of guessing a boolean or a fee from free text.
-    return { k: field.k, icon: field.icon, v: unknown && fromRules ? `${ruleWeights[0]} кг · по правилам` : unknown && details.length ? 'По условиям тарифа' : same ? values[0].v : 'По сегментам', tone: same ? values[0].tone : 'mixed', ...(same ? {} : { segments: values }), ...(details.length ? { details } : {}) };
+    const derived = unknown && consistent && (routes.length <= 1 || routes.every(route => byRoute.has(route)));
+    const segmentsFromRules = unknown && !derived && routes.length > 1 && allowances.length ? routes.map(route => {
+      const weights = byRoute.get(route);
+      return {route,v:weights?.size === 1 ? `До ${[...weights][0]} кг` : weights?.size ? 'Уточните по правилам' : 'Норма не передана',tone:weights?.size === 1 ? 'green' : 'unknown'};
+    }) : null;
+    const fallback = field.k === 'Ручная кладь' && details.length ? 'Норма в кг не указана' : details.length ? 'По условиям тарифа' : same ? values[0].v : 'По сегментам';
+    return { k:field.k, icon:field.icon,
+      v:derived ? `До ${allowances[0].weight} кг` : segmentsFromRules ? 'По сегментам' : unknown ? fallback : same ? values[0].v : 'По сегментам',
+      tone:derived ? 'green' : segmentsFromRules ? 'mixed' : same ? values[0].tone : 'mixed',
+      ...(derived || segmentsFromRules ? {sourceLabel:'Из правил поставщика'} : {}),
+      ...(segmentsFromRules ? {segments:segmentsFromRules} : same ? {} : {segments:values}),
+      ...(details.length ? {details} : {}),
+      ...(field.k === 'Багаж' && values.every(value => value.v === field.absent) ? {note:'Зарегистрированный багаж не включён. Ручная кладь учитывается отдельно.'} : {}),
+      ...(field.k === 'Ручная кладь' && unknown && !derived && !segmentsFromRules ? {note:details.length ? 'Правила получены, но однозначная норма ручной клади в кг в них не указана. Уточните её до бронирования.' : 'Поставщик не передал отдельную норму ручной клади.'} : {}),
+    };
   });
 }

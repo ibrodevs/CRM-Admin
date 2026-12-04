@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Icon } from '../../../shared/icons/index.jsx';
+import { Drawer } from '../../../shared/ui/Overlays.jsx';
 import { Button } from '../../../shared/ui/Button.jsx';
 import { servicesApi } from '../api/servicesApi.js';
 import { apiRequest } from '../../../shared/api/client.js';
@@ -43,33 +43,35 @@ export function HotelContent({ offerId, serviceId }) {
     setExporting(true); setError('');
     try {
       const blob = await servicesApi.hotelRoomsCsv({ offerId, serviceId });
-      saveHotelBlob(blob, `hotel-${data.hotel.id}-rooms.csv`);
+      saveHotelBlob(blob, `hotel-${data?.hotel?.id || serviceId || offerId}-rooms.csv`);
     } catch (err) { setError(err.message || 'Не удалось выгрузить номера'); }
     finally { setExporting(false); }
   };
-  const bodyId = `hotel-catalog-${serviceId || offerId}`;
-  return <section className="hotel-catalog" aria-label="Номерной фонд и фотографии">
-    <button type="button" className="hotel-catalog-toggle" aria-expanded={expanded} aria-controls={bodyId} onClick={() => setExpanded(value => !value)}>
-      <Icon name="building" /><span><strong>Номерной фонд и фотографии</strong><small>Справочная информация об отеле</small></span><span className="hotel-catalog-toggle-label">{expanded ? 'Скрыть' : 'Показать'}</span><Icon name={expanded ? 'chevUp' : 'chevDown'} />
-    </button>
-    {expanded && <div className="hotel-catalog-body" id={bodyId}>
-      {error && <div className="hotel-catalog-state" role="alert"><span>{error}</span><Button size="sm" variant="secondary" onClick={() => setRetry(n => n + 1)}>Повторить</Button></div>}
-      {!data && !error && <p role="status">Загружаем информацию гостиницы…</p>}
-      {data && <>
-        <div className="hotel-catalog-toolbar"><p>Описание категорий. Доступность и цены показаны ниже в результатах поиска.</p><Button size="sm" variant="secondary" icon="download" disabled={exporting} onClick={exportRooms}>{exporting ? 'Выгрузка…' : 'Скачать CSV'}</Button></div>
-        {data.hotel?.description && <p className="hotel-catalog-description">{hotelCatalogText(data.hotel.description)}</p>}
-        <Gallery photos={data.hotel?.photos} label={data.hotel?.name || 'Отель'} />
-        {!data.hotel?.photos?.length && !(data.rooms || []).some(room => room.photos?.length) && <p className="hotel-catalog-note">Фотографии не предоставлены поставщиком.</p>}
-        {!(data.rooms || []).length && <p className="hotel-catalog-note">Каталог номеров не предоставлен поставщиком.</p>}
-        <div className="hotel-catalog-rooms">{(data.rooms || []).map(room => <article key={room.id}>
-          <h4>{room.name || 'Категория номера'}{(data.selected_room_ids || []).includes(room.id) && <small> · Выбранный тариф</small>}</h4>
-          {room.description && <p>{hotelCatalogText(room.description)}</p>}
-          {!!room.amenities?.length && <p className="hotel-catalog-note">{room.amenities.join(' · ')}</p>}
-          <Gallery photos={room.photos} label={room.name} />
-        </article>)}</div>
-      </>}
-    </div>}
-  </section>;
+  const rooms = data?.rooms || [];
+  const detailedRooms = rooms.filter(room => hotelCatalogText(room.description) || room.photos?.length || room.amenities?.length);
+  return <div className="hotel-catalog-entry">
+    <Button type="button" size="sm" variant="secondary" className="hotel-catalog-trigger" icon="building" iconRight="chevRight" aria-haspopup="dialog" aria-expanded={expanded} onClick={() => setExpanded(true)}>Номера и фото</Button>
+    <Drawer open={expanded} onClose={() => setExpanded(false)} title="Об отеле и номерах" sub={data?.hotel?.name} width="min(640px,100vw)" className="hotel-catalog-drawer" footer={<Button variant="secondary" onClick={() => setExpanded(false)}>К выбору номера</Button>}>
+      <div className="hotel-catalog-content">
+        {error && <div className="hotel-catalog-state" role="alert"><span>{error}</span><Button size="sm" variant="secondary" onClick={() => setRetry(n => n + 1)}>Повторить</Button></div>}
+        {!data && !error && <p role="status">Загружаем информацию гостиницы…</p>}
+        {data && <>
+          <div className="hotel-catalog-toolbar"><strong>Информация поставщика</strong><Button size="sm" variant="secondary" icon="download" disabled={exporting} onClick={exportRooms}>{exporting ? 'Выгрузка…' : 'Скачать CSV'}</Button></div>
+          {hotelCatalogText(data.hotel?.description) && <p className="hotel-catalog-description">{hotelCatalogText(data.hotel.description)}</p>}
+          <Gallery photos={data.hotel?.photos} label={data.hotel?.name || 'Отель'} />
+          {!!rooms.length && <section className="hotel-catalog-categories"><h4>Категории номеров</h4><div>{rooms.map(room => <span key={room.id} className={(data.selected_room_ids || []).includes(room.id) ? 'selected' : ''}>{room.name || 'Категория номера'}</span>)}</div></section>}
+          {detailedRooms.map(room => <section key={room.id} className="hotel-catalog-room-detail"><h4>{room.name || 'Категория номера'}</h4>
+            {hotelCatalogText(room.description) && <p>{hotelCatalogText(room.description)}</p>}
+            {!!room.amenities?.length && <p className="hotel-catalog-note">{room.amenities.join(' · ')}</p>}
+            <Gallery photos={room.photos} label={room.name} />
+          </section>)}
+          {!data.hotel?.photos?.length && !rooms.some(room => room.photos?.length) && <p className="hotel-catalog-note">Фотографии не предоставлены поставщиком.</p>}
+          {!rooms.length && <p className="hotel-catalog-note">Каталог номеров не предоставлен поставщиком.</p>}
+          <p className="hotel-catalog-note">Наличие и стоимость на выбранные даты указаны в форме выбора номера.</p>
+        </>}
+      </div>
+    </Drawer>
+  </div>;
 }
 
 export function HotelServiceTools({ serviceId, capabilities, onDocumentCreated }) {

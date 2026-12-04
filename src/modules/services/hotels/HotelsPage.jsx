@@ -754,7 +754,7 @@ function HotelPanelHead({ hotel, checkin, checkout, nights, guestsLabel, guests,
   return (
     <div className="hp-panel-head">
       <div className="hp-head-property">
-        {hotel.itinerary?.photo_url ? <img className="hp-photo hp-photo-sm" src={hotel.itinerary.photo_url} alt={hotel.name} referrerPolicy="no-referrer" style={{ objectFit: 'cover' }} /> : <div className="hp-photo hp-photo-sm" />}
+        {hotel.itinerary?.photo_url ? <img className="hp-photo hp-photo-sm" src={hotel.itinerary.photo_url} alt={hotel.name} referrerPolicy="no-referrer" style={{ objectFit: 'cover' }} /> : <span className="hp-hotel-fallback" aria-hidden="true"><Icon name="building" /></span>}
         <div className="hp-ph-info">
           <div className="hp-ph-name">{hotel.name} <span className="hp-stars">{hpStars(hotel.stars)}</span></div>
           <div className="hp-ph-addr">{hotel.addr}{hotel.metro != null ? ` · ${hotel.metro} м до метро` : ''}</div>
