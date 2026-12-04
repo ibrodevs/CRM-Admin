@@ -99,6 +99,7 @@ export function freeFlightDraft(offer, params) {
       ...flightFareConditions(offer.backendOffer || offer).map(rule => `${rule.k}: ${rule.v}${rule.segments ? ' · ' + rule.segments.map(segment => `${segment.route}: ${segment.v}`).join('; ') : ''}`),
     ].join(' · '),
     cost: Number(offer.backendOffer?.price?.amount ?? offer.fare), currency: offer.currency,
+    ...(params.ticketMode === 'split' ? { flightDirection: params.flightDirection || 'outbound' } : {}),
     searchCriteria: freeFlightCriteria(params), selectedOffer: offer.backendOffer || offer,
   };
 }

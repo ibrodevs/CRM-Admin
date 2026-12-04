@@ -66,3 +66,5 @@ export { FlightFareRulesPanel } from './flights/FlightFareRulesPanel.jsx';
 
 export { flightCarriers, matchesFlightFilters } from './flights/itinerary.js';
 export { PassengerFaresPanel } from './flights/PassengerFaresPanel.jsx';
+
+export { saveSplitFlightLeg, selectSplitFlightLeg, selectFlightTicketMode } from './flights/flight-trip-mode.js';

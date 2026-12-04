@@ -39,7 +39,7 @@ import { UFDateField, ufDateIso } from '../../../shared/ui/UnifiedDateField.jsx'
 import { CURRENCIES, CURRENT_USER, KP_STATUS, KP_STATUS_FLOW, OPERATORS, ORDERS, ORDER_PARTICIPANTS, ORDER_SERVICES, ORDER_STATUS, PROPOSALS, SERVICE_KIND } from '../../../legacy/data/index.jsx';
 import { SEND_CHANNELS, orderClientChannel, sendChannelMeta } from '../../../legacy/data/access-control.jsx';
 import { Topbar } from '../../../shared/ui/Topbar.jsx';
-import { PAX_DEFAULT_OPTIONS } from '../../services/index.js';
+import { selectFlightTicketMode, selectSplitFlightLeg, PAX_DEFAULT_OPTIONS } from '../../services/index.js';
 import { PanelSub, StackPanel } from '../../locations/index.js';
 import { FreeBookingPanel } from '../../orders/index.js';
 import { documentsApi } from '../../documents/api.js';
@@ -366,19 +366,20 @@ function KpServicePicker({ scopeId = 'standalone', ...props }) {
   return <DraftScope name={`kp-service-picker/${scopeId}`}><KpServicePickerContent {...props} scopeId={scopeId} /></DraftScope>;
 }
 
-function KpServicePickerContent({ participants = [], currency = getDefaultCurrency(), scopeId, items = [], initialKind, allowedKinds, tripContext, onPersonUpdated, onRemove, onEdit, onAdd, onClose, onSaveDraft, onDiscardSelection }) {
+function KpServicePickerContent({ participants = [], currency = getDefaultCurrency(), scopeId, items = [], initialKind, initialFlightDirection, allowedKinds, tripContext, onPersonUpdated, onRemove, onEdit, onAdd, onClose, onSaveDraft, onDiscardSelection }) {
   const toast = useToast();
   const [kind, setKind] = useDraftState('picker', 'kind', initialKind || 'Авиа');
   const selectedTravellers = tripContext?.travellers;
   const serviceParticipants = selectedTravellers ? travellerPeople(selectedTravellers) : participants;
   let selectedCounts, peopleError = '';
   if (selectedTravellers?.length) { try { selectedCounts = proposalPassengerCounts(selectedTravellers, tripContext.travel_start); } catch (error) { peopleError = error.message; } }
-  const defaultParams = { trip: 'rt', from: 'FRU', to: 'IST', depDate: null, retDate: null, pax: { adt: 1, chd: 0, infNoSeat: 0, infSeat: 0, special: {}, subsidized: {} }, currency, cabin: 'Эконом', baggage: false, flex: false, direct: false, airline: '', ...(typeof PAX_DEFAULT_OPTIONS !== 'undefined' ? PAX_DEFAULT_OPTIONS : {}) };
+  const defaultParams = { trip: 'ow', from: 'FRU', to: 'IST', depDate: null, retDate: null, pax: { adt: 1, chd: 0, infNoSeat: 0, infSeat: 0, special: {}, subsidized: {} }, currency, cabin: 'Эконом', baggage: false, flex: false, direct: false, airline: '', ...(typeof PAX_DEFAULT_OPTIONS !== 'undefined' ? PAX_DEFAULT_OPTIONS : {}) };
   if (tripContext?.route && tripContext.travel_start && tripContext.travel_end) {
     try { const planned = proposalSearchPlan({ ...tripContext, travellers:undefined, groups:[{kind:'avia'}] }).find(row => row.kind === 'avia'); if (planned?.criteria) Object.assign(defaultParams, { from:planned.criteria.origin, to:planned.criteria.destination, depDate:new Date(`${tripContext.travel_start}T12:00:00`), retDate:new Date(`${tripContext.travel_end}T12:00:00`) }); } catch { /* Keep the editable mask when route is incomplete. */ }
   }
   if (selectedCounts) defaultParams.pax = selectedCounts;
   const [aviaParams, setAviaParams] = useDraftState('picker', 'aviaParams', defaultParams);
+  useEffect(() => { if (initialFlightDirection) setAviaParams(selectSplitFlightLeg(selectFlightTicketMode(aviaParams, 'split'), initialFlightDirection)); }, [initialFlightDirection]);
   if (selectedTravellers?.length) {
     try { selectedCounts = proposalPassengerCounts(selectedTravellers, ufDateIso(aviaParams.depDate) || tripContext.travel_start); peopleError = ''; }
     catch (error) { selectedCounts = null; peopleError = error.message; }
@@ -406,7 +407,7 @@ function KpServicePickerContent({ participants = [], currency = getDefaultCurren
     } catch (error) { setCloseError(error.message); }
     finally { setSaving(false); }
   };
-  const norm = (o, k) => ({ kind: KP_KIND_CODE[k] || k, offer: o._backendOfferId || o.offerId || o.backendOfferId || o.selectedOffer?.id || null, currency: resolveCurrency(o.currency), title: o.title || o.main || o.route || (o.from && o.to ? o.from + ' → ' + o.to : k), traveller_ids: o.flightPersonIds || o.guestPersonIds || o.insuredPersonIds || selectedTravellers?.map(person=>person.person_id) || [], sub: o.sub || o.fareName || (typeof o.fare === 'string' ? o.fare : '') || '', cost: Number(o.cost ?? o.total ?? o.price?.amount ?? o.price ?? o.sum), fee: Number(o.fee || 0) });
+  const norm = (o, k) => ({ kind: KP_KIND_CODE[k] || k, offer: o._backendOfferId || o.offerId || o.backendOfferId || o.selectedOffer?.id || null, currency: resolveCurrency(o.currency), title: o.title || o.main || o.route || (o.from && o.to ? o.from + ' → ' + o.to : k), traveller_ids: o.flightPersonIds || o.guestPersonIds || o.insuredPersonIds || selectedTravellers?.map(person=>person.person_id) || [], flight_direction: o.flightDirection || null, sub: o.sub || o.fareName || (typeof o.fare === 'string' ? o.fare : '') || '', cost: Number(o.cost ?? o.total ?? o.price?.amount ?? o.price ?? o.sum), fee: Number(o.fee || 0) });
   const add = (value, k) => {
     if (selectedTravellers && !selectedTravellers.length) {toast('Выберите командируемых в КП','warn');return false;}
     const items = (Array.isArray(value) ? value : [value]).map(item => norm(item, k));

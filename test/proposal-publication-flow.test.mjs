@@ -1,3 +1,4 @@
+import { appendSearchOption } from '../src/modules/proposals/model/flight-groups.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -17,7 +18,7 @@ function harness(payload=draft, publishError) {
  const workspace={number:'KP-TEST',version:1,revision:0,stage:'draft',stage_label:'Черновик',draft:clone(payload),events:[],publications:[],selection:{option_ids:[]}};
  const cells=[workspace,clone(payload)],calls=[];let cursor=0;
  const useState=initial=>{const i=cursor++;if(!(i in cells))cells[i]=typeof initial==='function'?initial():initial;return[cells[i],value=>{cells[i]=typeof value==='function'?value(cells[i]):value;}];};
- const bindings={refreshProposalPerson,sameTravellerRoster,...model,publicationErrors,publishedProposalPath,useState,useRef:initial=>({current:initial}),useEffect(){},useDraftState:()=>[null,()=>{}],useDraftControls:()=>({clear(){}}),proposalContext:()=>({}),readableServiceTitle:value=>value,plural:()=>'',ufDateIso:value=>value,PICKER_KIND:{avia:'Авиа',hotel:'Гостиница'},servicesApi:{},resultsOf:value=>value,
+ const bindings={appendSearchOption,refreshProposalPerson,sameTravellerRoster,...model,publicationErrors,publishedProposalPath,useState,useRef:initial=>({current:initial}),useEffect(){},useDraftState:()=>[null,()=>{}],useDraftControls:()=>({clear(){}}),proposalContext:()=>({}),readableServiceTitle:value=>value,plural:()=>'',ufDateIso:value=>value,PICKER_KIND:{avia:'Авиа',hotel:'Гостиница'},servicesApi:{},resultsOf:value=>value,
   interactiveApi:{save:async(_id,_version,value)=>{calls.push('save');return{...workspace,version:2,draft:clone(value)};},publish:async()=>{calls.push('publish');if(publishError)throw new Error(publishError);return{...workspace,draft:clone(cells[1]),version:3,revision:1,public_token:token};}},
   publicQuote:async()=>{calls.push('public');return{number:'KP-TEST',payload:clone(cells[1])};},
   ...Object.fromEntries(['ProposalPeopleSection','ProposalAutoSearch','DraftCloseDialog','TripDateRangeField','ProposalPreview','Button','Drawer','ConfirmDialog','Field','Input','Select','UFDateField','ProposalRouteFields','ProposalChoices','UnifiedBindPicker'].map(name=>[name,name]))};

@@ -4645,7 +4645,7 @@ button.oc-fact:hover{border-color:#d3dbe8;background:#fff}
 .flight-fare-drawer .flight-extras-preview strong{margin-top:2px;font-size:12px}
 .flight-fare-drawer .flight-extras-preview p{display:none}
 .flight-fare-drawer .service-search-body .flight-auto-rules{margin-bottom:10px;padding:8px 12px;border-radius:8px;font-size:12px;gap:12px}
-.flight-fare-drawer .flight-fare-selector{grid-template-columns:minmax(180px,.8fr) minmax(0,1.2fr);gap:12px;margin-bottom:0;align-items:stretch}
+.flight-fare-drawer .flight-fare-selector{grid-template-columns:minmax(0,1fr);gap:14px;margin-bottom:0;align-items:stretch}
 .flight-fare-drawer .flight-fare-section-head{margin-bottom:6px}
 .flight-fare-drawer .flight-fare-section-head h4{font-size:14px}
 .flight-fare-drawer .flight-fare-section-head span{font-size:12px}
@@ -4668,3 +4668,12 @@ button.oc-fact:hover{border-color:#d3dbe8;background:#fff}
 .loyalty-program-hint{color:var(--muted);font-size:14px;line-height:1.5}
 
 .kp-traveller-list{display:grid;gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}.kp-traveller-list>div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px}.kp-traveller-list>div+div{border-top:1px solid var(--line)}.kp-traveller-list>div>span{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}.kp-traveller-list small{color:var(--muted);font-size:12px}.kp-people-roles{margin-top:20px;border-top:1px solid var(--line);padding-top:16px}.kp-people-roles>summary{cursor:pointer;font-weight:600;color:var(--blue)}.kp-people-roles>.kp-form-grid{margin-top:16px}
+
+/* Class choices form a compact row above the tariff drawer trigger. */
+.flight-fare-selector .fare-class-grid{display:flex;flex-wrap:wrap;gap:8px;margin:0}
+.flight-fare-selector .flight-fare-class{min-width:0;min-height:44px;padding:8px 12px;gap:9px;border-radius:8px}
+.flight-fare-selector .flight-fare-class-code{font-size:16px}
+.flight-fare-selector .flight-fare-class strong{font-size:13px}
+.flight-fare-selector .flight-fare-class>svg{width:14px;height:14px}
+.proposal-flight-directions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 14px}
+.proposal-flight-directions p{margin:0;flex-basis:100%;font-size:12px;color:var(--muted)}

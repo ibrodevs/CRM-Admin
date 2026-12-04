@@ -14,7 +14,7 @@ import { passengerAttachments, passengerAttachmentLabel } from '../model/passeng
 import { serviceSummary, serviceFlightSegments, serviceStayDetails, serviceBookingReference, serviceDetailRows } from '../model/service-summary.js';
 import { ServiceDocumentsDrawer } from './ServiceDocumentsDrawer.jsx';
 import { SectionInfo } from '../../../shared/ui/SectionInfo.jsx';
-import { FlightExtrasDrawer, FlightExtrasPreview, FlightFareSelector, FlightSearchHeader, useFlightFareData } from '../../services/index.js';
+import { FlightExtrasDrawer, FlightExtrasPreview, FlightFareSelector, FlightSearchHeader, useFlightFareData, saveSplitFlightLeg, selectSplitFlightLeg, selectFlightTicketMode } from '../../services/index.js';
 import { InfoNotice } from '../../../shared/ui/InfoNotice.jsx';
 import { HotelBookingActionsDrawer, postSaleFlow } from '../../services/index.js';
 import { orderContact } from '../model/order-contact.js';
@@ -2108,10 +2108,11 @@ function FreeBookingFlightPanel({ params, setParams, onAdd, selectionMode = 'boo
   const set = (patch) => {
     requestId.current += 1;
     setSearchError(''); setActiveSearchId(null); setLoading(false); setSelected(null); setLiveOffers([]); setSearched(false); setFlt((f) => ({ ...f, priceMax: 0 }));
-    setParams({ ...p, ...patch });
+    setParams(patch.ticketMode != null || patch.flightDirection != null ? { ...p, ...patch } : saveSplitFlightLeg(p, patch));
   };
   const swap = () => set({ from: p.to, to: p.from });
-  const TRIPS = [['ow', 'В одну сторону'], ['rt', 'Туда-обратно'], ['mc', 'Сложный маршрут']];
+  const ticketMode = p.ticketMode === 'split' ? 'split' : p.trip;
+  const TRIPS = [['ow', 'В одну сторону'], ['rt', 'Туда-обратно'], ...(selectionMode === 'proposal' ? [['split', 'Раздельные билеты']] : []), ['mc', 'Сложный маршрут']];
   const MC_MAX = 6;
   const segs = freeFlightSegments(p);
   const setSegs = (segments) => set({ segments });
@@ -2158,10 +2159,16 @@ function FreeBookingFlightPanel({ params, setParams, onAdd, selectionMode = 'boo
       {(p.trip === 'mc' ? segs.some((segment) => !segment.date) : !p.depDate || (p.trip === 'rt' && !p.retDate)) && <InfoNotice icon="calendar" role="status" dismissible>{p.trip === 'mc' ? 'Выберите дату вылета для каждого сегмента маршрута.' : p.trip === 'rt' ? 'Выберите даты вылета и возвращения.' : 'Выберите дату вылета.'}</InfoNotice>}
       <div className="trip-toggle" style={{ marginBottom: 14 }}>
         {TRIPS.map(([k, l]) => (
-          <button key={k} className={p.trip === k ? 'on' : ''} onClick={() => set({ trip: k })}>{l}</button>
+          <button key={k} className={ticketMode === k ? 'on' : ''} onClick={() => set(selectFlightTicketMode(p, k))}>{l}</button>
         ))}
       </div>
 
+      {ticketMode === 'split' && <div className="proposal-flight-directions" role="group" aria-label="Направление отдельного билета">
+        <Button variant={p.flightDirection === 'outbound' ? 'primary' : 'secondary'} size="sm" aria-pressed={p.flightDirection === 'outbound'} onClick={() => set(selectSplitFlightLeg(p, 'outbound'))}>Перелёт туда</Button>
+        <Button variant={p.flightDirection === 'inbound' ? 'primary' : 'secondary'} size="sm" aria-pressed={p.flightDirection === 'inbound'} onClick={() => set(selectSplitFlightLeg(p, 'inbound'))}>Перелёт обратно</Button>
+        <p>Ищите и добавляйте каждый билет отдельно. В КП направления появятся в разных блоках; даты и аэропорты каждого билета можно изменить.</p>
+      </div>}
+      {selectionMode === 'proposal' && ticketMode !== 'split' && <p className="kp-picker-hint">Период командировки подставлен как ориентир. Здесь можно изменить даты перелёта независимо от периода КП.</p>}
       {p.trip === 'mc' ? (
 
         <div className="avia-mc-mask">

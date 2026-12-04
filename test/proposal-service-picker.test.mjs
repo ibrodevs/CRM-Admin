@@ -52,7 +52,7 @@ test('an empty picker closes directly, and entered searches ask before leaving',
   filled.dialog().props.onCancel(); assert.equal(filled.dialog().props.open, false); assert.deepEqual(filled.calls, []);
 });
 test('changed flight options also ask to save even before running a search', () => {
-  const h = picker(); h.form.props.setAviaParams({ ...h.form.props.aviaParams, trip: 'ow' });
+  const h = picker(); h.form.props.setAviaParams({ ...h.form.props.aviaParams, trip: 'rt' });
   nodes(h.render()).find(n => n.type === 'StackPanel').props.onClose();
   assert.equal(h.dialog().props.open, true);
 });

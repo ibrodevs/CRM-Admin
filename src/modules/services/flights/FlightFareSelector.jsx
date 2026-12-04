@@ -12,6 +12,7 @@ export function FlightFareSelector({ classes, classCode, cabin, tiers, selectedI
   const [choosing, setChoosing] = useState(false);
   const ordered = [...tiers].sort((a, b) => (a.offer.fare + a.offer.fee) - (b.offer.fare + b.offer.fee));
   const selectedIndex = ordered.findIndex((tier) => tier.id === selectedId);
+  const current = ordered[selectedIndex];
   useEffect(() => { setPage(Math.max(0, Math.floor(selectedIndex / PAGE_SIZE))); }, [selectedId, selectedIndex, classCode]);
   const pageCount = Math.max(1, Math.ceil(ordered.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount - 1);
@@ -55,7 +56,7 @@ export function FlightFareSelector({ classes, classCode, cabin, tiers, selectedI
   return <div className="flight-fare-selector">
     {classPicker}
     {inline ? choices : <>
-      <section className="flight-fare-section flight-fare-current"><div><h4>Тариф</h4><strong>{ordered.find(tier => tier.id === selectedId)?.name || 'Выберите тариф'}</strong><small>Вариантов: {ordered.length} · пассажиров: {passengerCount}</small></div><Button variant="secondary" icon="chevRight" onClick={() => setChoosing(true)}>Выбрать тариф</Button></section>
+      <section className="flight-fare-section flight-fare-current"><div><h4>Тариф</h4><strong>{current ? `${current.name} · вариант ${selectedIndex + 1}` : 'Выберите тариф'}</strong><small>{current ? `${price(current.offer.fare + current.offer.fee, currency)} · ` : ''}Пассажиров: {passengerCount} · вариантов: {ordered.length}</small></div><Button variant="secondary" iconRight="chevRight" onClick={() => setChoosing(true)}>Выбрать тариф</Button></section>
       <Drawer open={choosing} onClose={() => setChoosing(false)} title="Тарифы перелёта" width="min(1000px,96vw)" className="flight-tariff-choice-drawer" footer={<Button variant="secondary" onClick={() => setChoosing(false)}>Готово</Button>}>{choices}</Drawer>
     </>}
   </div>;
