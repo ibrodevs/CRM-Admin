@@ -68,5 +68,52 @@ test('missing travellers highlight the people section and never create an empty 
   h.stored['proposal-create/title']='Поездка';
   await nodes(h.render().props.footer).find(n=>n.type==='Button'&&text(n)==='Открыть конструктор').props.onClick();
   assert.equal(h.calls.length,0);
-  assert.match(nodes(h.render()).find(n=>n.type==='ProposalPeopleSection').props.error,/командируемого/);
+  assert.match(nodes(h.render()).find(n=>n.type==='ProposalPeopleSection').props.error,/командируемых/);
+});
+
+test('a company with no employees can explicitly defer people and resume its saved constructor',async()=>{
+  const h=mount();h.select({mode:'company',id:'company',company:{name:'Новая компания'}});
+  const section=nodes(h.render()).find(n=>n.type==='ProposalPeopleSection');
+  assert.equal(section.props.companyId,'company');
+  section.props.onDeferredChange(true);
+  h.stored['proposal-create/title']='Поездка';
+  await nodes(h.render().props.footer).find(n=>n.type==='Button'&&text(n)==='Открыть конструктор').props.onClick();
+  assert.equal(h.opened.length,1);
+  const created=h.calls.find(([name])=>name==='create')[1];
+  assert.deepEqual(created.brief.travellers,[]);
+  assert.equal(created.brief.travellers_deferred,true);
+  assert.deepEqual(created.brief.recipient_ref,{type:'company',id:'company'});
+  assert.equal(h.calls.find(([name])=>name==='save')[1].travellers_deferred,true);
+});
+
+test('changing a company with a selected roster needs confirmation and can be cancelled without losing people',()=>{
+  const h=mount();h.select({mode:'company',id:'first',company:{name:'Первая'}});
+  h.stored['proposal-create/travellers']=[{person_id:'p',name:'Сотрудник',source:{type:'organization',id:'first'}}];
+  h.select({mode:'company',id:'second',company:{name:'Вторая'}});
+  let dialog=nodes(h.render()).find(n=>n.type==='ConfirmDialog'&&n.props.title==='Изменить компанию КП?');
+  assert.equal(dialog.props.open,true);assert.equal(h.stored['proposal-create/recipientRef'].id,'first');
+  dialog.props.onCancel();assert.equal(h.stored['proposal-create/travellers'].length,1);
+  h.select({mode:'company',id:'second',company:{name:'Вторая'}});
+  dialog=nodes(h.render()).find(n=>n.type==='ConfirmDialog'&&n.props.title==='Изменить компанию КП?');dialog.props.onConfirm();
+  assert.equal(h.stored['proposal-create/recipientRef'].id,'second');
+  assert.deepEqual(h.stored['proposal-create/travellers'],[]);
+  assert.equal(h.stored['proposal-create/travellers_deferred'],true);
+});
+
+test('a corporate order fixes the company in the people section before any employees are selected',()=>{
+  const h=mount();h.select({mode:'order',order:{id:'o',no:'ORD-1',client:'Компания',client_company:'company-order'}});
+  assert.equal(nodes(h.render()).find(n=>n.type==='ProposalPeopleSection').props.companyId,'company-order');
+});
+
+
+test('switching a corporate recipient to free text also confirms clearing its employees',()=>{
+  const h=mount();h.select({mode:'company',id:'company',company:{name:'Компания'}});
+  h.stored['proposal-create/travellers']=[{person_id:'p',name:'Сотрудник',source:{type:'organization',id:'company'}}];
+  nodes(h.render()).find(n=>n.type==='Button'&&text(n)==='Получатель вне картотеки').props.onClick();
+  let dialog=nodes(h.render()).find(n=>n.type==='ConfirmDialog'&&n.props.title==='Изменить компанию КП?');
+  assert.equal(dialog.props.open,true);assert.equal(h.stored['proposal-create/recipientRef'].id,'company');
+  dialog.props.onConfirm();
+  assert.equal(h.stored['proposal-create/recipientRef'],null);
+  assert.deepEqual(h.stored['proposal-create/travellers'],[]);
+  assert.ok(nodes(h.render()).some(n=>n.type==='Input'&&n.props['aria-label']==='Получатель вручную'));
 });

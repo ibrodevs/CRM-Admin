@@ -19,13 +19,13 @@ const EMPTY = [];
 // Closing or changing sources never mutates the caller's selection.
 export function PeoplePickerDrawer({ open, onClose, onApply, title = 'Выбор командируемых', sub,
   value = EMPTY, multiple = true, minSelected = 1, maxSelected = Infinity, excludeIds = EMPTY,
-  companyId, orderId, participants, options, optionsAreParticipants = false,
+  companyId, fixedCompanyId, orderId, participants, options, optionsAreParticipants = false,
   onCreate, onEdit, allowMixedSources = true, allowCreate = true, allowAnonymous = false, modes = MODES.map(([key]) => key), initialMode, confirmLabel = 'Выбрать',
 }) {
   const createEntity = useEntityCreation();
-  const firstMode = () => initialMode || (orderId || participants?.length ? 'order' : companyId ? 'organization' : 'person');
+  const firstMode = () => fixedCompanyId ? 'organization' : initialMode || (orderId || participants?.length ? 'order' : companyId ? 'organization' : 'person');
   const [mode, setMode] = useState(firstMode);
-  const [company, setCompany] = useState(companyId || '');
+  const [company, setCompany] = useState(fixedCompanyId || companyId || '');
   const [order, setOrder] = useState(orderId || '');
   const [department, setDepartment] = useState('');
   const [query, setQuery] = useState('');
@@ -44,11 +44,11 @@ export function PeoplePickerDrawer({ open, onClose, onApply, title = 'Выбор
   useEffect(() => {
     if (!open) return;
     const existingSource = !allowMixedSources && value.map(row => row.selectionSource || row.source_context).find(Boolean);
-    const nextMode = existingSource?.type || firstMode(); setMode(modes.includes(nextMode) ? nextMode : modes[0]);
-    setCompany(existingSource?.type === 'organization' ? existingSource.id : companyId || ''); setOrder(existingSource?.type === 'order' ? existingSource.id : orderId || ''); setDepartment(''); setQuery(''); setLimit(30);
+    const nextMode = fixedCompanyId ? 'organization' : existingSource?.type || firstMode(); setMode(fixedCompanyId ? 'organization' : modes.includes(nextMode) ? nextMode : modes[0]);
+    setCompany(fixedCompanyId || (existingSource?.type === 'organization' ? existingSource.id : companyId || '')); setOrder(existingSource?.type === 'order' ? existingSource.id : orderId || ''); setDepartment(''); setQuery(''); setLimit(30);
     setSelected(uniquePeople(value.map(row => row.personId !== undefined && row.source ? row : keyOf(row))));
     setError(''); setCreated([]);setPendingCreated(null);
-  }, [open]);
+  }, [open, fixedCompanyId]);
   useEffect(() => { if (open) search.current?.focus({ preventScroll: true }); }, [open, mode]);
   useEffect(() => {
     if (!open || mode === 'person') { setIndexLoading(false); setIndexError(''); return; }
@@ -88,8 +88,10 @@ export function PeoplePickerDrawer({ open, onClose, onApply, title = 'Выбор
   const sourceOf = row => row.selectionSource || row.source_context || row.source?.source_context;
   const selectedSource = selected.map(sourceOf).find(Boolean);
   const sourceLocked = !allowMixedSources && selected.length > 0 && selectedSource;
-  const blocked = row => excludeIds.includes(row.id) || (!allowAnonymous && !row.personId);
-  const current = selected.filter(row => !blocked(row));
+  const outsideCompany = row => Boolean(fixedCompanyId && !loading && !error && !rows.some(member => member.id === row.id));
+  const blocked = row => excludeIds.includes(row.id) || (!allowAnonymous && !row.personId) || outsideCompany(row);
+  const outsideCount = selected.filter(outsideCompany).length;
+  const current = selected.filter(row => !blocked(row)).map(row => fixedCompanyId ? rows.find(member => member.id === row.id) || row : row);
   const eligible = filtered.filter(row => !blocked(row));
   const all = eligible.length > 0 && eligible.every(row => current.some(item => item.id === row.id));
   const toggle = row => {
@@ -97,7 +99,7 @@ export function PeoplePickerDrawer({ open, onClose, onApply, title = 'Выбор
     setSelected(old => multiple ? selectPeople(old.filter(item => !blocked(item)), [row], { max, deselect: old.some(item => item.id === row.id) }) : [row]);
   };
   const submit = async () => {
-    if (busy || current.length < minSelected || current.length > max) return;
+    if (busy || loading || indexLoading || Boolean(fixedCompanyId && (error || indexError)) || current.length < minSelected || current.length > max) return;
     setBusy(true); setError('');
     try { const result = await onApply(current); if (result !== false) onClose(); }
     catch (e) { setError(e.message || 'Не удалось применить выбор. Уже выполненные действия не нужно повторять.'); }
@@ -126,19 +128,21 @@ export function PeoplePickerDrawer({ open, onClose, onApply, title = 'Выбор
   };
   const add = () => {
     if (onCreate) { onCreate(); return; }
-    const context = !allowMixedSources && mode === 'organization' && company ? { type:'organization',id:company,department_id:department || null,label:companies.find(row=>String(row.id)===String(company))?.legal_name || 'Организация' }
+    const context = (fixedCompanyId || !allowMixedSources) && mode === 'organization' && company ? { type:'organization',id:company,department_id:department || null,label:companies.find(row=>String(row.id)===String(company))?.legal_name || 'Организация' }
       : !allowMixedSources && mode === 'order' && (order || orderId) ? { type:'order',id:order || orderId,label:orders.find(row=>String(row.id)===String(order || orderId))?.number || 'Участники заказа' } : { type:'person' };
     createEntity?.('person', record => attachCreated(peopleOption(record.person_detail || record.source || record), context));
   };
   const changeMode = next => { setMode(next); setDepartment(''); setQuery(''); setLimit(30); };
   return <Drawer open={open} title={title} sub={sub} width="min(760px,100vw)" className="people-picker-drawer" showDraftNotice={false} onClose={() => { if (!busy) onClose(); }}
-    footer={<><span className="people-picker-total">Выбрано: {current.length}{Number.isFinite(max) ? ` из ${max}` : ''}</span><Button variant="secondary" disabled={busy} onClick={onClose}>Отмена</Button><Button disabled={busy || current.length < minSelected || current.length > max} onClick={submit}>{busy ? 'Применяем…' : `${confirmLabel}${multiple ? ` · ${current.length}` : ''}`}</Button></>}>
+    footer={<><span className="people-picker-total">Выбрано: {current.length}{Number.isFinite(max) ? ` из ${max}` : ''}</span><Button variant="secondary" disabled={busy} onClick={onClose}>Отмена</Button><Button disabled={busy || loading || indexLoading || Boolean(fixedCompanyId && (error || indexError)) || current.length < minSelected || current.length > max} onClick={submit}>{busy ? 'Применяем…' : `${confirmLabel}${multiple ? ` · ${current.length}` : ''}`}</Button></>}>
     <div className="people-picker-controls">
-      {!allowMixedSources && <p className="people-picker-hint">Состав из разных организаций и заказов пока не согласован. Для смены источника сначала снимите выбор всех людей. Между отделами одной организации отметки сохраняются.</p>}
-      {modes.length > 1 && <div className="seg-toggle people-picker-modes" role="tablist" aria-label="Источник пассажиров">{MODES.filter(([key]) => modes.includes(key)).map(([key,label]) => <button type="button" role="tab" aria-selected={mode === key} key={key} className={`seg-btn${mode === key ? ' active' : ''}`} disabled={busy || Boolean(sourceLocked && selectedSource.type !== key)} onClick={() => changeMode(key)}>{label}</button>)}</div>}
-      {mode === 'organization' && <><Field label="Организация"><Select aria-label="Организация" disabled={indexLoading || busy || Boolean(sourceLocked)} value={company} options={[{value:'',label:'Выберите организацию'},...companies.map(row => ({value:row.id,label:row.short_name || row.legal_name || row.name}))]} onChange={e => {setCompany(e.target.value);setDepartment('');setLimit(30);}} /></Field><Field label="Подразделение / отдел"><Select aria-label="Подразделение / отдел" disabled={!company || loading || busy} value={department} options={[{value:'',label:'Все подразделения'},...departments.map(row=>({value:String(row.id),label:row.name}))]} onChange={e=>{setDepartment(e.target.value);setLimit(30);}} /></Field></>}
+      {fixedCompanyId && <p className="people-picker-hint">КП предназначено компании: доступны только её сотрудники. Можно выбирать людей из разных подразделений или добавить нового сотрудника.</p>}
+      {outsideCount > 0 && <p className="people-picker-error" role="alert">В прежнем составе есть люди вне выбранной компании: {outsideCount}. При применении выбора они будут исключены; «Отмена» сохраняет прежний состав.</p>}
+      {!fixedCompanyId && !allowMixedSources && <p className="people-picker-hint">Состав из разных организаций и заказов пока не согласован. Для смены источника сначала снимите выбор всех людей. Между отделами одной организации отметки сохраняются.</p>}
+      {!fixedCompanyId && modes.length > 1 && <div className="seg-toggle people-picker-modes" role="tablist" aria-label="Источник пассажиров">{MODES.filter(([key]) => modes.includes(key)).map(([key,label]) => <button type="button" role="tab" aria-selected={mode === key} key={key} className={`seg-btn${mode === key ? ' active' : ''}`} disabled={busy || Boolean(sourceLocked && selectedSource.type !== key)} onClick={() => changeMode(key)}>{label}</button>)}</div>}
+      {mode === 'organization' && <><Field label="Организация"><Select aria-label="Организация" disabled={Boolean(fixedCompanyId) || indexLoading || busy || Boolean(sourceLocked)} value={company} options={[{value:'',label:'Выберите организацию'},...companies.map(row => ({value:row.id,label:row.short_name || row.legal_name || row.name}))]} onChange={e => {setCompany(e.target.value);setDepartment('');setLimit(30);}} /></Field><Field label="Подразделение / отдел"><Select aria-label="Подразделение / отдел" disabled={!company || loading || busy} value={department} options={[{value:'',label:'Все подразделения'},...departments.map(row=>({value:String(row.id),label:row.name}))]} onChange={e=>{setDepartment(e.target.value);setLimit(30);}} /></Field></>}
       {mode === 'order' && <Field label="Заказ"><Select aria-label="Заказ" disabled={indexLoading || busy || Boolean(sourceLocked)} value={order} options={[{value:'',label:participants?.length?'Участники текущего заказа':'Выберите заказ'},...orders.map(row=>({value:row.id,label:[row.number || row.no,row.client_name || row.client].filter(Boolean).join(' · ')}))]} onChange={e=>{setOrder(e.target.value);setLimit(30);}} /></Field>}
-      <div className="people-picker-search"><SearchBox inputRef={search} value={query} onChange={next=>{setQuery(next);setLimit(30);}} placeholder="Поиск по ФИО, телефону или e-mail" />{allowCreate && (onCreate || createEntity) && <Button variant="secondary" icon="plus" aria-label="Добавить человека" title="Добавить человека" disabled={busy || (multiple && current.length >= max)} onClick={add} />}</div>
+      <div className="people-picker-search"><SearchBox inputRef={search} value={query} onChange={next=>{setQuery(next);setLimit(30);}} placeholder="Поиск по ФИО, телефону или e-mail" />{allowCreate && (onCreate || createEntity) && <Button variant="secondary" icon="plus" aria-label="Добавить человека" title="Добавить человека" disabled={busy || loading || indexLoading || (multiple && current.length >= max)} onClick={add} />}</div>
     </div>
     {pendingCreated && <Button variant="secondary" disabled={busy} onClick={()=>attachCreated(pendingCreated.row,pendingCreated.context)}>Повторить добавление созданного человека</Button>}
     {(error || indexError) && <div className="people-picker-error" role="alert"><p>{error || indexError}</p><Button variant="secondary" size="sm" onClick={()=>setRetry(n=>n+1)} disabled={busy}>Повторить загрузку</Button></div>}
@@ -148,10 +152,10 @@ export function PeoplePickerDrawer({ open, onClose, onApply, title = 'Выбор
     <div className="people-picker-list" aria-busy={loading}>
       {!loading && filtered.slice(0,limit).map(row=>{const on=current.some(item=>item.id===row.id);const disabled=busy || blocked(row) || (multiple && !on && current.length>=max);return <div className={`people-picker-row${on?' selected':''}`} key={row.id}><label><input type={multiple?'checkbox':'radio'} name="people-picker-selection" checked={on} disabled={disabled} onChange={()=>toggle(row)} /><span className="people-picker-symbol"><Icon name="user" /></span><span className="people-picker-person"><strong>{row.name}</strong><small>{[row.departmentName || departments.find(dep=>String(dep.id)===row.departmentId)?.name,row.position,row.birthDate ? `Дата рождения: ${String(row.birthDate).replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3.$2.$1')}` : '',row.email || row.phone].filter(Boolean).join(' · ') || 'Дополнительные данные не указаны'}</small>{blocked(row) && <small>{excludeIds.includes(row.id)?'Уже добавлен':'Нет связанной карточки физлица'}</small>}</span></label>{onEdit&&<Button variant="ghost" size="sm" icon="edit" aria-label={`Изменить данные ${row.name}`} disabled={busy} onClick={()=>onEdit(row)} />}</div>;})}
     </div>
-    {!loading&&!indexLoading&&!filtered.length&&<p className="people-picker-empty">{mode==='organization'&&!company?'Выберите организацию.':mode==='order'&&!order&&!participants?.length?'Выберите заказ.':'Ничего не найдено. Измените поиск или источник.'}</p>}
+    {!loading&&!indexLoading&&!filtered.length&&<p className="people-picker-empty">{mode==='organization'&&!company?'Выберите организацию.':mode==='order'&&!order&&!participants?.length?'Выберите заказ.':fixedCompanyId?'Сотрудники не найдены. Измените поиск или добавьте сотрудника.':'Ничего не найдено. Измените поиск или источник.'}</p>}
     {limit < filtered.length && <Button variant="secondary" onClick={()=>setLimit(n=>n+30)}>Показать ещё · {Math.min(30,filtered.length-limit)}</Button>}
     {current.length>0 && <Button variant="ghost" size="sm" disabled={busy} onClick={()=>setSelected([])}>Снять весь выбор</Button>}
     {current.length>0&&<details className="people-picker-selected"><summary>Выбранные люди · {current.length}</summary>{current.map(row=><div key={row.id}><span>{row.name}</span><Button variant="ghost" size="sm" icon="x" aria-label={`Убрать ${row.name}`} disabled={busy} onClick={()=>setSelected(old=>old.filter(item=>item.id!==row.id))} /></div>)}</details>}
-    <p className="people-picker-hint">Выбор сохраняется при переключении источников и поиске. «Отмена» не применяет изменения.</p>
+    <p className="people-picker-hint">{fixedCompanyId ? 'Выбор сохраняется при переключении подразделений и поиске.' : 'Выбор сохраняется при переключении источников и поиске.'} «Отмена» не применяет изменения.</p>
   </Drawer>;
 }

@@ -1128,6 +1128,8 @@ function kpDefaultValidDate() {
 function KPCreateModal({ open, onClose, onCreated, orders = [] }) {
   const toast = useToast();
   const [travellers, setTravellers] = useDraftState('proposal-create', 'travellers', []);
+  const [travellersDeferred, setTravellersDeferred] = useDraftState('proposal-create', 'travellers_deferred', false);
+  const [pendingRecipient, setPendingRecipient] = useState(null);
   const [contact, setContact] = useDraftState('proposal-create', 'contact_ref', null);
   const [payer, setPayer] = useDraftState('proposal-create', 'payer_ref', null);
   const [recipientRef, setRecipientRef] = useDraftState('proposal-create', 'recipientRef', null);
@@ -1150,9 +1152,12 @@ function KPCreateModal({ open, onClose, onCreated, orders = [] }) {
   const close = () => { if (busy) return; if (travellers.length || recipient || title || route || start || end || orderNo || note) setClosePrompt(true); else onClose(); };
   const selected = orders.find(order => String(order.no) === String(orderNo)) || (orderChoice && String(orderChoice.no) === String(orderNo) ? orderChoice : null);
   const unlinkOrder = () => { setOrderNo(''); setOrderChoice(null); };
-  const pickRecipient = value => {
+  const companyId = recipientRef?.type === 'company' ? recipientRef.id : selected?.client_company;
+  const applyRecipient = value => {
     setManualRecipient(false);
-    if (value.mode === 'order') {
+    if (value.mode === 'manual') {
+      unlinkOrder(); setRecipientRef(null); setRecipient(value.label || ''); setManualRecipient(true);
+    } else if (value.mode === 'order') {
       setOrderNo(String(value.order.no)); setOrderChoice(value.order);
       setRecipient(value.order.client || ''); setRecipientRef(null);
     } else {
@@ -1161,11 +1166,18 @@ function KPCreateModal({ open, onClose, onCreated, orders = [] }) {
     }
     setErrors(current => ({ ...current, recipient: '' })); setEntityPickerOpen(false);
   };
+  const pickRecipient = value => {
+    const nextCompany = value.mode === 'company' ? value.id : value.mode === 'order' ? value.order.client_company : null;
+    if (travellers.length && (String(nextCompany || '') !== String(companyId || '') || (nextCompany && travellers.some(person => person.source?.type !== 'organization' || String(person.source.id) !== String(nextCompany))))) {
+      setPendingRecipient(value); setEntityPickerOpen(false); return;
+    }
+    applyRecipient(value);
+  };
   async function submit() {
     if (busy) return;
     const invalid = {};
     if (!recipient.trim() && !selected?.client) invalid.recipient = 'Выберите клиента или укажите получателя';
-    if (!travellers.length) invalid.travellers = 'Выберите хотя бы одного командируемого';
+    if (!travellers.length && !travellersDeferred) invalid.travellers = 'Выберите командируемых или отметьте «Добавить командируемых позже»';
     if (!title.trim()) invalid.title = 'Укажите название предложения';
     const points = splitProposalRoute(route);
     if (route && !points.from.trim()) invalid.from = 'Укажите город отправления';
@@ -1179,10 +1191,10 @@ function KPCreateModal({ open, onClose, onCreated, orders = [] }) {
     setBusy(true);
     try {
       // Retain the created ID if the second request fails, so Retry cannot duplicate a proposal.
-      const created = createdId ? await proposalsApi.detail(createdId) : await proposalsApi.create({ order: selected?.id || null, currency, recipient: (recipient || selected?.client || '').trim(), purpose: title.trim() || route.trim() || 'Предложение поездки', source: selected ? 'order' : 'manual', source_text: note.trim(), brief: { travellers, contact_ref: contact, payer_ref: payer }, variants: [] });
+      const created = createdId ? await proposalsApi.detail(createdId) : await proposalsApi.create({ order: selected?.id || null, currency, recipient: (recipient || selected?.client || '').trim(), purpose: title.trim() || route.trim() || 'Предложение поездки', source: selected ? 'order' : 'manual', source_text: note.trim(), brief: { travellers, travellers_deferred: !travellers.length && travellersDeferred, recipient_ref: recipientRef, contact_ref: contact, payer_ref: payer }, variants: [] });
       setCreatedId(created.id);
       const workspace = await interactiveApi.get(created.id);
-      await interactiveApi.save(created.id, workspace.version, { ...workspace.draft, title: title.trim() || route.trim() || 'Предложение поездки', recipient: (recipient || selected?.client || '').trim(), route: route.trim(), travel_start: ufDateIso(start), travel_end: ufDateIso(end), intro: note.trim(), currency, recipient_ref: recipientRef, travellers, contact_ref: contact, payer_ref: payer });
+      await interactiveApi.save(created.id, workspace.version, { ...workspace.draft, title: title.trim() || route.trim() || 'Предложение поездки', recipient: (recipient || selected?.client || '').trim(), route: route.trim(), travel_start: ufDateIso(start), travel_end: ufDateIso(end), intro: note.trim(), currency, recipient_ref: recipientRef, travellers, travellers_deferred: !travellers.length && travellersDeferred, contact_ref: contact, payer_ref: payer });
       // The draft is already persisted. Open its constructor immediately;
       // a redundant detail refresh must not strand the user in creation.
       onCreated?.(toLegacyProposal(created, selected ? [selected] : []), 'builder');
@@ -1201,7 +1213,7 @@ function KPCreateModal({ open, onClose, onCreated, orders = [] }) {
               <Button type="button" className="kp-recipient-button" variant="secondary" size="field" icon={selected ? 'briefcase' : recipientRef?.type === 'company' ? 'building' : 'user'} iconRight="chevRight" aria-invalid={Boolean(errors.recipient)} disabled={busy} onClick={() => setEntityPickerOpen(true)}>
                 <span className="kp-recipient-value"><span>{recipient || 'Выбрать клиента, юрлицо или заказ'}</span>{selected && <small>Заказ {selected.no}</small>}</span>
               </Button>
-              <div className="kp-recipient-actions">{selected ? <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={unlinkOrder}>Отвязать заказ</Button> : <span className="kp-field-note">Можно создать без привязки к заказу</span>}<Button type="button" variant="ghost" size="sm" disabled={busy} aria-expanded={manualRecipient} onClick={() => setManualRecipient(value => !value)}>{manualRecipient ? 'Скрыть ручной ввод' : 'Получатель вне картотеки'}</Button></div>
+              <div className="kp-recipient-actions">{selected ? <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={unlinkOrder}>Отвязать заказ</Button> : <span className="kp-field-note">Можно создать без привязки к заказу</span>}<Button type="button" variant="ghost" size="sm" disabled={busy} aria-expanded={manualRecipient} onClick={() => {if (!manualRecipient && companyId && travellers.length) setPendingRecipient({mode:'manual',label:recipient}); else setManualRecipient(value => !value);}}>{manualRecipient ? 'Скрыть ручной ввод' : 'Получатель вне картотеки'}</Button></div>
               {manualRecipient && <><p className="kp-field-note">Только подпись в КП. Карточка клиента и связь с заказом не создаются. Для учёта клиента выберите его из картотеки.</p><Input aria-label="Получатель вручную" error={errors.recipient} locationAutocomplete={false} value={recipient} maxLength={255} onChange={e => { setRecipient(e.target.value); setRecipientRef(null); unlinkOrder(); setErrors(current => ({ ...current, recipient: '' })); }} placeholder="Имя или компания для подписи КП" /></>}
             </Field>
           </div>
@@ -1211,11 +1223,12 @@ function KPCreateModal({ open, onClose, onCreated, orders = [] }) {
           <Field label="Валюта предложения"><Select value={currency} options={CURRENCIES.map(item => ({ value: item.code, label: `${item.code} · ${item.name}` }))} onChange={e => setCurrency(e.target.value)} /></Field>
         </div>
       </section>
-      <ProposalPeopleSection value={travellers} onChange={rows => {setTravellers(rows);setErrors(current=>({...current,travellers:''}));}} error={errors.travellers} companyId={recipientRef?.type === 'company' ? recipientRef.id : undefined} orderId={selected?.id} disabled={busy} contact={contact} payer={payer} onRoleChange={(role,value)=>(role==='contact'?setContact:setPayer)(value)} />
+      <ProposalPeopleSection value={travellers} onChange={rows => {setTravellers(rows);setTravellersDeferred(!rows.length);setErrors(current=>({...current,travellers:''}));}} deferred={travellersDeferred} onDeferredChange={value => {setTravellersDeferred(value);setErrors(current=>({...current,travellers:''}));}} error={errors.travellers} companyId={companyId} orderId={selected?.id} disabled={busy} contact={contact} payer={payer} onRoleChange={(role,value)=>(role==='contact'?setContact:setPayer)(value)} />
       <section className="kp-section"><Field label="Комментарий для клиента" hint="Необязательно, попадёт в предложение"><textarea className="input" rows={3} maxLength={4000} value={note} onChange={e => setNote(e.target.value)} placeholder="Цель поездки и важные условия…" /></Field></section>
       <p className="kp-explanation">Сейчас создаётся только черновик в CRM. В конструкторе добавьте варианты услуг и создайте ссылку для клиента. Письмо не отправляется, бронирование не запускается.</p>
     </div>
     {entityPickerOpen && <UnifiedBindPicker open title="Клиент, юрлицо или заказ" onClose={() => setEntityPickerOpen(false)} onPick={pickRecipient} />}
+    <ConfirmDialog open={Boolean(pendingRecipient)} title="Изменить компанию КП?" message="Выбранные командируемые относятся к прежнему составу. Для нового получателя список будет очищен; сотрудников можно выбрать позже." confirmLabel="Изменить получателя" onCancel={() => setPendingRecipient(null)} onConfirm={() => {setTravellers([]);setTravellersDeferred(true);applyRecipient(pendingRecipient);setPendingRecipient(null);}} />
     <ConfirmDialog open={closePrompt} title="Сохранить форму создания КП?" message="Введённые данные сохранятся в черновиках на этом устройстве. Позже нажмите «Продолжить» в блоке черновиков. Клиенту ничего не отправляется." confirmLabel="Сохранить и закрыть" confirmVariant="primary" onCancel={() => setClosePrompt(false)} onConfirm={() => { setClosePrompt(false); onClose(); }} />
   </Drawer>;
 }

@@ -21,6 +21,8 @@ test('people identity is shared across company employees, CRM cards and order pa
   assert.deepEqual(model.selectPeople([], [employee,participant], {max:1}).map(p=>p.id),['person-1']);
 });
 
+function text(tree) { if (tree == null || tree === false) return ''; if (Array.isArray(tree)) return tree.map(text).join(''); if (typeof tree !== 'object') return String(tree); return text(tree.props?.children); }
+
 function harness(extra={}) {
   const values=[],deps=[],cleanups=[],effects=[];let cursor=0;const applied=[],calls=[];
   const persons=Array.from({length:35},(_,i)=>({id:`person-${i}`,full_name:`Иванов Пётр ${i}`,birth_date:'1990-01-01'}));
@@ -28,7 +30,7 @@ function harness(extra={}) {
   const useState=initial=>{const i=cursor++;if(!(i in values))values[i]=typeof initial==='function'?initial():initial;return[values[i],value=>values[i]=typeof value==='function'?value(values[i]):value];};
   const useRef=initial=>useState({current:initial})[0];
   const react={...require('react'),useState,useRef,useEffect:(fn,conditions)=>{const i=cursor++;if(!deps[i]||conditions.some((v,j)=>v!==deps[i][j])){deps[i]=conditions;effects.push(()=>{cleanups[i]?.();cleanups[i]=fn();});}}};
-  const mod=new Module(import.meta.filename);mod.require=n=>n==='react'?react:n==='../api.js'?{clientsApi:{persons:async()=>{calls.push('persons');return persons;}}}:n.includes('companies/api')?{companiesApi:{companies:async()=>[{id:'company-1',legal_name:'Компания'}],companyDepartments:async()=>[{id:'dep-1',name:'Руководство'},{id:'dep-2',name:'Финансы'}],companyEmployees:async()=>persons.slice(0,4).map((person,i)=>({id:`employee-${i}`,person:person.id,person_detail:person,department:i<2?'dep-1':'dep-2'}))}}:n.includes('orders/api')?{ordersApi:{all:async()=>[{id:'order-1',number:'ORD-000001'}],participants:async()=>[{id:'participant-0',person:'person-0',person_name:persons[0].full_name},{id:'anonymous',guest_snapshot:{name:'Без карточки'}}]}}:n.includes('people-selection')?model:n.includes('client.js')?{resultsOf:data=>data.results||data}:n.includes('EntityCreationContext')?{useEntityCreation:()=>extra.createEntity || null}:n.includes('Overlays')?{Drawer:'Drawer'}:n.includes('icons')?{Icon:'Icon'}:['Button','Field','Select','SearchBox'].some(k=>n.endsWith(`/${k}.jsx`))?{[n.split('/').at(-1).slice(0,-4)]:n.split('/').at(-1).slice(0,-4)}:require(n);
+  const mod=new Module(import.meta.filename);mod.require=n=>n==='react'?react:n==='../api.js'?{clientsApi:{persons:async()=>{calls.push('persons');return persons;}}}:n.includes('companies/api')?{companiesApi:{companies:async()=>[{id:'company-1',legal_name:'Компания'}],createCompanyEmployee:async(id,body)=>{calls.push(['attach',id,body]);return{id:'new-employee',department:body.department};},companyDepartments:async()=>[{id:'dep-1',name:'Руководство'},{id:'dep-2',name:'Финансы'}],companyEmployees:async()=>persons.slice(0,4).map((person,i)=>({id:`employee-${i}`,person:person.id,person_detail:person,department:i<2?'dep-1':'dep-2'}))}}:n.includes('orders/api')?{ordersApi:{all:async()=>[{id:'order-1',number:'ORD-000001'}],participants:async()=>[{id:'participant-0',person:'person-0',person_name:persons[0].full_name},{id:'anonymous',guest_snapshot:{name:'Без карточки'}}]}}:n.includes('people-selection')?model:n.includes('client.js')?{resultsOf:data=>data.results||data}:n.includes('EntityCreationContext')?{useEntityCreation:()=>extra.createEntity || null}:n.includes('Overlays')?{Drawer:'Drawer'}:n.includes('icons')?{Icon:'Icon'}:['Button','Field','Select','SearchBox'].some(k=>n.endsWith(`/${k}.jsx`))?{[n.split('/').at(-1).slice(0,-4)]:n.split('/').at(-1).slice(0,-4)}:require(n);
   mod._compile(babel.transformSync(readFileSync(new URL('../src/modules/clients/ui/PeoplePickerDrawer.jsx',import.meta.url),'utf8'),{filename:'PeoplePickerDrawer.jsx',presets:['next/babel'],configFile:false,babelrc:false,envName:'test'}).code,import.meta.filename);
   const render=()=>{cursor=0;return mod.exports.PeoplePickerDrawer(props);};
   const settle=async()=>{for(let i=0;i<4;i++){render();effects.splice(0).forEach(fn=>fn());await new Promise(setImmediate);}return render();};
@@ -129,4 +131,38 @@ test('new physical person is selected in-place and Apply preserves their real ID
   await nodes(h.render().props.footer).filter(n=>n.type==='Button').at(-1).props.onClick();
   assert.deepEqual(h.applied[0].map(row=>row.personId),['person-0','new-person']);
   assert.equal(h.applied[0][1].selectionSource.type,'person');
+});
+
+test('fixed company prevents choosing other sources before selection and after clearing all employees',async()=>{
+  const h=harness({fixedCompanyId:'company-1',allowMixedSources:false,minSelected:0});await h.settle();
+  assert.equal(h.elements().filter(n=>n.props.role==='tab').length,0);
+  assert.equal(h.calls.includes('persons'),false);
+  assert.equal(h.elements().find(n=>n.type==='Select'&&n.props['aria-label']==='Организация').props.disabled,true);
+  nodes(h.rows()[0]).find(n=>n.type==='input').props.onChange();
+  h.elements().find(n=>n.type==='Button'&&text(n)==='Снять весь выбор').props.onClick();
+  assert.equal(h.elements().find(n=>n.type==='Select'&&n.props['aria-label']==='Организация').props.disabled,true);
+  assert.equal(h.elements().filter(n=>n.props.role==='tab').length,0);
+});
+
+test('fixed company restores only actual employees and makes exclusions explicit before Apply',async()=>{
+  const h=harness({fixedCompanyId:'company-1',allowMixedSources:false,value:[{id:'person-0',personId:'person-0',source:{type:'person'}},{id:'person-34',personId:'person-34',source:{type:'person'}}]});
+  await h.settle();
+  assert.match(text(h.render()),/В прежнем составе есть люди вне выбранной компании: 1/);
+  await nodes(h.render().props.footer).filter(n=>n.type==='Button').at(-1).props.onClick();
+  assert.deepEqual(h.applied[0].map(row=>row.personId),['person-0']);
+  assert.equal(h.applied[0][0].selectionSource.id,'company-1');
+});
+
+
+test('a newly created person is attached to the fixed company and selected department',async()=>{
+  let callback;
+  const h=harness({fixedCompanyId:'company-1',allowMixedSources:false,createEntity:(kind,done)=>{assert.equal(kind,'person');callback=done;}});
+  await h.settle();
+  h.elements().find(n=>n.type==='Select'&&n.props['aria-label']==='Подразделение / отдел').props.onChange({target:{value:'dep-2'}});
+  h.elements().find(n=>n.type==='Button'&&n.props['aria-label']==='Добавить человека').props.onClick();
+  await callback({id:'new-person',full_name:'Новый Сотрудник'});
+  assert.deepEqual(h.calls.find(row=>row[0]==='attach'),['attach','company-1',{person:'new-person',department:'dep-2',status:'active'}]);
+  await nodes(h.render().props.footer).filter(n=>n.type==='Button').at(-1).props.onClick();
+  assert.equal(h.applied[0][0].selectionSource.id,'company-1');
+  assert.equal(h.applied[0][0].departmentId,'dep-2');
 });
