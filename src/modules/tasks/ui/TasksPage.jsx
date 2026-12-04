@@ -109,8 +109,8 @@ export function TasksPage({ orders = [], users = [], user, onOpenOrder }) {
       <RegistryWorkspace filterNamespace="tasks" filterState={filters} onApplyFilters={next => { setPage(1); setFilters(next); }} route={null} toolbarClassName="tasks-toolbar" toolbarItems={<>
         <FilterChip label="Статус" value={filters.status} options={TASK_STATUSES} onChange={value => setFilter('status', value)} />
         <FilterChip label="Приоритет" value={filters.priority} options={TASK_PRIORITIES} onChange={value => setFilter('priority', value)} />
-        <Button variant={filters.mine ? 'primary' : 'secondary'} onClick={() => setFilter('mine', !filters.mine)}>Мои</Button>
-        <Button variant={filters.overdue ? 'primary' : 'secondary'} onClick={() => setFilter('overdue', !filters.overdue)}>Просроченные</Button>
+        <button type="button" className={'chip filter-chip-trigger' + (filters.mine ? ' is-active' : '')} aria-pressed={filters.mine} onClick={() => setFilter('mine', !filters.mine)}>Мои</button>
+        <button type="button" className={'chip filter-chip-trigger' + (filters.overdue ? ' is-active' : '')} aria-pressed={filters.overdue} onClick={() => setFilter('overdue', !filters.overdue)}>Просроченные</button>
         <Select aria-label="Сортировка задач" value={filters.ordering} onChange={event => setFilter('ordering', event.target.value)} options={[{ value: 'due_at', label: 'По сроку' }, { value: '-created_at', label: 'Сначала новые' }, { value: 'title', label: 'По названию' }]} />
         <SearchBox value={filters.q} onChange={value => setFilter('q', value)} placeholder="Поиск задач" />
       </>}>

@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useId, useMemo, useR
 import { Icon } from '../icons/index.jsx';
 import { createDraftStore } from './store.js';
 import { draftsForRoute, DRAFT_STAGES, filterDrafts } from './workspaces.js';
-import { Select } from '../ui/Select.jsx';
+import { FilterChip } from '../ui/FilterChip.jsx';
 const DraftContext = createContext(null);
 const ScopeContext = createContext('');
 export function DraftScope({ name, children }) {
@@ -85,12 +85,12 @@ export function DraftWorkspaceList({ route = 'dashboard', className = '', extraE
   const visible = filterDrafts(entries, { stage, service, category });
   const services = [...new Set(entries.flatMap(entry => entry.services))].sort();
   if (!entries.length && !showEmpty) return null;
-  return <section className={'card draft-workspace' + (collapsed ? ' is-collapsed' : '') + ' ' + className} aria-label="Черновики">
+  return <section className={'card draft-workspace' + (collapsed ? ' is-collapsed' : '') + (embedded ? ' is-embedded' : '') + ' ' + className} aria-label="Черновики">
     <header className="draft-workspace-head" hidden={embedded}><button type="button" className="draft-workspace-toggle" aria-expanded={!collapsed} aria-controls={listId} onClick={() => { setCollapsed(!collapsed); setPendingDelete(null); }}><span className="draft-workspace-title">Черновики <span>{entries.length}</span></span><span className="draft-workspace-toggle-action">{collapsed ? 'Показать' : 'Свернуть'}<Icon name={collapsed ? 'chevDown' : 'chevUp'} /></span></button>{!collapsed && <p>Сохранённые поиски, формы и предложения. Перед бронированием проверим цену и наличие.</p>}</header>
     <div className="draft-workspace-list" id={listId} hidden={collapsed}>
-      <div className="draft-workspace-filters"><Select aria-label="Тип черновика" value={category} onChange={e => setCategory(e.target.value)} options={[{value:'',label:'Все типы'},{value:'services',label:'Подбор услуг'},{value:'proposals',label:'Коммерческие предложения'},{value:'orders',label:'Заказы'},{value:'receipts',label:'Квитанции и импорт'}]} />
-        <Select aria-label="Этап черновика" value={stage} onChange={e => setStage(e.target.value)} options={[{ value: '', label: 'Все этапы' }, ...DRAFT_STAGES]} />
-        <Select aria-label="Услуга черновика" value={service} onChange={e => setService(e.target.value)} options={[{ value: '', label: 'Все услуги' }, ...services.map(value => ({ value, label: value }))]} />
+      <div className="draft-workspace-filters" role="group" aria-label="Фильтры черновиков"><FilterChip label="Тип черновика" allLabel="Все типы" aria-label="Тип черновика" value={category} onChange={setCategory} options={[{value:'services',label:'Подбор услуг'},{value:'proposals',label:'Коммерческие предложения'},{value:'orders',label:'Заказы'},{value:'receipts',label:'Квитанции и импорт'}]} />
+        <FilterChip label="Этап" allLabel="Все этапы" aria-label="Этап черновика" value={stage} onChange={setStage} options={[...DRAFT_STAGES]} />
+        <FilterChip label="Услуга" allLabel="Все услуги" aria-label="Услуга черновика" value={service} onChange={setService} options={[...services.map(value => ({ value, label: value }))]} />
         <span role="status">Найдено: {visible.length} из {entries.length}</span>
         {(stage || service || category) && <button type="button" onClick={() => { setStage(''); setService(''); setCategory(''); }}>Сбросить</button>}
       </div>

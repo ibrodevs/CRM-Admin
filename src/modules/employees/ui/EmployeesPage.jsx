@@ -12,6 +12,7 @@ import { DraftScope, useDraftState } from '../../../shared/drafts/Drafts.jsx';
 import { RegistryWorkspace } from '../../../shared/drafts/RegistryWorkspace.jsx';
 import { Topbar } from '../../../shared/ui/Topbar.jsx';
 import { Button } from '../../../shared/ui/Button.jsx';
+import { Icon } from '../../../shared/icons/index.jsx';
 import { SearchBox } from '../../../shared/ui/SearchBox.jsx';
 import { SectionInfo } from '../../../shared/ui/SectionInfo.jsx';
 import { FilterChip } from '../../../shared/ui/FilterChip.jsx';
@@ -142,7 +143,7 @@ export function EmployeesPage({ companies = [], onOpenOrder, onOpenCompany }) {
   return <><Topbar title="Сотрудники компаний"><div className="topbar-spacer" />{canEdit && <Button icon="plus" onClick={() => setPicker('create')}>Добавить сотрудника</Button>}</Topbar>
     <div className="content"><SectionInfo section="employees" />
       <RegistryWorkspace route="employees" toolbarClassName="employees-toolbar" filterState={filters} onApplyFilters={value => { setFilters(value); setPage(1); }} toolbarItems={<>
-        <Button variant="secondary" iconRight="chevRight" onClick={() => setPicker('filter')}>{companies.find(item => item.id === filters.company)?.name || 'Компания'}</Button>
+        <button type="button" className={'chip filter-chip-trigger' + (filters.company ? ' is-active' : '')} onClick={() => setPicker('filter')}><span>{companies.find(item => item.id === filters.company)?.name || 'Компания'}</span><Icon name="chevRight" /></button>
         {!!filters.company && <Button variant="ghost" onClick={() => set('company', '')}>Все компании</Button>}
         <FilterChip label="Статус" options={statuses} value={filters.status} onChange={value => set('status', value)} />
         <Select aria-label="Сортировка сотрудников" value={filters.ordering} options={[{ value: 'name', label: 'По имени' }, { value: 'company', label: 'По компании' }, { value: 'position', label: 'По должности' }]} onChange={event => set('ordering', event.target.value)} />

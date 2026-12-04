@@ -18,6 +18,7 @@ import { EmployeePickerDrawer } from '../../../shared/ui/EmployeePickerDrawer.js
 import { Field } from '../../../shared/ui/Field.jsx';
 import { Input } from '../../../shared/ui/Input.jsx';
 import { Select } from '../../../shared/ui/Select.jsx';
+import { FilterChip } from '../../../shared/ui/FilterChip.jsx';
 import { DateField } from '../../../shared/ui/DateFields.jsx';
 import { formatDateTime } from '../../../shared/lib/datetime.js';
 import { CHAT_CHANNEL_TONE, CHAT_THREADS, CHAT_TYPES, CURRENT_USER, OPERATORS, ORDERS, ORDER_SERVICES, ORDER_STATUS, SERVICE_KIND, SERVICE_STATUS } from '../../../legacy/data/index.jsx';
@@ -980,19 +981,13 @@ function ChatsNav({ threads, activeId, onSelect, search, setSearch, mode, setMod
     <div className="card" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
       <div className="chat-registry-toolbar">
         <div className="chat-registry-summary">
-          <Select aria-label="Папка чатов" value={folder} onChange={(event) => setFolder(event.target.value)} options={[{ value: 'active', label: 'Активные' }, { value: 'archive', label: 'Архив' }, { value: 'all', label: 'Все чаты' }]} />
-          <button type="button" className={'chip' + (unreadOnly ? ' active' : ' ghost')} aria-pressed={unreadOnly} onClick={() => setUnreadOnly((value) => !value)}>Непрочитанные <span>{unreadChats}</span></button>
+          <FilterChip label="Папка чатов" aria-label="Папка чатов" allowAll={false} value={folder} onChange={setFolder} options={[{ value: 'active', label: 'Активные' }, { value: 'archive', label: 'Архив' }, { value: 'all', label: 'Все чаты' }]} />
+          <button type="button" className={'chip filter-chip-trigger' + (unreadOnly ? ' is-active' : '')} aria-pressed={unreadOnly} onClick={() => setUnreadOnly((value) => !value)}>Непрочитанные <span>{unreadChats}</span></button>
           <span className="chat-registry-counter">Чатов: {filtered.length}{unreadTotal > 0 && ` · Новых сообщений: ${unreadTotal}`}</span>
         </div>
         <div className="chat-registry-filters">
           <SearchBox value={search} onChange={setSearch} placeholder="Клиент, заказ или сообщение" />
-          {mode === 'byType' && <div className="chat-registry-type-filter"><ActionMenu trigger={
-            <button type="button" className="chip ghost"><span>{TYPE_FILTERS.find((f) => f.key === typeFilter).label}</span><Icon name="chevDown" /></button>
-          } items={TYPE_FILTERS.map((f) => ({
-            icon: typeFilter === f.key ? 'check' : null,
-            label: f.label + ' · ' + (f.key === 'all' ? searched.length : typeCount(f.key)),
-            onClick: () => setTypeFilter(f.key),
-          }))} /></div>}
+          {mode === 'byType' && <FilterChip className="chat-registry-type-filter" label="Тип чата" allowAll={false} value={typeFilter} onChange={setTypeFilter} options={TYPE_FILTERS.map(f => ({ value: f.key, label: f.label + ' · ' + (f.key === 'all' ? searched.length : typeCount(f.key)) }))} />}
           <div className="trip-toggle chat-registry-grouping" role="group" aria-label="Группировка чатов">
             <button type="button" className={mode === 'byType' ? 'on' : ''} aria-pressed={mode === 'byType'} onClick={() => setMode('byType')}>По типу</button>
             <button type="button" className={mode === 'byService' ? 'on' : ''} aria-pressed={mode === 'byService'} onClick={() => setMode('byService')}>По услуге</button>

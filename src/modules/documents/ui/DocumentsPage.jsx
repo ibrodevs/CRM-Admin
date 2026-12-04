@@ -14,6 +14,7 @@ import { Input } from '../../../shared/ui/Input.jsx';
 import { Pill } from '../../../shared/ui/Pill.jsx';
 import { SearchBox } from '../../../shared/ui/SearchBox.jsx';
 import { Select } from '../../../shared/ui/Select.jsx';
+import { FilterChip } from '../../../shared/ui/FilterChip.jsx';
 import { Tabs } from '../../../shared/ui/Tabs.jsx';
 import { plural } from '../../../shared/ui/plural.js';
 import { useToast } from '../../../shared/ui/Toast.jsx';
@@ -676,7 +677,7 @@ function DocCenter({ scopeOrder, participants, services, onOpenDoc, initialDocum
       <PageActions><Button icon="plus" onClick={() => setUploadFor({})}>Загрузить</Button></PageActions>
       <RegistryWorkspace route={scopeOrder ? null : "documents"} filterState={scopeOrder ? null : { q, tab, fStatus, view }} onApplyFilters={saved => { setQ(saved.q); setTab(saved.tab); setFStatus(saved.fStatus); setView(saved.view); }} toolbarClassName="documents-toolbar" toolbarLabel="Поиск и фильтры документов" toolbarItems={<>
         <SearchBox value={q} onChange={setQ} placeholder={view === 'byType' ? 'Поиск документа…' : 'Поиск пассажира или документа…'} />
-        <Select aria-label="Статус документов" value={fStatus} onChange={(event) => setFStatus(event.target.value)} options={[{ value: '', label: 'Все статусы' }, ...Object.keys(DOC_STATUS2).map((status) => ({ value: status, label: status }))]} />
+        <FilterChip label="Статус" allLabel="Все статусы" aria-label="Статус документов" value={fStatus} onChange={setFStatus} options={Object.keys(DOC_STATUS2)} />
 
       </>}>
 
