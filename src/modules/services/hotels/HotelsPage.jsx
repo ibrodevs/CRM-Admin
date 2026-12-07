@@ -798,7 +798,7 @@ function HotelPanelHead({ hotel, checkin, checkout, nights, guestsLabel, guests,
 function RoomPanel({ hotel, selRoom, selTariff, onPickRoom, checkin, checkout, guestsLabel, nights, onClose, onProceed, groupMode, onContact, occupancyRooms, onSearchStay, searching, searchError, unavailable }) {
   const [headerEditing, setHeaderEditing] = useState(false);
   return (
-    <StackPanel title="Выбор номера" width="min(1240px,96vw)" onClose={onClose}>
+    <StackPanel workspace title="Выбор номера" width="min(1240px,96vw)" onClose={onClose}>
       <Breadcrumbs items={[{label:'Подбор услуг'}, {label:'Отели',onClick:onClose}, {label:'Выбор номера'}]} />
       <HotelPanelHead hotel={hotel} checkin={checkin} checkout={checkout} nights={nights} guestsLabel={guestsLabel} onEdit={onClose}
         occupancyRooms={occupancyRooms} onSearchStay={onSearchStay} searching={searching} searchError={searchError} onEditingChange={setHeaderEditing} />

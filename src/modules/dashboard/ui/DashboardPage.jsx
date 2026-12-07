@@ -288,7 +288,7 @@ function DetailedSearchPanelContent({ open = true, onClose, initialKind, onOpenO
     else onClose();
   };
   return (
-    <StackPanel open={open} className="free-booking free-booking-workspace" title="Свободное бронирование" width="min(1320px,96vw)" onClose={requestClose} closeOnBackdrop
+    <StackPanel open={open} workspace className="free-booking free-booking-workspace" title="Свободное бронирование" width="min(1320px,96vw)" onClose={requestClose} closeOnBackdrop
       footer={draft.length ? (
         <>
           <div style={{ flex: 1, alignSelf: 'center', color: 'var(--muted)', fontSize: 14 }}>Выбрано: <b style={{ color: 'var(--ink)' }}>{draft.length}</b> {plural(draft.length, ['услуга', 'услуги', 'услуг'])}</div>

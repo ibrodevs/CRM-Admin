@@ -1,34 +1,37 @@
 import ReactDOM from 'react-dom';
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { AIRPORTS } from '../../../legacy/data/index.jsx';
 import { Icon } from '../../../shared/icons/index.jsx';
 import { EmptyState } from '../../../shared/ui/EmptyState.jsx';
 import { SearchBox } from '../../../shared/ui/SearchBox.jsx';
-import { useOverlayLayer, useOverlayZIndex } from '../../../shared/ui/Overlays.jsx';
+import { useOverlayLayer, useOverlayZIndex, useOverlayFocus, OVERLAY_LAYERS, isPrintGuardActive } from '../../../shared/ui/Overlays.jsx';
 
 const PanelVisibilityContext = createContext(true);
 export function usePanelVisibility() { return useContext(PanelVisibilityContext); }
 
-function StackPanel({ open = true, title, onClose, footer, children, width, compact = false, className = '', closeOnBackdrop = false }) {
+function StackPanel({ open = true, title, onClose, footer, children, width, workspace = false, compact = false, className = '', closeOnBackdrop = false }) {
   // Панель участвует в общем стеке оверлеев: Escape закрывает только верхний
   // слой, а z-index ставит открытый изнутри Drawer поверх этой панели.
   const visible = usePanelVisibility() && open;
-  useOverlayLayer(visible, onClose);
+  const panelRef = useRef(null);
+  const layerRef = useOverlayLayer(visible, onClose, { panelRef, workspace, compact });
   const zIndex = useOverlayZIndex(visible);
+  useOverlayFocus(visible, panelRef, layerRef);
 
   const closeFromBackdrop = (event) => {
     if (!visible || event.target !== event.currentTarget || (event.button != null && event.button !== 0)) return;
+    if (isPrintGuardActive() || OVERLAY_LAYERS.at(-1) !== layerRef.current) return;
     if (!(typeof closeOnBackdrop === 'function' ? closeOnBackdrop() : closeOnBackdrop)) return;
     // Handle before focused fields/autocomplete can consume the outside click.
     // Cancelling pointerdown also prevents the compatibility mousedown and click-through.
-    event.preventDefault();
+    event.preventDefault?.();
     event.stopPropagation();
     onClose();
   };
 
   const node = (
-    <div className={'drawer-stack' + (compact ? ' drawer-stack-compact' : '')} style={{ zIndex, display: visible ? undefined : 'none' }} aria-hidden={!visible || undefined} onPointerDownCapture={closeFromBackdrop} onClick={(event) => event.stopPropagation()} onMouseDown={(event) => { event.stopPropagation(); if (event.target === event.currentTarget && (typeof closeOnBackdrop === 'function' ? closeOnBackdrop() : closeOnBackdrop)) onClose(); }}>
-      <div className={'drawer-stack-panel scroll' + (className ? ' ' + className : '')} style={width ? { width } : undefined}>
+    <div className={'drawer-stack' + (compact ? ' drawer-stack-compact' : '')} style={{ zIndex, display: visible ? undefined : 'none' }} aria-hidden={!visible || undefined} onPointerDownCapture={closeFromBackdrop} onClick={(event) => event.stopPropagation()} onMouseDown={(event) => { event.stopPropagation(); closeFromBackdrop(event); }}>
+      <div ref={panelRef} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} className={'drawer-stack-panel scroll' + (className ? ' ' + className : '')} style={width ? { width } : undefined}>
         <div className="drawer-stack-header" style={{ padding: '20px 26px 16px', position: 'sticky', top: 0, background: 'var(--surface)', zIndex: 2, borderBottom: '1px solid var(--line)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <h3 style={{ fontSize: 18, fontWeight: 700, color: 'var(--ink)', margin: 0 }}>{title}</h3>
           <button type="button" className="modal-close" onClick={onClose} aria-label="Закрыть панель"><Icon name="x" /></button>

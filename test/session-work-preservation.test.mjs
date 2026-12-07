@@ -68,8 +68,8 @@ test('clicking the backdrop keeps hotel search and placement panels open', () =>
   let closed = 0;
   const { StackPanel } = load('../src/modules/locations/ui/SharedPanels.jsx', (name) => {
     if (name.includes('Drafts')) return { DraftNoticeSlot: 'DraftNoticeSlot' };
-    if (name === 'react') return { ...require('react'), useContext: () => true };
-    if (name.includes('Overlays')) return { useOverlayLayer() {}, useOverlayZIndex: () => 100 };
+    if (name === 'react') return { ...require('react'), useContext: () => true, useRef: initial => ({ current: initial }) };
+    if (name.includes('Overlays')) return { useOverlayLayer: () => ({ current: undefined }), useOverlayZIndex: () => 100, useOverlayFocus() {}, OVERLAY_LAYERS: [], isPrintGuardActive: () => false };
     if (name.includes('data/index')) return { AIRPORTS: [] };
     if (name.includes('icons')) return { Icon: 'Icon' };
     if (name.includes('EmptyState')) return { EmptyState: 'EmptyState' };
@@ -171,8 +171,8 @@ test('hotel map backdrop closes only the map and retains the search underneath',
 
 test('flight fare and nested details close only their own layer on the backdrop', () => {
   const { StackPanel } = load('../src/modules/locations/ui/SharedPanels.jsx', (name) => {
-    if (name === 'react') return { ...require('react'), useContext: () => true };
-    if (name.includes('Overlays')) return { useOverlayLayer() {}, useOverlayZIndex: () => 100 };
+    if (name === 'react') return { ...require('react'), useContext: () => true, useRef: initial => ({ current: initial }) };
+    if (name.includes('Overlays')) return { useOverlayLayer: () => ({ current: undefined }), useOverlayZIndex: () => 100, useOverlayFocus() {}, OVERLAY_LAYERS: [], isPrintGuardActive: () => false };
     if (name.includes('data/index')) return { AIRPORTS: [] };
     if (name.includes('icons')) return { Icon: 'Icon' };
     if (name.includes('EmptyState')) return { EmptyState: 'EmptyState' };

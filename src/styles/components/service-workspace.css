@@ -1,0 +1,91 @@
+/* One service canvas: a full workspace up to navigation and a restrained stack. */
+.service-overlay{background:rgba(20,27,42,.18);backdrop-filter:none;overscroll-behavior:contain}
+.service-overlay-panel.drawer,.service-overlay-panel.drawer-stack-panel{
+  width:calc(100% - var(--workspace-left,0px))!important;max-width:none;min-width:0;
+  height:100%;height:100dvh;max-height:100dvh;overflow:hidden;flex:none;
+  border-left:1px solid var(--line);background:var(--surface-2);box-shadow:-8px 0 24px rgba(20,27,42,.06);
+}
+.service-overlay-panel>:is(.drawer-head,.drawer-stack-header){
+  box-sizing:border-box;flex:0 0 64px;min-height:64px;height:64px;padding:10px 24px!important;
+  position:relative!important;top:auto!important;gap:16px;background:var(--surface)!important;
+  border-bottom:1px solid var(--line);z-index:2;
+}
+.service-overlay-panel>:is(.drawer-head,.drawer-stack-header)>:first-child{min-width:0}
+.service-overlay-panel>:is(.drawer-head,.drawer-stack-header) :is(h2,h3,.modal-title){
+  margin:0;font-size:18px!important;line-height:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.service-overlay-panel>.drawer-head .modal-sub{margin-top:2px;font-size:12px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.service-overlay-panel>:is(.drawer-head,.drawer-stack-header)>.modal-close{flex:0 0 36px;width:36px;height:36px}
+.service-overlay-panel>:is(.drawer-body,.drawer-stack-body){
+  box-sizing:border-box;flex:1 1 0!important;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;
+  padding:20px 24px!important;overscroll-behavior:contain;scrollbar-gutter:stable;
+}
+.service-overlay-panel>:is(.drawer-foot,.drawer-stack-footer){
+  box-sizing:border-box;flex:0 0 auto;position:relative!important;bottom:auto!important;
+  display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:10px!important;
+  padding:12px 24px!important;min-height:64px;border-top:1px solid var(--line);
+  background:var(--surface)!important;z-index:2;
+}
+.service-overlay-panel>:is(.drawer-foot,.drawer-stack-footer)>.btn{flex-shrink:0;max-width:100%}
+.service-overlay-panel .service-search-header{
+  padding:14px 16px;margin:0 0 16px;border:1px solid var(--line);border-radius:12px;
+  background:var(--surface);gap:12px 20px;
+}
+.service-overlay-panel .ssh-icon{width:40px;height:40px;flex-basis:40px;border-radius:10px}
+.service-overlay-panel .ssh-icon svg{width:21px;height:21px}
+.service-overlay-panel .ssh-identity{gap:10px}
+.service-overlay-panel .ssh-identity h3{font-size:15px}
+.service-overlay-panel .ssh-identity p{font-size:12px;margin-top:3px;line-height:1.4}
+.service-overlay-panel .ssh-supplier{font-size:11px;margin-top:4px}
+.service-overlay-panel .flight-search-header{grid-template-columns:minmax(0,1fr) minmax(0,540px)}
+.service-overlay-panel .service-search-body{
+  padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--surface);min-width:0;
+}
+.service-overlay-panel .flight-fare-itinerary{padding:12px 14px;margin-bottom:14px;border-radius:10px;background:var(--surface-2)}
+.service-overlay-panel .flight-fare-itinerary-head{margin-bottom:6px;gap:8px;font-size:13px}
+.service-overlay-panel .flight-fare-itinerary .leg-tl{display:grid;grid-template-columns:160px minmax(0,1fr);gap:6px 16px;padding:10px 0}
+.service-overlay-panel .flight-fare-itinerary .leg-tl>:not(.leg-tl-head){grid-column:2}
+.service-overlay-panel .flight-fare-itinerary .leg-tl-head{grid-column:1;grid-row:1;align-self:start;display:grid;gap:4px}
+.service-overlay-panel .flight-fare-itinerary .leg-tl-total{margin-left:0;font-size:11px}
+.service-overlay-panel .flight-fare-itinerary .leg-tl-head{margin-bottom:6px;font-size:12px;gap:8px}
+.service-overlay-panel .flight-fare-itinerary .leg-seg{padding:4px 0;gap:12px}
+.service-overlay-panel .flight-fare-itinerary .leg-seg-time .t{font-size:16px}
+.service-overlay-panel .flight-fare-itinerary .leg-seg-time .ap{font-size:11px}
+.service-overlay-panel .flight-fare-itinerary .leg-seg-mid .d{font-size:11px}
+.service-overlay-panel .flight-fare-itinerary .leg-seg-mid .fn{font-size:11px;margin-top:4px}
+.service-overlay-panel .flight-fare-selector{gap:14px;margin-bottom:0}
+.service-overlay-panel .flight-fare-section-head{margin-bottom:8px}
+.service-overlay-panel .flight-auto-rules{padding:10px 12px;margin:12px 0;font-size:12px}
+.service-overlay-panel .flight-fare-current{padding:12px 14px}
+.service-overlay-panel .flight-fare-class{min-width:128px;padding:9px 12px;gap:9px}
+.service-overlay-panel .passenger-fare-row{background:var(--surface);min-width:0}
+.service-overlay-panel .hotel-catalog-content{padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.service-overlay-panel .loyalty-program-types{display:flex;flex-wrap:wrap;gap:4px}
+.service-overlay-panel .loyalty-program-types>.seg-btn{flex:0 0 auto}
+@container(max-width:1050px){
+  .service-overlay-panel .flight-search-header{grid-template-columns:minmax(0,1fr)}
+}
+@container(max-width:700px){
+  .service-overlay-panel .service-search-body{padding:12px}
+  .service-overlay-panel .flight-fare-itinerary-head>.pill{margin-left:0!important}
+  .service-overlay-panel .flight-fare-itinerary .leg-tl{grid-template-columns:minmax(0,1fr);gap:4px}
+  .service-overlay-panel .flight-fare-itinerary .leg-tl>:not(.leg-tl-head){grid-column:1}
+  .service-overlay-panel .flight-fare-itinerary .leg-tl-head{display:flex;flex-wrap:wrap;grid-row:auto}
+  .service-overlay-panel .flight-search-header .ssh-fields{grid-template-columns:minmax(0,1fr)}
+  .service-overlay-panel .flight-search-header .ssh-action{grid-column:1;max-width:none;width:100%}
+  .service-overlay-panel .flight-search-header.is-editing .ssh-inputs{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:760px){
+  .service-overlay-panel.drawer,.service-overlay-panel.drawer-stack-panel{border-left:0;width:100%!important}
+  .service-overlay-panel>:is(.drawer-head,.drawer-stack-header){padding:10px 16px!important}
+  .service-overlay-panel>:is(.drawer-body,.drawer-stack-body){padding:14px 12px!important}
+  .service-overlay-panel>:is(.drawer-foot,.drawer-stack-footer){padding:10px 12px calc(10px + env(safe-area-inset-bottom))!important}
+  .service-overlay-panel>:is(.drawer-foot,.drawer-stack-footer)>.btn{flex:1 1 auto;min-width:0;white-space:normal;height:auto;min-height:40px}
+  .service-overlay-panel>:is(.drawer-foot,.drawer-stack-footer)>:is(.ft-total,.rail-foot-note,.flight-fare-total){flex-basis:100%;margin:0!important}
+}
+@container(max-width:420px){
+  .service-overlay-panel .flight-search-header .ssh-inputs,.service-overlay-panel .flight-search-header.is-editing .ssh-inputs{grid-template-columns:1fr}
+  .service-overlay-panel .flight-fare-current{align-items:stretch;flex-direction:column;gap:10px}
+  .service-overlay-panel .flight-fare-current>.btn{width:100%}
+}
+@media(prefers-reduced-motion:reduce){.service-overlay-panel{animation:none}}

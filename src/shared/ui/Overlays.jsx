@@ -9,6 +9,7 @@ import { Button } from './Button.jsx';
 // панели: оператор из вложенного предпросмотра вылетал в общий список,
 // потеряв открытый редактор.
 const OVERLAY_LAYERS = [];
+let overlayLayerOrder = 0;
 
 // ——— Порядок наложения ————————————————————————————————————————————————
 // Все оверлеи рендерятся порталом в body, поэтому порядок в DOM не отражает
@@ -35,6 +36,47 @@ function useOverlayZIndex(open) {
 }
 
 let overlayEscapeBound = false;
+
+// Service workflows share one canvas. A child reveals a small strip of the
+// previous panel instead of choosing an unrelated width or resizing its parent.
+function workspacePanelLeft(viewportWidth, sidebarRight, depth) {
+  if (viewportWidth <= 760) return 0;
+  const base = Math.max(0, Math.min(sidebarRight, viewportWidth - 320));
+  return base + Math.min(Math.min(depth, 3) * 24, Math.max(0, viewportWidth - base - 680));
+}
+
+function syncOverlayWorkspace() {
+  if (typeof document === 'undefined') return;
+  const viewportWidth = document.documentElement?.clientWidth || window.innerWidth;
+  const sidebarRight = document.querySelector('.sidebar')?.getBoundingClientRect().right || 0;
+  let depth = -1;
+  for (const layer of OVERLAY_LAYERS) {
+    const panel = layer.panelRef?.current;
+    if (!panel?.classList) continue;
+    if (layer.workspace && depth < 0) depth = 0;
+    const managed = depth >= 0 && !layer.compact;
+    panel.classList.toggle('service-overlay-panel', managed);
+    panel.parentElement?.classList.toggle('service-overlay', managed);
+    if (managed) {
+      panel.style.setProperty('--workspace-left', `${workspacePanelLeft(viewportWidth, sidebarRight, depth)}px`);
+      panel.dataset.workspaceDepth = String(depth++);
+    } else {
+      panel.style.removeProperty('--workspace-left');
+      delete panel.dataset.workspaceDepth;
+    }
+  }
+}
+
+let overlayWorkspaceObserver;
+function observeOverlayWorkspace() {
+  if (typeof document === 'undefined') return;
+  window.addEventListener('resize', syncOverlayWorkspace);
+  const sidebar = document.querySelector('.sidebar');
+  if (!overlayWorkspaceObserver && sidebar && typeof ResizeObserver !== 'undefined') {
+    overlayWorkspaceObserver = new ResizeObserver(syncOverlayWorkspace);
+    overlayWorkspaceObserver.observe(sidebar);
+  }
+}
 
 // Диалог печати браузера возвращает фокус в страницу и в части браузеров
 // доставляет туда же Escape, которым его закрыли. На время печати и коротко
@@ -94,19 +136,35 @@ function bindOverlayEscape() {
 
 // Регистрация окна в стеке. onClose читается через ref, поэтому пересоздание
 // обработчика на каждом рендере не переставляет слой в конец стека.
-function useOverlayLayer(open, onClose) {
+function useOverlayLayer(open, onClose, { panelRef, workspace = false, compact = false } = {}) {
   const closeRef = useRef(onClose);
+  const layerRef = useRef(null);
+  const orderRef = useRef(0);
+  if (!open) orderRef.current = 0;
+  else if (!orderRef.current) orderRef.current = ++overlayLayerOrder;
   closeRef.current = onClose;
   useEffect(() => {
     if (!open) return undefined;
     bindOverlayEscape();
-    const layer = { close: () => { if (closeRef.current) closeRef.current(); } };
+    const layer = { order: orderRef.current, panelRef, workspace, compact, close: () => { if (closeRef.current) closeRef.current(); } };
+    layerRef.current = layer;
     OVERLAY_LAYERS.push(layer);
+    // React commits child effects first; visual nesting follows render order.
+    OVERLAY_LAYERS.sort((a, b) => a.order - b.order);
+    if (panelRef) { syncOverlayWorkspace(); observeOverlayWorkspace(); }
     return () => {
       const index = OVERLAY_LAYERS.indexOf(layer);
       if (index >= 0) OVERLAY_LAYERS.splice(index, 1);
+      layerRef.current = null;
+      syncOverlayWorkspace();
+      if (!OVERLAY_LAYERS.length) {
+        if (typeof window !== 'undefined') window.removeEventListener('resize', syncOverlayWorkspace);
+        overlayWorkspaceObserver?.disconnect();
+        overlayWorkspaceObserver = undefined;
+      }
     };
-  }, [open]);
+  }, [open, panelRef, workspace, compact]);
+  return layerRef;
 }
 
 // Клик по подложке закрывает окно, но не сразу после печати и не когда поверх
@@ -119,19 +177,19 @@ function overlayBackdropClose(event, onClose) {
 
 const MODAL_FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-function Modal({ open, onClose, children, size, className = '', ariaLabel = 'Диалоговое окно' }) {
-  const modalRef = useRef(null);
-  useOverlayLayer(open, onClose);
-  const zIndex = useOverlayZIndex(open);
+function useOverlayFocus(open, modalRef, layerRef) {
   useEffect(() => {
-    if (!open) return;
+    if (!open || typeof document === 'undefined') return;
     const previousFocus = document.activeElement;
+    const panel = modalRef.current;
+    const isTop = () => OVERLAY_LAYERS.at(-1) === layerRef.current;
     const frame = window.requestAnimationFrame(() => {
-      modalRef.current?.focus();
+      if (isTop() && panel && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true });
     });
     const h = (e) => {
-      if (e.key !== 'Tab' || !modalRef.current) return;
-      const controls = Array.from(modalRef.current.querySelectorAll(MODAL_FOCUSABLE));
+      if (e.key !== 'Tab' || !modalRef.current || !isTop()) return;
+      const controls = Array.from(modalRef.current.querySelectorAll(MODAL_FOCUSABLE)).filter((node) =>
+        !node.closest?.('[hidden], [inert], [aria-hidden="true"]') && (!node.getClientRects || node.getClientRects().length));
       if (!controls.length) {
         e.preventDefault();
         modalRef.current.focus();
@@ -151,9 +209,18 @@ function Modal({ open, onClose, children, size, className = '', ariaLabel = 'Д�
     return () => {
       window.cancelAnimationFrame(frame);
       window.removeEventListener('keydown', h);
-      previousFocus?.focus?.();
+      if ((document.activeElement === document.body || document.activeElement === panel || panel?.contains(document.activeElement)) && previousFocus?.isConnected !== false) {
+        previousFocus?.focus?.({ preventScroll: true });
+      }
     };
-  }, [open, onClose]);
+  }, [open, modalRef, layerRef]);
+}
+
+function Modal({ open, onClose, children, size, className = '', ariaLabel = 'Диалоговое окно' }) {
+  const modalRef = useRef(null);
+  const layerRef = useOverlayLayer(open, onClose);
+  const zIndex = useOverlayZIndex(open);
+  useOverlayFocus(open, modalRef, layerRef);
   if (!open) return null;
   const sizeClass = size ? 'modal-' + size + ' ' : '';
   return (
@@ -177,21 +244,23 @@ function ModalHeader({ title, sub, onClose }) {
   );
 }
 
-function Drawer({ open, onClose, title, sub, children, footer, width, className = '' }) {
-  useOverlayLayer(open, onClose);
+function Drawer({ open, onClose, title, sub, children, footer, width, compact = false, className = '' }) {
+  const drawerRef = useRef(null);
+  const layerRef = useOverlayLayer(open, onClose, { panelRef: drawerRef, compact });
   const zIndex = useOverlayZIndex(open);
+  useOverlayFocus(open, drawerRef, layerRef);
   if (!open) return null;
   // Рендерим порталом в body: иначе вложенный в другую панель (container-type/overflow)
   // Drawer с position:fixed привязывается к коробке родителя и открывается неправильно.
   const node = (
     <div className="drawer-overlay" style={{ zIndex }} onMouseDown={(e) => overlayBackdropClose(e, onClose)}>
-      <div className={`drawer scroll${className ? ` ${className}` : ''}`} style={width ? { width } : null}>
+      <div ref={drawerRef} className={`drawer scroll${className ? ` ${className}` : ''}`} style={width ? { width } : null} role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : 'Диалоговое окно'} tabIndex={-1}>
         <div className="drawer-head">
           <div>
             <h2 className="modal-title" style={{ fontSize: 24 }}>{title}</h2>
             {sub && <div className="modal-sub">{sub}</div>}
           </div>
-          <button className="modal-close" aria-label={'Закрыть окно «' + title + '»'} onClick={onClose}><Icon name="x" /></button>
+          <button type="button" className="modal-close" aria-label={'Закрыть окно «' + title + '»'} onClick={onClose}><Icon name="x" /></button>
         </div>
         <div className="drawer-body">{children}</div>
         {footer && <div className="drawer-foot">{footer}</div>}
@@ -203,7 +272,7 @@ function Drawer({ open, onClose, title, sub, children, footer, width, className 
 
 function ConfirmDialog({ open, title = 'Вы уверены?', message, confirmLabel = 'Удалить', confirmVariant = 'danger', onConfirm, onCancel }) {
   return (
-    <Drawer open={open} onClose={onCancel} title={title} width="min(440px,92vw)" className="confirm-dialog-drawer"
+    <Drawer compact open={open} onClose={onCancel} title={title} width="min(440px,92vw)" className="confirm-dialog-drawer"
       footer={<>
         <Button variant="secondary" onClick={onCancel} style={{ flex: 1 }}>Отменить</Button>
         <Button variant={confirmVariant} onClick={onConfirm} style={{ flex: 1 }}>{confirmLabel}</Button>
@@ -213,4 +282,4 @@ function ConfirmDialog({ open, title = 'Вы уверены?', message, confirmL
   );
 }
 
-export { OVERLAY_LAYERS, OVERLAY_Z_BASE, useOverlayZIndex, overlayEscapeBound, printGuardUntil, isPrintGuardActive, holdOverlaysDuringPrint, printOverlayScope, bindOverlayEscape, useOverlayLayer, overlayBackdropClose, MODAL_FOCUSABLE, Modal, ModalHeader, Drawer, ConfirmDialog };
+export { OVERLAY_LAYERS, OVERLAY_Z_BASE, useOverlayZIndex, overlayEscapeBound, printGuardUntil, isPrintGuardActive, holdOverlaysDuringPrint, printOverlayScope, bindOverlayEscape, useOverlayLayer, useOverlayFocus, workspacePanelLeft, syncOverlayWorkspace, overlayBackdropClose, MODAL_FOCUSABLE, Modal, ModalHeader, Drawer, ConfirmDialog };

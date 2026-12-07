@@ -86,7 +86,7 @@ test('printing keeps the operator inside the receipt editor', () => {
   // Escape закрывает только верхнее окно, а не весь стек панелей.
   assert.match(ui, /const OVERLAY_LAYERS = \[\]/);
   assert.match(ui, /const top = OVERLAY_LAYERS\[OVERLAY_LAYERS\.length - 1\]/);
-  assert.match(ui, /function useOverlayLayer\(open, onClose\)/);
+  assert.match(ui, /function useOverlayLayer\(open, onClose(?:,|\))/);
   assert.doesNotMatch(ui, /const h = \(e\) => \{ if \(e\.key === 'Escape'\) onClose && onClose\(\); \};/);
   // На время печати закрытие по Escape и клику по подложке заблокировано.
   assert.match(ui, /function isPrintGuardActive\(\)/);

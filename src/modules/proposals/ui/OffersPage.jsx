@@ -418,7 +418,7 @@ function KpServicePickerContent({ participants = [], currency = getDefaultCurren
     setAdded(n => n + accepted); toast(`Добавлено в КП: ${accepted}`, 'ok'); return true;
   };
   return (
-    <StackPanel closeOnBackdrop className="free-booking free-booking-workspace" title="Подбор услуг для КП" width="min(1320px,96vw)" onClose={requestClose}
+    <StackPanel closeOnBackdrop workspace className="free-booking free-booking-workspace" title="Подбор услуг для КП" width="min(1320px,96vw)" onClose={requestClose}
       footer={<>
         <SelectionSummary caption="Состав КП" count={items.length} currency={currency} amount={items.length && items.every(item => item.price !== '' && item.price != null && Number.isFinite(Number(item.price))) ? items.reduce((sum,item) => sum+Number(item.price),0) : null}>Услуги ещё не забронированы</SelectionSummary>
         <Button icon="check" onClick={requestClose}>Готово</Button>
