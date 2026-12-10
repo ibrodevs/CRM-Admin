@@ -354,7 +354,17 @@ const OP_CHECKS_BY_KIND = {
 };
 function OperationConfirmModal({ open, action, kind = 'Авиа', service, fin = {}, warnings = [], onConfirm, onClose, needComment }) {
   const [comment, setComment] = useState('');
-  useEffect(() => { if (open) setComment(''); }, [open, action]);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const submit = async () => {
+    if (submitting) return;
+    setSubmitting(true); setError('');
+    try { const result = await onConfirm?.({ comment }); if (result !== false) onClose?.(); }
+    catch (failure) { setError(failure.message || 'Не удалось выполнить операцию'); }
+    finally { setSubmitting(false); }
+  };
+  const close = () => { if (!submitting) onClose?.(); };
+  useEffect(() => { if (open) { setComment(''); setError(''); } }, [open, action]);
   if (!open) return null;
   const cfg = OP_CONFIRM_ACTIONS[action] || OP_CONFIRM_ACTIONS.issue;
   const checks = OP_CHECKS_BY_KIND[kind] || OP_CHECKS_BY_KIND['Авиа'];
@@ -366,9 +376,9 @@ function OperationConfirmModal({ open, action, kind = 'Авиа', service, fin =
   ].filter((r) => r[1] != null);
   const total = fin.total != null ? fin.total : null;
   return (
-    <Modal open onClose={onClose} size="md" ariaLabel={cfg.title}>
+    <Modal open onClose={close} size="md" ariaLabel={cfg.title}>
       <div className="operation-confirm-modal">
-        <ModalHeader title={cfg.title} sub={(service || 'Услуга') + ' · ' + kind} onClose={onClose} />
+        <ModalHeader title={cfg.title} sub={(service || 'Услуга') + ' · ' + kind} onClose={close} />
         <div className="opc-scroll scroll">
 
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 11, padding: '13px 15px', borderRadius: 12,
@@ -435,9 +445,11 @@ function OperationConfirmModal({ open, action, kind = 'Авиа', service, fin =
             <span style={{ fontSize: 12.5, fontWeight: 700, color: cfg.tone === 'danger' ? 'var(--red)' : 'var(--amber)' }}>Действие необратимо — отменить автоматически будет нельзя</span>
           </div>
         )}
+        {error && <p role="alert" className="kp-error">{error}</p>}
+        {submitting && <p role="status" className="hint">Выполняем запрос. Дождитесь ответа сервера…</p>}
         <div className="opc-action-bar">
-          <Button variant="secondary" onClick={onClose}>Отмена</Button>
-          <Button variant={cfg.tone === 'danger' ? 'danger' : 'primary'} icon="check" onClick={() => { onConfirm && onConfirm({ comment }); onClose && onClose(); }}>{cfg.verb}</Button>
+          <Button variant="secondary" disabled={submitting} onClick={close}>Отмена</Button>
+          <Button variant={cfg.tone === 'danger' ? 'danger' : 'primary'} icon={submitting ? 'loader' : 'check'} disabled={submitting} onClick={submit}>{submitting ? 'Выполняется…' : cfg.verb}</Button>
         </div>
       </div>
     </Modal>

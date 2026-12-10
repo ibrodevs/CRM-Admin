@@ -9,9 +9,9 @@ const nodes = node => Array.isArray(node) ? node.flatMap(nodes) : node?.props ? 
 test('inline filters and draft tabs share a toolbar without unmounting entered work', () => {
   let view = 'work';
   const mod = new Module(import.meta.filename);
-  mod.require = name => name === 'react' ? { ...require('react'), useState: () => [view, value => { view = value; }] }
+  mod.require = name => name === 'react' ? { ...require('react'), useState: () => [view, value => { view = value; }], useRef: () => ({current:null}) }
     : name === './Drafts.jsx' ? { DraftWorkspaceList: 'DraftWorkspaceList' }
-    : name === '../ui/RegistryToolbar.jsx' ? { RegistryToolbar: 'RegistryToolbar' } : name === '../ui/SavedFilters.jsx' ? { SavedFilters: 'SavedFilters' } : require(name);
+    : name === '../ui/RegistryToolbar.jsx' ? { RegistryToolbar: 'RegistryToolbar' } : name === '../ui/SavedFilters.jsx' ? { SavedFilters: 'SavedFilters' } : name === '../ui/TableColumns.jsx' ? { TableColumns: 'TableColumns' } : require(name);
   mod._compile(babel.transformSync(readFileSync(new URL('../src/shared/drafts/RegistryWorkspace.jsx', import.meta.url), 'utf8'), {
     filename: 'workspace.jsx', presets: ['next/babel'], configFile: false, babelrc: false, envName: 'test',
   }).code, import.meta.filename);
@@ -20,7 +20,7 @@ test('inline filters and draft tabs share a toolbar without unmounting entered w
   const render = route => mod.exports.RegistryWorkspace({ route, toolbarItems: filters, stats: 'reference totals', children: work });
   let tree = render('clients');
   const toolbar = nodes(tree).find(node => node.type === 'RegistryToolbar');
-  assert.equal(toolbar.props.children, filters);
+  assert.ok(nodes(toolbar).includes(filters));
   assert.equal(toolbar.props.stats, 'reference totals');
   nodes(toolbar.props.tabs).find(node => node.props.children === 'Черновики').props.onClick();
   tree = render('clients');
@@ -31,7 +31,7 @@ test('inline filters and draft tabs share a toolbar without unmounting entered w
   assert.equal(nodes(tree).find(node => node.type === 'DraftWorkspaceList').props.route, 'clients');
   assert.equal(nodes(tree).find(node => node.props.children === work).props.hidden, true);
   nodes(draftToolbar.props.tabs).find(node => node.props.children === 'Рабочий список').props.onClick();
-  assert.equal(nodes(render('clients')).find(node => node.type === 'RegistryToolbar').props.children, filters);
+  assert.ok(nodes(render('clients')).includes(filters));
   assert.equal(nodes(render('clients')).find(node => node.type === 'form'), work);
   assert.equal(nodes(render(null)).some(node => node.type === 'DraftWorkspaceList' || node.props.role === 'tablist'), false);
 });

@@ -178,6 +178,8 @@ export async function proxyToBackend(request, pathname) {
     // diagnostic headers through the BFF; otherwise a browser/PDF viewer may
     // keep rendering the earlier source response even after correction.
     for (const name of [
+      'x-frame-options',
+      'x-content-type-options',
       'accept-ranges',
       'content-range',
       'etag',

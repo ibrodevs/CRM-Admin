@@ -532,11 +532,10 @@ function PaxGroupCard({ index, name, members, onPassport, onEdit, onAddDoc, onRe
   );
 }
 
-function TabParticipants({ list, isGroup, groups, fresh, onPassport, onAdd, onEdit, onAddDoc, onRemove }) {
+function TabParticipants({ list = [], isGroup, groups = [], fresh, onPassport, onAdd, onEdit, onAddDoc, onRemove }) {
   if (!list.length) return (
-    <div className="fade-in">
-      <EmptyState icon="users" title="Участников пока нет" sub="Добавьте пассажиров поездки и их документы здесь" />
-      <div style={{ display: 'flex', justifyContent: 'center', marginTop: -12 }}><Button icon="plus" onClick={onAdd}>Добавить участника</Button></div>
+    <div className="card card-pad participants-empty-workspace">
+      <EmptyState icon="users" title="Участников пока нет" sub="Добавьте пассажиров поездки и их документы здесь" action={<Button icon="plus" onClick={onAdd}>Добавить участника</Button>} />
     </div>
   );
   const errCount = list.filter((p) => p.docStatus !== 'ok').length;
@@ -1576,7 +1575,7 @@ function RadioFlightRow({ opt, selected, onSelect }) {
   return (
     <div className={'svcf-row sel-row' + (selected ? ' sel' : '')} onClick={onSelect}>
       <AirlineLogo code={opt.airline} size="sm" />
-      <div className="tm">{leg.dep}<div className="ap">{leg.from}</div></div>
+      <div className="tm">{leg.dep}<small className="flight-result-date">{leg.date}</small><div className="ap">{leg.from}</div></div>
       <div className="mid">
         <span className="d">{leg.dur}</span>
         <span className="ln" />
@@ -1584,7 +1583,7 @@ function RadioFlightRow({ opt, selected, onSelect }) {
           {leg.stops ? leg.stopText : technicalStopCount(leg) ? `Без пересадок · ${technicalStopLabel(technicalStopCount(leg))}` : 'Прямой'}
         </span>
       </div>
-      <div className="tm">{leg.arr}<div className="ap">{leg.to}</div></div>
+      <div className="tm">{leg.arr}<small className="flight-result-date">{leg.arrivalDate || 'Дата прилёта не указана'}</small><div className="ap">{leg.to}</div></div>
       <div className="pr"><div className="v">{money(opt.price, opt.currency)}</div><div className="c">{AIRLINES[opt.airline]?.name || opt.airline}</div></div>
       <Radio on={selected} onChange={onSelect} />
     </div>
@@ -1656,7 +1655,7 @@ function AviaCardRow({ opt, sel, onSelect }) {
   return (
     <div className={'ap-flight' + (sel ? ' sel' : '')} onClick={() => onSelect(opt)}>
       <AirlineLogo code={opt.airline} size="sm" />
-      <div className="ap-fl-time">{leg.dep}<div className="ap">{leg.from}</div></div>
+      <div className="ap-fl-time">{leg.dep}<small className="flight-result-date">{leg.date}</small><div className="ap">{leg.from}</div></div>
       <div className="ap-fl-mid">
         <div className="d">{leg.dur}</div>
         <div className="line" />
@@ -1664,7 +1663,7 @@ function AviaCardRow({ opt, sel, onSelect }) {
           {leg.stops ? leg.stopText.split('·')[0].trim() : technicalStopCount(leg) ? `Без пересадок · ${technicalStopLabel(technicalStopCount(leg))}` : 'Прямой'}
         </div>
       </div>
-      <div className="ap-fl-time">{leg.arr}<div className="ap">{leg.to}</div></div>
+      <div className="ap-fl-time">{leg.arr}<small className="flight-result-date">{leg.arrivalDate || 'Дата прилёта не указана'}</small><div className="ap">{leg.to}</div></div>
       <div className="ap-fl-pr"><div className="v">{money(opt.price, opt.currency)}</div><div className="c">{AIRLINES[opt.airline]?.name || opt.airline}</div></div>
       <Radio on={sel} onChange={() => onSelect(opt)} />
     </div>
@@ -1718,13 +1717,13 @@ function LegTimeline({ opt, title }) {
       {segs.map((s, i) => (
         <React.Fragment key={`${s.flightNo || 'segment'}-${s.dep || i}`}>
           <div className="leg-seg">
-            <div className="leg-seg-time"><div className="t">{s.dep}</div><div className="ap"><FlightAirportCode code={s.from} /></div></div>
+            <div className="leg-seg-time"><div className="t">{s.dep}</div><small className="flight-result-date">{s.date}</small><div className="ap"><FlightAirportCode code={s.from} /></div></div>
             <div className="leg-seg-mid">
               <div className="d">{s.dur}</div>
               <div className="line" />
-              <div className="fn">{air.name} · рейс {s.flightNo}</div>
+              <div className="fn">{AIRLINES[s.airline]?.name || s.airline || air.name} · рейс {s.flightNo}</div><small className="flight-aircraft">{s.aircraft ? `Самолёт: ${s.aircraft}` : 'Тип самолёта не указан поставщиком'}</small>
             </div>
-            <div className="leg-seg-time"><div className="t">{s.arr}</div><div className="ap"><FlightAirportCode code={s.to} /></div></div>
+            <div className="leg-seg-time"><div className="t">{s.arr}</div><small className="flight-result-date">{s.arrivalDate}</small><div className="ap"><FlightAirportCode code={s.to} /></div></div>
           </div>
           <TechnicalStopsDetails stops={technicalStopsOf(s)} />
           {i < segs.length - 1 && (
@@ -1774,9 +1773,9 @@ function AviaResultRow({ opt, onView, embedded }) {
   return (
     <div className={'ap-flight avia-result' + (embedded ? ' embedded' : '')} onClick={!embedded && onView ? onView : undefined}>
       <AirlineLogo code={opt.airline} size="sm" />
-      <div className="ap-fl-time">{leg.dep}<div className="ap">{leg.from}</div></div>
+      <div className="ap-fl-time">{leg.dep}<small className="flight-result-date">{leg.date}</small><div className="ap">{leg.from}</div></div>
       <FlightScaleBar leg={leg} />
-      <div className="ap-fl-time">{leg.arr}<div className="ap">{leg.to}</div></div>
+      <div className="ap-fl-time">{leg.arr}<small className="flight-result-date">{leg.arrivalDate || 'Дата прилёта не указана'}</small><div className="ap">{leg.to}</div></div>
       <div className="ap-fl-pr">
         <div className="v">{money(opt.price, opt.currency)}</div>
         <div className="c">{AIRLINES[opt.airline]?.name || opt.airline}</div>
@@ -1866,10 +1865,10 @@ function AviaListTable({ rows, onFlightFilter }) {
             const leg = r.leg; const air = AIRLINES[r.airline] || { name: r.airline };
             return (
               <tr key={r.id} style={{ cursor: 'pointer' }} onClick={r.view}>
-                <td><span style={{ fontWeight: 700 }}>{leg.dep}</span> <span style={{ color: 'var(--muted-2)', fontSize: 12 }}><FlightAirportCode code={leg.from} /></span></td>
-                <td><span style={{ fontWeight: 700 }}>{leg.arr}</span> <span style={{ color: 'var(--muted-2)', fontSize: 12 }}><FlightAirportCode code={leg.to} /></span>{r.roundtrip && <span style={{ color: 'var(--blue)', fontSize: 12 }}> · +обр</span>}</td>
+                <td><small className="flight-result-date">{leg.date}</small><span style={{ fontWeight: 700 }}>{leg.dep}</span> <span style={{ color: 'var(--muted-2)', fontSize: 12 }}><FlightAirportCode code={leg.from} /></span></td>
+                <td><small className="flight-result-date">{leg.arrivalDate}</small><span style={{ fontWeight: 700 }}>{leg.arr}</span> <span style={{ color: 'var(--muted-2)', fontSize: 12 }}><FlightAirportCode code={leg.to} /></span>{r.roundtrip && <span style={{ color: 'var(--blue)', fontSize: 12 }}> · +обр</span>}</td>
                 <td><span style={{ display: 'flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap' }}><AirlineLogo code={r.airline} size="sm" />{air.name}</span></td>
-                <td>{(leg.segs || [leg]).map((segment,i)=><button key={i} type="button" className="flight-inline-link" disabled={!onFlightFilter} onClick={e=>{e.stopPropagation();onFlightFilter?.(segment.flightNo);}}>{segment.flightNo || '—'}</button>)}</td>
+                <td>{(leg.segs || [leg]).map((segment,i)=><button key={i} type="button" className="flight-inline-link" disabled={!onFlightFilter} onClick={e=>{e.stopPropagation();onFlightFilter?.(segment.flightNo);}}>{segment.flightNo || '—'}</button>)}<small className="flight-aircraft">{[...new Set(legSegments(leg).map(segment => segment.aircraft).filter(Boolean))].join(' · ') || 'Самолёт не указан'}</small></td>
                 <td style={{ whiteSpace: 'nowrap' }}>{leg.dur}</td>
                 <td>{leg.stops
                   ? connectionLabel(leg.stops)
@@ -2076,7 +2075,7 @@ function FreeBookingFlightFarePanel({ offer, offers, params, onClose, onAdd, onO
     <StackPanel workspace closeOnBackdrop className="free-booking flight-fare-drawer" title="Класс и тариф по рейсу" width="min(1180px,96vw)" onClose={onClose}
       footer={<><SelectionSummary amount={total} currency={selected.currency} caption={`Итого · пассажиров: ${extrasPax.length}`}>{classDetails.cabin} · {tier.name} · бронь ещё не создана</SelectionSummary><Button disabled={searchEditing || searching} variant="secondary" icon="users" onClick={() => setPerPaxOpen(true)}>Пассажиры</Button>{selectionMode === 'proposal' ? <Button disabled={searchEditing || searching} icon="plus" onClick={() => onAdd(freeFlightDraft(selected, params))}>Добавить в КП</Button> : <><Button disabled={searchEditing || searching} variant="secondary" icon="plus" onClick={() => onAdd(freeFlightDraft(selected, params))}>В подборку</Button><Button disabled={searchEditing || searching} icon="chevRight" onClick={() => onAdd(freeFlightDraft(selected, params), { proceed: true })}>К оформлению</Button></>}</>}>
       <Breadcrumbs items={[{label:'Подбор услуг'}, {label:'Авиабилеты', onClick:onClose}, {label:'Рейс и тариф'}]} /><div className="free-booking"><FlightSearchHeader title={selected.airline} subtitle={routeTitle} supplier={selected.supplier} values={params} busy={searching} onSearch={onSearchStay} onEditingChange={setSearchEditing} renderAirport={(label, value, onChange) => <AirportField label={label} value={value} onChange={onChange} />} renderPassengers={(draft, update) => <FreeBookingPaxField pax={draft.pax} setPax={(pax) => update({ pax })} cabin={draft.cabin} setCabin={(cabin) => update({ cabin })} options={draft} setOptions={update} />}>
-        <div className="card card-pad flight-fare-itinerary"><div className="flight-fare-itinerary-head"><AirlineLogo code={selected.airline} size="sm" /><b>{routeTitle}</b><span className="pill pill-gray" style={{ marginLeft: 'auto' }}>{classDetails.cabin} · класс {clsCode}</span></div>{legs.map((leg, i) => <LegTimeline key={i} opt={leg} title={`${params.trip === 'rt' ? (i === 0 ? 'Туда' : 'Обратно') : `Сегмент ${i + 1}`} · ${leg.leg.date || 'Дата не указана'}`} />)}</div>
+        <details className="card flight-fare-itinerary"><summary><span><b>Маршрут перелёта</b><small>{legs.map(leg => `${leg.leg.from} → ${leg.leg.to} · ${leg.leg.date} — ${leg.leg.arrivalDate}`).join(' · ')}</small></span><Icon name="chevDown" /></summary><div className="flight-fare-itinerary-details"><div className="flight-fare-itinerary-head"><AirlineLogo code={selected.airline} size="sm" /><b>{routeTitle}</b><span className="pill pill-gray" style={{ marginLeft: 'auto' }}>{classDetails.cabin} · класс {clsCode}</span></div>{legs.map((leg, i) => <LegTimeline key={i} opt={leg} title={`${params.trip === 'rt' ? (i === 0 ? 'Туда' : 'Обратно') : `Сегмент ${i + 1}`} · ${leg.leg.date || 'Дата не указана'}`} />)}</div></details>
       <FlightExtrasPreview offer={selected} onOpen={() => setExtrasOpen(true)} />
       <div className="flight-auto-rules" role="status"><span>{fareData.records[selected.id]?.status === 'loading' ? 'Загружаем подробные правила выбранного тарифа…' : fareData.records[selected.id]?.status === 'error' ? 'Не удалось загрузить условия выбранного тарифа. Повторите запрос.' : fareData.records[selected.id]?.hasRules ? 'Подробные правила выбранного тарифа загружены.' : 'Поставщик не передал подробные правила. Уточните условия до бронирования.'}</span><Button variant="secondary" size="sm" disabled={fareData.records[selected.id]?.status === 'loading'} onClick={() => inspect(tier, { retry: fareData.records[selected.id]?.status === 'error' })}>{fareData.records[selected.id]?.status === 'error' ? 'Повторить загрузку' : 'Открыть правила'}</Button></div>
       <div ref={fareSelectorRef}><FlightFareSelector classes={classes} classCode={clsCode} cabin={classDetails.cabin} tiers={tiers} selectedId={selected.id} currency={selected.currency} passengerCount={extrasPax.length} onClassChange={changeClass} onSelect={setFareId} onInspect={fare => inspect(fare, { retry: fareData.records[fare.id]?.status === 'error' })} onLoadDetails={fareData.preload} /></div>
@@ -2237,7 +2236,7 @@ function FreeBookingFlightPanel({ params, setParams, onAdd, selectionMode = 'boo
         <div style={{ minWidth: 0 }}>
           {loading && <div className="card card-pad"><div className="sk" style={{ height: 90 }} /></div>}
           {!loading && !pool.length && <EmptyState icon="plane" title={searched ? 'Предложения не найдены' : 'Варианты ещё не загружены'} sub={searched ? (liveOffers.length ? 'Измените или сбросьте фильтры — они скрыли найденные рейсы.' : 'Поставщик не предложил перелётов по этому маршруту и датам. Попробуйте другие даты или маршрут.') : 'Задайте маршрут и нажмите «Найти»'} />}
-          {view === 'list' ? <AviaListTable rows={listRows.slice(0, visible)} onFlightFilter={(flightNo) => { setFlt(f => ({ ...f, flightNo })); setVisible(6); }} /> : <div className="ap-route-section">
+          {pool.length > 0 && (view === 'list' ? <AviaListTable rows={listRows.slice(0, visible)} onFlightFilter={(flightNo) => { setFlt(f => ({ ...f, flightNo })); setVisible(6); }} /> : <div className="ap-route-section">
             {pool.slice(0, visible).map((offer) => {
               const segments = offer.itinerary?.segments || [];
               const legs = offer.journeys?.length ? offer.journeys : [offer.out];
@@ -2246,7 +2245,7 @@ function FreeBookingFlightPanel({ params, setParams, onAdd, selectionMode = 'boo
                 {legs.length > 1 && <div className="ap-route-totals"><div className="rt-price"><div className="l">Итого за маршрут</div><div className="v">{money(offer.fare + offer.fee, offer.currency)}</div></div><Button size="sm" iconRight="chevRight" onClick={() => setSelected(offer)}>Тарифы</Button></div>}
               </div>;
             })}
-          </div>}
+          </div>)}
           {visible < pool.length && <button className="svcf-more" onClick={() => setVisible((v) => v + 10)}>Показать ещё рейсы <Icon name="chevDown" /></button>}
         </div>
       </div>
@@ -3412,7 +3411,7 @@ function OrderCard({ order, company, clients = [], onBack, initTab, initSvc, ini
           }
         }} />
 
-      <UnifiedDocumentDrawer open={!!docPax} person={{ id: docPax?.person || docPax?.serverId || docPax?.id, name: docPax && docPax.name, citizenship: docPax && docPax.citizenship }}
+      <UnifiedDocumentDrawer key={docPax?.person || docPax?.id || 'no-document-owner'} open={!!docPax} person={{ id: docPax?.person || docPax?.serverId || docPax?.id, name: docPax && docPax.name, citizenship: docPax && docPax.citizenship }}
         onClose={() => setDocPax(null)}
         onSave={async (doc) => {
           try {

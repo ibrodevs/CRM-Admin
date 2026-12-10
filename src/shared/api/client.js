@@ -66,27 +66,44 @@ export async function apiRequest(path, options = {}) {
     headers.set('Idempotency-Key', options.idempotencyKey || crypto.randomUUID());
   }
 
-  const response = await fetch(path, {
-    method,
-    headers,
-    body,
-    credentials: 'same-origin',
-    cache: 'no-store',
-    signal: options.signal,
-  });
-  const contentType = response.headers.get('content-type') || '';
-  const payload = response.status === 204
-    ? null
-    : contentType.includes('application/json')
-      ? await response.json()
-      : await response.blob();
-  if (!response.ok) {
-    // Собственные эндпоинты сессии разбирает сам слой авторизации: их 401 —
-    // это нормальный ответ «не авторизован», а не потеря сессии.
-    if ([401, 423].includes(response.status) && options.handlesUnauthorized !== true) notifyUnauthorized(path);
-    throw errorFrom(response, payload);
+  const controller = options.timeoutMs ? new AbortController() : null;
+  const abort = () => controller?.abort();
+  let timedOut = false;
+  let timer;
+  if (controller) {
+    if (options.signal?.aborted) controller.abort();
+    options.signal?.addEventListener('abort', abort, { once: true });
+    timer = setTimeout(() => { timedOut = true; controller.abort(); }, options.timeoutMs);
   }
-  return payload;
+  try {
+    const response = await fetch(path, {
+      method,
+      headers,
+      body,
+      credentials: 'same-origin',
+      cache: 'no-store',
+      signal: controller?.signal || options.signal,
+    });
+    const contentType = response.headers.get('content-type') || '';
+    const payload = response.status === 204
+      ? null
+      : contentType.includes('application/json')
+        ? await response.json()
+        : await response.blob();
+    if (!response.ok) {
+      // Собственные эндпоинты сессии разбирает сам слой авторизации: их 401 —
+      // это нормальный ответ «не авторизован», а не потеря сессии.
+      if ([401, 423].includes(response.status) && options.handlesUnauthorized !== true) notifyUnauthorized(path);
+      throw errorFrom(response, payload);
+    }
+    return payload;
+  } catch (error) {
+    if (timedOut) throw new ApiError('Время ожидания ответа истекло. Проверьте состояние операции перед повтором: запрос мог быть принят сервером.', { code: 'REQUEST_TIMEOUT' });
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    options.signal?.removeEventListener('abort', abort);
+  }
 }
 
 export function resourceStatusFromError(error) {

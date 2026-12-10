@@ -15,6 +15,7 @@ function fixture(t) {
     cancelAnimationFrame(id) { frames.delete(id); },
     addEventListener(type, fn) { if (!listeners.has(type)) listeners.set(type, new Set()); listeners.get(type).add(fn); },
     removeEventListener(type, fn) { listeners.get(type)?.delete(fn); },
+    dispatchEvent() {},
   };
   const react = { ...require('react'),
     useRef(initial) { const index = cursor++; return refs[index] ||= { current: initial }; },
@@ -136,7 +137,7 @@ test('service panels keep one canvas and a bounded reveal across nested drawers 
   const left = layer => Number.parseInt(layer.panelRef.current.properties.get('--workspace-left'));
   f.overlays.syncOverlayWorkspace();
   assert.equal(left(layers[0]), 300, 'search reaches the navigation edge');
-  assert.equal(left(layers[1]) - left(layers[0]), 24, 'a child reveals a small, consistent parent strip');
+  assert.equal(left(layers[1]) - left(layers[0]), 12, 'a child reveals a small, consistent parent strip');
   assert.ok(1440 - left(layers.at(-1)) >= 1000, 'deep nesting must not progressively squeeze the active form');
   f.overlays.OVERLAY_LAYERS.pop(); f.overlays.syncOverlayWorkspace();
   assert.equal(left(layers[0]), 300, 'opening and closing children never resize their parent');
@@ -144,7 +145,7 @@ test('service panels keep one canvas and a bounded reveal across nested drawers 
   assert.equal(left(layers[0]), 78, 'collapsed navigation updates the canvas');
   document.documentElement.clientWidth = 390; f.overlays.syncOverlayWorkspace();
   assert.ok(layers.slice(0, -1).every(layer => left(layer) === 0), 'phone panels use the whole viewport');
-  f.overlays.OVERLAY_LAYERS[0].workspace = false;
+  f.overlays.OVERLAY_LAYERS.forEach(layer => { layer.compact = true; });
   f.overlays.syncOverlayWorkspace();
-  assert.ok(layers.slice(0, -1).every(layer => !layer.panelRef.current.classes.has('service-overlay-panel')), 'non-service drawers keep their original layout');
+  assert.ok(layers.slice(0, -1).every(layer => !layer.panelRef.current.classes.has('service-overlay-panel')), 'focused selectors keep their compact layout');
 });

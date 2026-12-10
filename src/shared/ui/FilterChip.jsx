@@ -31,7 +31,7 @@ function FilterChip({ label, options = [], value, onChange, icon = 'filter', all
     <button ref={trigger} type="button" title={title || (typeof curLabel === 'string' ? curLabel : label)} aria-label={ariaLabel || label} aria-haspopup="menu" aria-expanded={open} disabled={disabled}
       className={'chip filter-chip-trigger' + (hasValue ? ' is-active' : '')}
       onClick={() => setOpen(current => !current)} onKeyDown={event => { if (['ArrowDown', 'ArrowUp'].includes(event.key)) { event.preventDefault(); setOpen(true); } }}>
-      <span>{curLabel}</span><Icon name={icon === 'filter' ? 'filter' : 'chevDown'} />
+      <span>{curLabel}</span><Icon name="chevDown" />
     </button>
     {open && !disabled && <FloatingPanel anchorRef={trigger} panelRef={menu} onClose={() => setOpen(false)} className="dropdown filter-chip-menu" width={260} role="menu" aria-label={ariaLabel || label} onKeyDown={move}>
       {allowAll && <><button type="button" role="menuitemradio" aria-checked={!hasValue} className={'dropdown-item' + (!hasValue ? ' is-selected' : '')} onClick={() => pick('')}>{allLabel}{!hasValue && <Icon name="check" className="dropdown-item-mark" />}</button><div className="dropdown-sep" /></>}

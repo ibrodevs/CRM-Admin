@@ -798,8 +798,8 @@ function SupplierTabBody({ s, ext, tab, isAirline, apiStatus, connectionResult, 
       {tab === 'api' && (
         <div>
           <div className="kv">
-            {[['URL API', ext.api.url], ['Адаптер', ext.api.provider_adapter || '—'], ['Окружение', ext.api.environment || '—'],
-              ['Версия API', ext.api.version], ['Последняя синхронизация', ext.api.lastSync]].map(([k, v], i) => (
+            {[['URL API', ext.api.url || 'Управляется адаптером поставщика'], ['Адаптер', ext.api.provider_adapter || '—'], ['Окружение', ext.api.environment || '—'],
+              ['Версия API', ext.api.version], ['Последняя проверка', ext.api.lastSync && !Number.isNaN(new Date(ext.api.lastSync).getTime()) ? new Date(ext.api.lastSync).toLocaleString('ru-RU') : 'Не проверено']].map(([k, v], i) => (
               <div className="kv-row" key={i}><span className="k">{k}</span><span className="v" style={{ maxWidth: 280, wordBreak: 'break-all' }}>{v}</span></div>
             ))}
             <div className="kv-row"><span className="k">Статус подключения</span><span className="v">
@@ -872,7 +872,7 @@ function SupplierCard({ supplier, onBack, onOpenOrder, onOpenChat }) {
     suppliersApi.settings(s.serverId || s.id || s.no, controller.signal)
       .then((setting) => {
         if (setting.value && Object.keys(setting.value).length) {
-          Object.assign(ext, setting.value);
+          Object.assign(ext, { ...setting.value, api: { ...ext.api, ...setting.value.api } });
           forceCard((value) => value + 1);
         }
       })
@@ -919,14 +919,14 @@ function SupplierCard({ supplier, onBack, onOpenOrder, onOpenChat }) {
   }] : [];
 
   return (
-    <div className="fade-in">
+    <div data-detail-workspace="true" className="fade-in supplier-detail-workspace">
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
         <Button variant="secondary" size="sm" icon="chevLeft" onClick={onBack}>К реестру</Button>
         <span style={{ color: 'var(--muted)', fontSize: 14 }} title={s.no}>Поставщики / № {shortCode(s.no, 'SUP')}</span>
       </div>
 
 
-      <div className="card card-pad" style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 18, flexWrap: 'wrap' }}>
+      <div className="card card-pad supplier-detail-header" style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 18, flexWrap: 'wrap' }}>
         <span className="oc-svc-ic" style={{ background: brand, width: 56, height: 56, borderRadius: 16 }}><Icon name="suppliers" style={{ width: 26, height: 26 }} /></span>
         <div style={{ flex: 1, minWidth: 200 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
@@ -1022,7 +1022,7 @@ function SupplierModal({ supplier, onClose, onDelete }) {
     suppliersApi.settings(s.serverId || s.id || s.no, controller.signal)
       .then((setting) => {
         if (setting.value && Object.keys(setting.value).length) {
-          Object.assign(ext, setting.value);
+          Object.assign(ext, { ...setting.value, api: { ...ext.api, ...setting.value.api } });
           forceModal((value) => value + 1);
         }
       })

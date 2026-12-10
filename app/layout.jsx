@@ -7,6 +7,7 @@ import '../src/styles/preferences.css';
 import '../src/styles/components/free-booking.css';
 import '../src/styles/components/service-workspace.css';
 import '../src/styles/components/button-system.css';
+import '../src/styles/components/final-workspace.css';
 
 export const metadata = {
   title: 'ПСЦ — Travel Hub · CRM',

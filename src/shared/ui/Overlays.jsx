@@ -41,8 +41,8 @@ let overlayEscapeBound = false;
 // previous panel instead of choosing an unrelated width or resizing its parent.
 function workspacePanelLeft(viewportWidth, sidebarRight, depth) {
   if (viewportWidth <= 760) return 0;
-  const base = Math.max(0, Math.min(sidebarRight, viewportWidth - 320));
-  return base + Math.min(Math.min(depth, 3) * 24, Math.max(0, viewportWidth - base - 680));
+  const base = Math.max(0, Math.min(sidebarRight, viewportWidth - 680));
+  return base + Math.min(Math.min(depth, 4) * 12, Math.max(0, viewportWidth - base - 680));
 }
 
 function syncOverlayWorkspace() {
@@ -50,10 +50,11 @@ function syncOverlayWorkspace() {
   const viewportWidth = document.documentElement?.clientWidth || window.innerWidth;
   const sidebarRight = document.querySelector('.sidebar')?.getBoundingClientRect().right || 0;
   let depth = -1;
+  window.dispatchEvent(new CustomEvent('crm-workspace-overlay', { detail: { open: OVERLAY_LAYERS.some(layer => layer.panelRef?.current && !layer.compact) } }));
   for (const layer of OVERLAY_LAYERS) {
     const panel = layer.panelRef?.current;
     if (!panel?.classList) continue;
-    if (layer.workspace && depth < 0) depth = 0;
+    if (!layer.compact && depth < 0) depth = 0;
     const managed = depth >= 0 && !layer.compact;
     panel.classList.toggle('service-overlay-panel', managed);
     panel.parentElement?.classList.toggle('service-overlay', managed);
@@ -169,8 +170,9 @@ function useOverlayLayer(open, onClose, { panelRef, workspace = false, compact =
 
 // Клик по подложке закрывает окно, но не сразу после печати и не когда поверх
 // открыт ещё один слой (клик по нему не должен ронять нижние панели).
-function overlayBackdropClose(event, onClose) {
+function overlayBackdropClose(event, onClose, layerRef) {
   if (event.target !== event.currentTarget) return;
+  if (layerRef && OVERLAY_LAYERS.at(-1) !== layerRef.current) return;
   if (isPrintGuardActive()) return;
   if (onClose) onClose();
 }
@@ -224,7 +226,7 @@ function Modal({ open, onClose, children, size, className = '', ariaLabel = 'Д�
   if (!open) return null;
   const sizeClass = size ? 'modal-' + size + ' ' : '';
   return (
-    <div className="overlay" style={{ zIndex }} onMouseDown={(e) => overlayBackdropClose(e, onClose)}>
+    <div className="overlay" style={{ zIndex }} onMouseDown={(e) => overlayBackdropClose(e, onClose, layerRef)}>
       <div ref={modalRef} className={'modal ' + sizeClass + className} role="dialog" aria-modal="true" aria-label={ariaLabel} tabIndex={-1}>
         <div className="modal-content scroll">{children}</div>
       </div>
@@ -253,8 +255,8 @@ function Drawer({ open, onClose, title, sub, children, footer, width, compact = 
   // Рендерим порталом в body: иначе вложенный в другую панель (container-type/overflow)
   // Drawer с position:fixed привязывается к коробке родителя и открывается неправильно.
   const node = (
-    <div className="drawer-overlay" style={{ zIndex }} onMouseDown={(e) => overlayBackdropClose(e, onClose)}>
-      <div ref={drawerRef} className={`drawer scroll${className ? ` ${className}` : ''}`} style={width ? { width } : null} role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : 'Диалоговое окно'} tabIndex={-1}>
+    <div className="drawer-overlay" style={{ zIndex }} onMouseDown={(e) => overlayBackdropClose(e, onClose, layerRef)}>
+      <div ref={drawerRef} className={`drawer scroll${compact ? ' compact-selector-panel' : ''}${className ? ` ${className}` : ''}`} style={width ? { width } : null} role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : 'Диалоговое окно'} tabIndex={-1}>
         <div className="drawer-head">
           <div>
             <h2 className="modal-title" style={{ fontSize: 24 }}>{title}</h2>

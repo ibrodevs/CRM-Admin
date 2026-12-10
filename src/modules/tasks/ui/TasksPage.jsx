@@ -1,3 +1,4 @@
+import { Checkbox } from '../../../shared/ui/Checkbox.jsx';
 import { useEffect, useState } from 'react';
 import { tasksApi } from '../api/tasksApi.js';
 import { TASK_STATUSES, TASK_PRIORITIES, taskForm, taskPayload, taskOverdue } from '../model/tasks.js';
@@ -87,6 +88,7 @@ export function TasksPage({ orders = [], users = [], user, onOpenOrder }) {
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
   const [selected, setSelected] = useState(null);
+  const [selection, setSelection] = useState([]);
   const canEdit = user?.is_superuser || user?.permissions?.includes('orders.change');
   const setFilter = (key, value) => { setPage(1); setFilters(current => ({ ...initialFilters, ...current, [key]: value })); };
   useEffect(() => {
@@ -117,11 +119,12 @@ export function TasksPage({ orders = [], users = [], user, onOpenOrder }) {
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '12px 0' }}>
           <Button variant="ghost" onClick={() => { setPage(1); setFilters(initialFilters); }}>Сбросить</Button>
         </div>
+        {selection.length > 0 && <div className="registry-selection-bar"><span>Выбрано задач: {selection.length}</span><Button variant="secondary" size="sm" onClick={() => setSelection([])}>Снять выбор</Button></div>}
         {error ? <div role="alert" className="card card-pad">{error} <Button onClick={() => setRefresh(value => value + 1)}>Повторить</Button></div>
           : loading ? <div role="status" className="card card-pad">Загрузка задач…</div>
           : !rows.length ? <EmptyState icon="clipboard" title="Задачи не найдены" sub="Измените фильтры или создайте задачу." />
-          : <div className="table-card" style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th>Задача</th><th>Заказ</th><th>Исполнитель</th><th>Срок</th><th>Статус</th></tr></thead><tbody>
-            {rows.map(task => <tr key={task.id}><td><Button variant="ghost" onClick={() => setSelected(task)}>{task.title}</Button></td><td><Button variant="ghost" onClick={() => openOrder(task.order)}>№ {task.order_number}</Button></td><td>{task.assignee_name || 'Не назначен'}</td><td>{dateLabel(task.due_at)} {taskOverdue(task) && <Pill tone="red">Просрочена</Pill>}</td><td><Pill tone={task.status === 'completed' ? 'green' : 'gray'}>{statusLabel(task.status)}</Pill></td></tr>)}
+          : <div className="table-card" style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th className="registry-select-cell"><Checkbox aria-label="Выбрать задачи на странице" on={rows.length > 0 && rows.every(row => selection.includes(row.id))} onChange={() => setSelection(current => rows.every(row => current.includes(row.id)) ? current.filter(id => !rows.some(row => row.id === id)) : [...new Set([...current, ...rows.map(row => row.id)])])} /></th><th>Задача</th><th>Заказ</th><th>Исполнитель</th><th>Срок</th><th>Статус</th></tr></thead><tbody>
+            {rows.map(task => <tr key={task.id} aria-selected={selection.includes(task.id)}><td className="registry-select-cell"><Checkbox aria-label={`Выбрать задачу ${task.title}`} on={selection.includes(task.id)} onChange={() => setSelection(current => current.includes(task.id) ? current.filter(id => id !== task.id) : [...current, task.id])} /></td><td><Button variant="ghost" onClick={() => setSelected(task)}>{task.title}</Button></td><td><Button variant="ghost" onClick={() => openOrder(task.order)}>№ {task.order_number}</Button></td><td>{task.assignee_name || 'Не назначен'}</td><td>{dateLabel(task.due_at)} {taskOverdue(task) && <Pill tone="red">Просрочена</Pill>}</td><td><Pill tone={task.status === 'completed' ? 'green' : 'gray'}>{statusLabel(task.status)}</Pill></td></tr>)}
           </tbody></table></div>}
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 16 }}><span>Всего: {count}</span><Button variant="secondary" disabled={loading || page === 1} onClick={() => setPage(value => value - 1)}>Назад</Button><span>{page}</span><Button variant="secondary" disabled={loading || page * 25 >= count} onClick={() => setPage(value => value + 1)}>Далее</Button></div>
       </RegistryWorkspace>

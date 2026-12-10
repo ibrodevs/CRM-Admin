@@ -1,3 +1,4 @@
+import { Tabs } from '../../../shared/ui/Tabs.jsx';
 import { UnifiedDraftRegistry } from '../../../shared/drafts/DraftRegistry.jsx';
 import { UnifiedBindPicker } from '../../clients/index.js';
 import { interactiveApi } from '../../proposals/api.js';
@@ -632,6 +633,7 @@ const serviceSales = (service) => Number(service.calc?.total ?? service.client_t
 const serviceProfit = (service) => Number(service.calc?.total ?? service.client_total ?? 0) - Number(service.calc?.tariff ?? service.supplier_cost ?? 0);
 
 function DashboardPage({ role, user, orders = [], orderServices = [], clients = [], companies = [], proposals = [], extraDrafts = [], returns = [], chats = [], dashboard, calendar, finance, resources, incidents = [], slaQueue = [], currentShift, motivationAccruals = [], users = [], suppliers = [], onOpenDraft, onOpenProposal, onNavigate, onAddOrder, onOpenOrder, onCreateOrder, onOpenChat, onReload }) {
+  const [workspaceTab, setWorkspaceTab] = useState('work');
   const [search, setSearch] = useState('');
   const [searchOpen, setSearchOpen] = useDraftState('dashboard', "searchOpen", false);
   const [searchMounted, setSearchMounted] = useDraftState('dashboard', "searchMounted", false);
@@ -868,7 +870,10 @@ function DashboardPage({ role, user, orders = [], orderServices = [], clients = 
 
       <div className="dsh scroll">
         <SectionInfo section="dashboard" />
-        <UnifiedDraftRegistry onOpen={onOpenDraft} />
+        <section className="dashboard-workspace" aria-label="Рабочая область дашборда">
+        <Tabs value={workspaceTab} onChange={setWorkspaceTab} tabs={[{key:'work',label:'Работа'},{key:'today',label:'Сегодня'},{key:'analytics',label:'Продажи'},{key:'operators',label:'Операторы'},{key:'drafts',label:'Черновики'}]} />
+        <div hidden={workspaceTab !== 'drafts'}><UnifiedDraftRegistry onOpen={onOpenDraft} /></div>
+        <div hidden={workspaceTab !== 'work'}>
         {shift && (
           <div className="card dsh-shift">
             <span className="dsh-shift-dot" />
@@ -894,6 +899,8 @@ function DashboardPage({ role, user, orders = [], orderServices = [], clients = 
             onOpenItem={openWorkItem}
             emptyTitle={tab === 'attention' ? 'Ничего не требует внимания' : 'В этой вкладке пусто'}
           />
+        </div></div>
+        <div className="dsh-main" hidden={workspaceTab !== 'today'}>
           <TodayAgenda
             day={agendaDay} today={today} items={agendaItems}
             loading={agendaLoading} error={agendaError} onRetry={onReload}
@@ -902,18 +909,21 @@ function DashboardPage({ role, user, orders = [], orderServices = [], clients = 
           />
         </div>
 
-        <div className="dsh-analytics section-workspace">
+        <div className="dsh-analytics section-workspace" hidden={workspaceTab !== 'analytics'}>
           <SalesChart
             orders={orders} onOpenOrder={onOpenOrder} rows={orderServices} getValue={serviceSales} now={today} format={money}
             loading={salesLoading} error={salesError} onRetry={onReload}
             onOpenAll={() => onNavigate('finance')}
           />
+        </div>
+        <div className="dsh-analytics" hidden={workspaceTab !== 'operators'}>
           <OperatorsPerformance
             rows={operatorCards} loading={operatorsLoading} error={operatorsError} onRetry={onReload}
             onOpenAll={() => onNavigate('settings')}
           />
         </div>
 
+        </section>
         {supErrTotal > 0 && (
           <button type="button" className="dsh-api-alert" onClick={() => setErrDrawer('')}>
             <Icon name="api" />

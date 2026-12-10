@@ -1,3 +1,4 @@
+import { PdfPreview } from '../../../shared/ui/PdfPreview.jsx';
 import { isReceiptEditorDocument } from '../model/registry.js';
 import { RegistryWorkspace } from '../../../shared/drafts/RegistryWorkspace.jsx';
 import { useAuth } from '../../../shared/auth/auth-context.jsx';
@@ -1433,7 +1434,7 @@ function ReceiptEditDrawer({ open, file, onClose, onChange, onSubChange, onBrand
             </div>}
             <div className="receipt-preview-tools"><Button size="sm" variant="secondary" disabled={previewScale <= 0.5} aria-label="Уменьшить бланк" onClick={() => setPreviewScale(value => Math.max(0.5,value-0.1))}>−</Button><span>{Math.round(previewScale*100)}%</span><Button size="sm" variant="secondary" disabled={previewScale >= 1.5} aria-label="Увеличить бланк" onClick={() => setPreviewScale(value => Math.min(1.5,value+0.1))}>+</Button><Button size="sm" variant="ghost" onClick={() => setPreviewScale(1)}>По ширине</Button></div><div className="receipt-preview-canvas" style={{zoom:previewScale}}>
             {showSupplierPreview
-              ? <iframe key={`${supplierPreviewKey}-inline`} className="receipt-edit-supplier-frame" title={`Бланк поставщика · страница ${supplierPageNumber}`} src={supplierPreviewUrl} />
+              ? <PdfPreview key={`${supplierPreviewKey}-inline`} className="receipt-edit-supplier-frame" title={`Бланк поставщика · страница ${supplierPageNumber}`} url={supplierPreviewUrl} />
               : <ReceiptDocumentPreview type={file.type} draft={editingParsed} />}
             </div>{!pdfSyncStatus && pdfSyncNote()}
           </aside>
@@ -1462,7 +1463,7 @@ function ReceiptEditDrawer({ open, file, onClose, onChange, onSubChange, onBrand
                 onClick={() => setPreviewExpanded(false)}><Icon name="x" />Закрыть</button>
             </header>
             {showSupplierPreview
-              ? <iframe key={`${supplierPreviewKey}-expanded`} className="receipt-edit-supplier-frame is-expanded" title={`Развёрнутый бланк поставщика · страница ${supplierPageNumber}`} src={supplierPreviewUrl} />
+              ? <PdfPreview key={`${supplierPreviewKey}-expanded`} className="receipt-edit-supplier-frame is-expanded" title={`Развёрнутый бланк поставщика · страница ${supplierPageNumber}`} url={supplierPreviewUrl} />
               : <ReceiptDocumentPreview type={file.type} draft={editingParsed} />}
           </section>
         </div>,
@@ -4119,6 +4120,7 @@ function ReceiptEditorPage({ intent, onConsume, documents = [], orders = [], ser
   const receiptStore = typeof window !== 'undefined' && user ? receiptDraftStorage(window.localStorage, `${user.tenant_id || ''}:${user.id}`) : null;
   const toast = useToast();
   const [q, setQ] = useState('');
+  const [selectedReceipts, setSelectedReceipts] = useState([]);
   const [edit, setEdit] = useState(null);
   const editDirty = useRef(false);
   const [confirmEditorClose, setConfirmEditorClose] = useState(false);
@@ -4434,10 +4436,11 @@ function ReceiptEditorPage({ intent, onConsume, documents = [], orders = [], ser
 
 
 
+          {selectedReceipts.length > 0 && <div className="registry-selection-bar"><span>Выбрано квитанций: {selectedReceipts.length}</span><Button size="sm" variant="secondary" onClick={() => setSelectedReceipts([])}>Снять выбор</Button></div>}
           {receipts.length ? (
             <section className="section-workspace" aria-label="Рабочая область квитанций"><div className="table-card receipt-registry-card" style={{ overflowX: 'auto' }}>
               <table className="tbl receipt-registry-table">
-                <thead><tr><th>Документ</th><th>Детали услуги</th><th>Стоимость</th><th>Проверка</th><th>Операции</th></tr></thead>
+                <thead><tr><th className="registry-select-cell"><Checkbox aria-label="Выбрать все квитанции" on={receipts.length > 0 && receipts.every(row => selectedReceipts.includes(String(row.serverId || row.id || row.no)))} onChange={() => setSelectedReceipts(current => receipts.every(row => current.includes(String(row.serverId || row.id || row.no))) ? [] : receipts.map(row => String(row.serverId || row.id || row.no)))} /></th><th>Документ</th><th>Детали услуги</th><th>Стоимость</th><th>Проверка</th><th>Операции</th></tr></thead>
                 <tbody>
                   {receipts.map((d) => {
                     const t = recType(d.editorType);
@@ -4456,7 +4459,8 @@ function ReceiptEditorPage({ intent, onConsume, documents = [], orders = [], ser
                     const order = orders.find((row) => String(row.no) === String(d.order));
                     return (
                       <React.Fragment key={d.serverId || d.no}>
-                      <tr className={d.parsed.groupTickets?.length ? 'has-subrows' : ''}>
+                      <tr className={d.parsed.groupTickets?.length ? 'has-subrows' : ''} aria-selected={selectedReceipts.includes(String(d.serverId || d.id || d.no))}>
+                        <td className="registry-select-cell"><Checkbox aria-label={`Выбрать квитанцию ${d.no}`} on={selectedReceipts.includes(String(d.serverId || d.id || d.no))} onChange={() => { const id = String(d.serverId || d.id || d.no); setSelectedReceipts(current => current.includes(id) ? current.filter(value => value !== id) : [...current, id]); }} /></td>
                         <td data-label="Документ"><span className="rec-import-file">
                           <span className="rec-import-icon" style={{ background: t.color }}><Icon name={t.icon} /></span>
                           <span className="rec-import-main">
@@ -4493,6 +4497,7 @@ function ReceiptEditorPage({ intent, onConsume, documents = [], orders = [], ser
                         const ticketLeg = ticket.legs?.[0] || {};
                         return (
                           <tr key={`${d.serverId || d.no}-ticket-${ticketIndex}`} className="receipt-registry-subrow">
+                            <td aria-hidden="true" />
                             <td data-label="Билет">
                               <span className="rec-import-subrow-document">
                                 <span className="rec-import-subrow-branch" aria-hidden="true">↳</span>

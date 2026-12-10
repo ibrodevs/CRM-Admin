@@ -507,7 +507,7 @@ function UnifiedDocumentDrawer({ open, person = {}, initial, mode = 'create', on
     }
   };
   const submit = async () => {
-    if (!d.docNo.trim()) { toast('Укажите номер документа', 'err'); return; }
+    if (!String(d.docNo || '').trim()) { toast('Укажите номер документа', 'err'); return; }
     try { if (onSave) { const result = await onSave({ ...d }); if (result !== false) draft.clear(); } }
     catch (error) { toast(error.message || 'Не удалось сохранить документ', 'err'); }
   };

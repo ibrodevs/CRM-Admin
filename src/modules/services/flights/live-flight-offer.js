@@ -4,6 +4,7 @@ import { flightJourneys } from './itinerary.js';
 const localClock = value => String(value || '').match(/[T ](\d{2}:\d{2})/)?.[1] || '—';
 const localDate = value => { const day = String(value || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(day) ? new Date(`${day}T00:00:00Z`).toLocaleDateString('ru-RU', { day:'2-digit', month:'short', timeZone:'UTC' }) : '—'; };
 export function liveFlightLeg(segment) {
+  const equipment = segment.aircraft_name || segment.aircraft || segment.equipment_name || segment.equipment || segment.aircraft_type;
   const dep = segment.departure ? new Date(segment.departure) : null;
   const arr = segment.arrival ? new Date(segment.arrival) : null;
   const minutes = dep && arr ? Math.max(0, Math.round((arr - dep) / 60000)) : 0;
@@ -13,6 +14,8 @@ export function liveFlightLeg(segment) {
     arr: localClock(segment.arrival),
     date: localDate(segment.departure), arrivalDate: localDate(segment.arrival),
     dur: Math.floor(minutes / 60) + 'ч ' + String(minutes % 60).padStart(2, '0') + 'м',
+    aircraft: typeof equipment === 'object' && equipment ? String(equipment.name || equipment.code || '') : String(equipment || ''),
+    airline: segment.airline || '',
     stops: 0,
     stopText: 'Прямой',
     flightNo: [segment.airline, segment.flight_number].filter(Boolean).join(' '),

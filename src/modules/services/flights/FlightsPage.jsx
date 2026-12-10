@@ -441,7 +441,7 @@ function OfferLeg({ leg }) {
         <div className="off-route-line">{(leg.stops > 0 || technicalStops > 0) && <span className="off-stop-dot" />}</div>
         <div className={'off-stop ' + (leg.stops || technicalStops ? 'via' : 'direct')}>{stopText}</div>
       </div>
-      <div className="off-time">{leg.arr}<div className="ap">{leg.to} · {leg.date}</div></div>
+      <div className="off-time">{leg.arr}<div className="ap">{leg.to} · {leg.arrivalDate || 'Дата прилёта не указана'}</div></div>
     </div>
   );
 }
@@ -655,7 +655,7 @@ function SegmentRow({ leg }) {
         <div style={{ fontSize: 13, color: 'var(--muted)', margin: '3px 0' }}>
           {leg.flightNo} · {leg.dur} · {leg.stops ? leg.stopText : technicalStopCount(leg) ? `Без пересадок · ${technicalStopLabel(technicalStopCount(leg))}` : leg.stopText}
         </div>
-        <div style={{ fontSize: 13, color: 'var(--ink)' }}>Прибытие {leg.arr}, {leg.date}</div>
+        <div style={{ fontSize: 13, color: 'var(--ink)' }}>Прибытие {leg.arr}, {leg.arrivalDate || 'дата не указана'}</div>
         <TechnicalStopsDetails stops={technicalStopsOf(leg)} />
       </div>
     </div>

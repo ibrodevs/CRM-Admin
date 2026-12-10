@@ -633,6 +633,7 @@ function ProfilePage({ user, onNavigate, initialTab }) {
               </Field>
               <Field label={t("Валюта по умолчанию")}><Select options={CURRENCIES.map((c) => c.code)} value={prefs.currency} onChange={(e) => setPrefs((p) => ({ ...p, currency: e.target.value }))} /></Field>
               <Field label={t("Размер страницы списка")}><Select options={['10', '25', '50', '100']} value={prefs.pageSize} onChange={(e) => setPrefs((p) => ({ ...p, pageSize: e.target.value }))} /></Field>
+              <Field label="Автосворачивание навигации" hint="При открытии карточки или рабочей панели меню освобождает место для формы."><Toggle aria-label="Автосворачивание навигации" on={prefs.autoCollapseNavigation !== false} onChange={value => setPrefs(current => ({ ...current, autoCollapseNavigation: value }))} /></Field>
               <Field label={t("Стартовая страница после входа")}><Select options={['Дашборд', 'Заказы', 'Оформление', 'Чаты']} value={prefs.startPage} onChange={(e) => setPrefs((p) => ({ ...p, startPage: e.target.value }))} /></Field>
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 20 }}>

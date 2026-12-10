@@ -110,7 +110,7 @@ function ClientCard({ c: c0, orders: allOrders = ORDERS, onBack, onOpenOrder, on
   };
   const orders = ordersForClient(c, entityOrders);
   return (
-    <div className="fade-in">
+    <div data-detail-workspace="true" className="fade-in">
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
         <Button variant="secondary" size="sm" icon="chevLeft" onClick={onBack}>К реестру</Button>
         <span style={{ color: 'var(--muted)', fontSize: 14 }} title={c.id}>Клиенты / {shortCode(c.id, 'CL')}</span>

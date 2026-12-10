@@ -39,7 +39,7 @@ function NavGroup({ item, active, onNavigate, collapsed }) {
   );
 }
 
-function Sidebar({ route, onNavigate, onLogout, role, user, collapsed }) {
+function Sidebar({ route, onNavigate, onLogout, role, user, collapsed, counts = {} }) {
   const active = route.startsWith('itinerary/') ? 'orders' : route.split('/')[0];
 
   const can = (k) => k === 'audit' ? (user?.permissions || []).includes('audit.view') : k === 'settings' ? (user?.permissions || []).some((code) => ['users.manage', 'roles.manage', 'settings.manage', 'integrations.manage'].includes(code)) : (typeof window.roleCanSee === 'function' ? window.roleCanSee(role, k) : true);
@@ -64,7 +64,7 @@ function Sidebar({ route, onNavigate, onLogout, role, user, collapsed }) {
             onClick={() => onNavigate(it.key)}>
             <Icon name={it.icon} />
             <span>{it.label}</span>
-            {it.badge && <span className="nav-badge">{it.badge}</span>}
+            {counts[it.key] != null && <span className="nav-badge" aria-label={`Количество: ${counts[it.key]}`}>{counts[it.key] > 99 ? '99+' : counts[it.key]}</span>}
           </button>
         ))}
       </nav>

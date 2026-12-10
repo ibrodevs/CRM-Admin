@@ -1,3 +1,4 @@
+import { offerDates, offerDurationMinutes, compareOfferDuration } from '../search/offer-duration.js';
 import { RegistryWorkspace } from '../../../shared/drafts/RegistryWorkspace.jsx';
 import { ClientCreateModal, PeoplePickerDrawer } from '../../clients/index.js';
 import { SelectionSummary } from '../../../shared/ui/SelectionSummary.jsx';
@@ -1667,14 +1668,9 @@ function backendCriteria(routeKey, form) {
   if (routeKey === 'tours') return { ...common, destination: form.dest, date: isoDate(form.dates?.s), return_date: isoDate(form.dates?.e), passengers: form.pax ?? 0, meal_plan: form.board };
   return { ...common, ...(routeKey === 'rail' ? passengerCriteria(form, 'rail') : {}), origin: form.from || form.dir || form.airport, destination: form.to, date: isoDate(form.date || form.dt), return_date: form.trip === 'rt' ? isoDate(form.retDate) : undefined, passengers: form.pax ?? 0, class: form.cls };
 }
-function offerDates(itinerary) {
-  const departure = itinerary?.segments?.[0]?.departure;
-  const arrival = itinerary?.segments?.at?.(-1)?.arrival || itinerary?.segments?.[itinerary?.segments?.length - 1]?.arrival;
-  return { departure: departure ? new Date(departure) : null, arrival: arrival ? new Date(arrival) : null };
-}
 function backendOfferCard(offer, routeKey) {
   const itinerary = offer.itinerary || {};
-  const segment = itinerary.segments?.[0] || {};
+  const segment = itinerary.segments?.[0] || itinerary;
   const { departure, arrival } = offerDates(itinerary);
   const supplier = offer.provider_adapter || 'Подключённый поставщик';
   const amount = Number(offer.price?.amount || 0);
@@ -1687,7 +1683,21 @@ function backendOfferCard(offer, routeKey) {
   if (routeKey !== 'rail') return generic;
   const fmtTime = (date) => date ? date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '—';
   const fmtDay = (date) => date ? date.toLocaleDateString('ru-RU') : '—';
-  return { ...generic, carrier: segment.carrier || supplier, number: segment.train_number || offer.external_key, name: title, dep: { time: fmtTime(departure), date: fmtDay(departure), city: segment.origin || '—', station: segment.origin || '—' }, arr: { time: fmtTime(arrival), date: fmtDay(arrival), city: segment.destination || '—', station: segment.destination || '—' }, dur: departure && arrival ? Math.max(1, Math.round((arrival - departure) / 3600000)) + ' ч' : '—', stops: 'прямой', priceRub: convertMoney(amount, generic.currency, getDefaultCurrency()) ?? amount, cls: offer.fare?.cabin || 'Класс', freeSeats: Number(offer.availability?.seats || 1) };
+  const minutes = Math.round(offerDurationMinutes(itinerary));
+  const seats = itinerary.places ?? offer.availability?.seats;
+  return {
+    ...generic,
+    carrier: segment.carrier || supplier,
+    number: segment.train_number || offer.external_key,
+    name: title,
+    dep: { time: fmtTime(departure), date: fmtDay(departure), city: segment.origin || '—', station: segment.origin || '—' },
+    arr: { time: fmtTime(arrival), date: fmtDay(arrival), city: segment.destination || '—', station: segment.destination || '—' },
+    dur: Number.isFinite(minutes) ? `${Math.floor(minutes / 60)} ч ${minutes % 60} мин` : '—',
+    stops: 'прямой',
+    priceRub: convertMoney(amount, generic.currency, getDefaultCurrency()) ?? amount,
+    cls: itinerary.service_class || offer.fare?.cabin || 'Класс не указан',
+    freeSeats: seats != null && Number.isFinite(Number(seats)) && Number(seats) >= 0 ? Number(seats) : null,
+  };
 }
 function backendServiceRegistryRow(item) {
   const service = toLegacyOrderService(item);
@@ -2763,7 +2773,7 @@ function FreeBookingRailFlow({ currency, onAdd, selectionMode = 'booking' }) {
      setLoading(true); setOffersAll([]);
     try {
       const created = await servicesApi.search({ kind: 'rail', criteria: { origin: form.from, destination: form.to, date: freeBookingDate(form.dep), ...(form.trip === 'rt' ? { return_date: freeBookingDate(form.ret) } : {}), passengers: form.pax, ...passengerCriteria(form, 'rail'), currency: resolveCurrency(currency) } });
-      const found = (await waitFreeBookingOffers(servicesApi, created.search_id)).map((offer) => ({ ...backendOfferCard(offer, 'rail'), selectedOffer: offer, tags: freeBookingAvailabilityTags(backendOfferCard(offer, 'rail').tags), freeSeats: offer.availability?.seats == null ? null : Number(offer.availability.seats), priceRub: Number(offer.price?.amount || 0) }));
+      const found = (await waitFreeBookingOffers(servicesApi, created.search_id)).map((offer) => ({ ...backendOfferCard(offer, 'rail'), selectedOffer: offer, tags: freeBookingAvailabilityTags(backendOfferCard(offer, 'rail').tags), priceRub: Number(offer.price?.amount || 0) }));
       if (request !== requestId.current) return false;
       setOffersAll(found);
       const next = found.map((offer) => offer.priceRub);
@@ -2787,7 +2797,7 @@ function FreeBookingRailFlow({ currency, onAdd, selectionMode = 'booking' }) {
     return true;
   });
   if (sort === 'cheap') offers = [...offers].sort((a, b) => a.priceRub - b.priceRub);
-  if (sort === 'fast') offers = [...offers].sort((a, b) => (new Date(a.selectedOffer?.itinerary?.segments?.at(-1)?.arrival) - new Date(a.selectedOffer?.itinerary?.segments?.[0]?.departure)) - (new Date(b.selectedOffer?.itinerary?.segments?.at(-1)?.arrival) - new Date(b.selectedOffer?.itinerary?.segments?.[0]?.departure)));
+  if (sort === 'fast') offers = [...offers].sort(compareOfferDuration);
 
   return (
     <div className="fade-in">
@@ -2896,7 +2906,7 @@ function RailAddFlow({ participants = [], groups, onAdd }) {
     return true;
   });
   if (sort === 'cheap') offers = [...offers].sort((a, b) => a.priceRub - b.priceRub);
-  if (sort === 'fast') offers = [...offers].sort((a, b) => a.dur.localeCompare(b.dur));
+  if (sort === 'fast') offers = [...offers].sort(compareOfferDuration);
 
   const applySeats = (res) => {
     const aug = { ...seatOffer, sub: seatOffer.sub + ' · ' + res.summary, cost: res.total, fee: seatOffer.fee, currency: resolveCurrency(seatOffer.currency), railSeats: res };

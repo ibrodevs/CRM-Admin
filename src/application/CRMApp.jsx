@@ -47,17 +47,28 @@ function App() {
     return null;
   });
 
-  const sidebarCollapsed = userCollapsed !== null
-    ? userCollapsed
-    : (!!ctxOrder || route.split('/')[0] === 'chats');
-
+  const [workspaceOpen, setWorkspaceOpen] = useState(false);
+  const [detailOpen, setDetailOpen] = useState(false);
+  useEffect(() => {
+    const panels = event => setWorkspaceOpen(Boolean(event.detail.open));
+    const details = () => setDetailOpen(Boolean(document.querySelector('[data-detail-workspace], .entity-record-header')));
+    const observer = new MutationObserver(details);
+    observer.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener('crm-workspace-overlay', panels);
+    details();
+    return () => { observer.disconnect(); window.removeEventListener('crm-workspace-overlay', panels); };
+  }, []);
+  const autoCollapsed = auth.user?.preferences?.auto_collapse_navigation !== false
+    && (!!ctxOrder || workspaceOpen || detailOpen || route.split('/')[0] === 'chats');
+  const sidebarCollapsed = autoCollapsed || userCollapsed === true;
+  const [sidebarOverride, setSidebarOverride] = useState(null);
+  useEffect(() => { setSidebarOverride(null); }, [autoCollapsed, route]);
+  const effectiveSidebarCollapsed = sidebarOverride ?? sidebarCollapsed;
   const toggleSidebar = () => {
-    setUserCollapsed((prev) => {
-      const current = prev !== null ? prev : (!!ctxOrder || route.split('/')[0] === 'chats');
-      const next = !current;
-      try { localStorage.setItem('crm_sidebar_collapsed', String(next)); } catch {}
-      return next;
-    });
+    const next = !effectiveSidebarCollapsed;
+    setSidebarOverride(next);
+    setUserCollapsed(next);
+    try { localStorage.setItem('crm_sidebar_collapsed', String(next)); } catch {}
   };
   useEffect(() => {
     if (auth.status !== 'authenticated' || auth.locked) return;
@@ -139,7 +150,7 @@ function App() {
       onOpenChat={() => openChat(ctxOrder)} onOpenNotif={() => setNotifOpen(true)}
       unreadChat={unreadChat} unreadNotif={unreadNotif} notifOpen={notifOpen}
       role={role} user={auth.user} onLogout={async () => { await auth.logout(); setRoute('dashboard'); }}
-      sidebarCollapsed={sidebarCollapsed}
+      sidebarCollapsed={effectiveSidebarCollapsed}
       onToggleSidebar={toggleSidebar} />
   );
   const isServicePage = ['flights', 'rail', 'hotels', 'transfers', 'buses', 'tours'].includes(route.split('/')[0]);
@@ -159,7 +170,7 @@ function App() {
     <>
     {auth.locked && <SessionRecovery auth={auth} />}
     <AppShell route={route} onNavigate={navigate} onLogout={async () => { await auth.logout(); setRoute('dashboard'); }}
-      role={role} user={auth.user} topbar={topbar} overlays={<GlobalOverlays {...{ workspace, orders, navigate, openOrder, notifOpen, setNotifOpen, chatOpen, setChatOpen, setChatTarget, chatTarget, ctxOrder, auth }} />} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={toggleSidebar}>
+      role={role} user={auth.user} topbar={topbar} overlays={<GlobalOverlays {...{ workspace, orders, navigate, openOrder, notifOpen, setNotifOpen, chatOpen, setChatOpen, setChatTarget, chatTarget, ctxOrder, auth }} />} sidebarCollapsed={effectiveSidebarCollapsed} onToggleSidebar={toggleSidebar} navigationCounts={{ notifications: unreadNotif, chats: unreadChat, ...Object.fromEntries([['orders',orders],['clients',workspace.clients],['companies',workspace.companies],['suppliers',suppliers],['offers',workspace.proposals]].filter(([key]) => ['success','empty'].includes(workspace.resources?.[key === 'offers' ? 'proposals' : key]?.status)).map(([key,rows]) => [key,rows.length])) }}>
       {blocked && <AccessDenied onNavigate={navigate} />}
       {!blocked && (isServicePage ? <div className="svc-zoom">{gatedPage}</div> : gatedPage)}
     </AppShell>

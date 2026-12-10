@@ -371,6 +371,8 @@ const DOC_UPLOAD_TYPES = Object.keys(DOC_KIND).filter((type) => type !== 'Мар
 
 function DocUploadModal({ open, scopeOrder, participants = [], defaultParticipant, onClose, onUploaded, onRouteToEditor }) {
   const fileRef = useRef(null);
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
   const [file, setFile] = useState(null);
   const [type, setType] = useState('Билет');
   const [participant, setParticipant] = useState('—');
@@ -388,20 +390,26 @@ function DocUploadModal({ open, scopeOrder, participants = [], defaultParticipan
     e.target.value = '';
   };
 
-  const submit = () => {
-    const payload = { file, type, participant: participant !== '—' ? participant : '—', origin };
-    if (isReceipt) { onRouteToEditor(payload); return; }
-    const now = new Date().toLocaleDateString('ru-RU');
-    const doc = {
-      // Номер присваивает backend при загрузке; локальный черновик его не выдумывает.
-      no: '',
-      name: (file && file.name) || (type + ' (загружен)'),
-      type, order: scopeOrder || '—', participant: payload.participant, service: '—', finOp: '—',
-      status: 'Черновик', version: origin === 'corrected' ? 2 : 1, origin, date: now, size: (file && file.size) || '— КБ',
-      versions: [{ v: origin === 'corrected' ? 2 : 1, date: now, who: (window.CURRENT_USER && CURRENT_USER.name) || 'Оператор', note: DOC_ORIGIN[origin].label }],
-      history: [{ t: now, text: 'Документ загружен', who: (window.CURRENT_USER && CURRENT_USER.name) || 'Оператор' }],
-    };
-    onUploaded(doc);
+  const submit = async () => {
+    if (busy || !file?.raw) return;
+    setBusy(true);
+    try {
+      const payload = { file, type, participant: participant !== '—' ? participant : '—', origin };
+      if (isReceipt) { await onRouteToEditor(payload); return; }
+      const now = new Date().toLocaleDateString('ru-RU');
+      const doc = {
+        // Номер присваивает backend при загрузке; локальный черновик его не выдумывает.
+        no: '',
+        file,
+        name: (file && file.name) || (type + ' (загружен)'),
+        type, order: scopeOrder || '—', participant: payload.participant, service: '—', finOp: '—',
+        status: 'Черновик', version: origin === 'corrected' ? 2 : 1, origin, date: now, size: (file && file.size) || '— КБ',
+        versions: [{ v: origin === 'corrected' ? 2 : 1, date: now, who: (window.CURRENT_USER && CURRENT_USER.name) || 'Оператор', note: DOC_ORIGIN[origin].label }],
+        history: [{ t: now, text: 'Документ загружен', who: (window.CURRENT_USER && CURRENT_USER.name) || 'Оператор' }],
+      };
+      await onUploaded(doc);
+    } catch (error) { toast(error.message || 'Не удалось загрузить документ', 'err'); }
+    finally { setBusy(false); }
   };
 
   const k = DOC_KIND[type] || DOC_KIND['Прочее'];
@@ -410,8 +418,8 @@ function DocUploadModal({ open, scopeOrder, participants = [], defaultParticipan
     <Drawer open={open} onClose={onClose} title="Загрузка документа" sub={scopeOrder ? 'Заказ № ' + scopeOrder : 'Документ вне заказа'}
       footer={<>
         <Button variant="secondary" onClick={onClose}>Отмена</Button>
-        <Button icon={isReceipt ? 'template' : 'plus'} disabled={!file} onClick={submit}>
-          {isReceipt ? 'Далее: редактор квитанции' : 'Загрузить'}
+        <Button icon={isReceipt ? 'template' : 'plus'} disabled={!file || busy} onClick={submit}>
+          {busy ? 'Загрузка…' : isReceipt ? 'Далее: редактор квитанции' : 'Загрузить'}
         </Button>
       </>}>
       <div>
@@ -460,7 +468,7 @@ function DocUploadModal({ open, scopeOrder, participants = [], defaultParticipan
   );
 }
 
-function DocCenter({ scopeOrder, participants, services, onOpenDoc, initialDocuments, orders = [] }) {
+function DocCenter({ scopeOrder, participants = [], services = [], onOpenDoc, initialDocuments, orders = [] }) {
   const toast = useToast();
   const normalizeDocument = (item) => {
     const mapped = item?.serverId ? item : toLegacyDocument(item, orders);
@@ -760,7 +768,7 @@ function DocCenter({ scopeOrder, participants, services, onOpenDoc, initialDocum
             const kind = { 'Маршрут-квитанция': 'itinerary_receipt', 'Маршрутная квитанция': 'itinerary_receipt', 'Билет': 'ticket', 'Ваучер': 'voucher', 'Страховой полис': 'insurance_policy', 'Счёт': 'invoice', 'Акт': 'act', 'Договор': 'contract', 'Паспорт': 'passport', 'Прочее': 'other' }[doc.type] || 'other';
             const order = orders.find((item) => item.no === scopeOrder);
             const person = (participants || []).find((item) => item.name === doc.participant);
-            const created = await documentsApi.upload(doc.file.raw, { order: order?.id || null, person: person?.serverId || null, kind, title: doc.file.name, source: doc.origin || 'upload', document_date: new Date().toISOString().slice(0, 10) });
+            const created = await documentsApi.upload(doc.file.raw, { order: order?.id || null, person: person?.person || person?.personId || person?.serverId || null, kind, title: doc.file.name, source: doc.origin || 'upload', document_date: new Date().toISOString().slice(0, 10) });
             setDocs((cur) => [normalizeDocument(created), ...cur]);
             setUploadFor(null);
             toast('Файл добавлен в документы заказа', 'ok', { title: 'Документ загружен', action: { label: 'Открыть «Документы»', route: 'documents' } });

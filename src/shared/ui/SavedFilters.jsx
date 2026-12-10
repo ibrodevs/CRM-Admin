@@ -26,7 +26,7 @@ export function SavedFilters({ namespace, value, onApply }) {
     const controller = new AbortController();
     setReady(false); setError('');
     list(path, { namespace }, controller.signal).then(data => {
-      setItems(data.items); setAccess(data); setDepartment(String(data.department || data.departments[0]?.id || '')); setReady(true);
+      setItems(data.items || []); setAccess({ permissions: data.permissions || {}, departments: data.departments || [] }); setDepartment(String(data.department || data.departments?.[0]?.id || '')); setReady(true);
     }).catch(err => { if (err.name !== 'AbortError') setError(err.message || 'Не удалось загрузить фильтры'); });
     return () => controller.abort();
   }, [open, namespace, reload]);
@@ -43,14 +43,14 @@ export function SavedFilters({ namespace, value, onApply }) {
     : create(path, { namespace, name: name.trim(), filters: value, scope, ...(scope === 'department' ? { department: Number(department) } : {}) }));
   const labels = { personal: 'Личный', department: 'Для отдела', tenant: 'Для организации' };
   return <>
-    <div className="saved-filters-bar"><Button variant="ghost" icon="filter" onClick={() => setOpen(true)}>Сохранённые фильтры</Button></div>
+    <div className="saved-filters-bar"><Button variant="ghost" icon="filter" iconRight="chevRight" onClick={() => setOpen(true)}>Сохранённые фильтры</Button></div>
     {open && <Drawer open title="Сохранённые фильтры" onClose={busy ? () => {} : () => setOpen(false)} footer={<Button onClick={save} disabled={!ready || busy || !name.trim() || (existing && !existing.can_manage) || (scope === 'department' && !department)}>Сохранить текущий фильтр</Button>}>
-      <p className="hint">Личные и общие наборы условий. Публикация и изменение общих фильтров доступны по правам.</p>
+      <p className="hint">Сохраните текущие условия поиска под названием, затем нажмите на набор в списке, чтобы применить его к этому реестру. Личный набор доступен только вам, общий — выбранному отделу или организации.</p>
       {error && <div role="alert" className="card card-pad">{error}<Button variant="secondary" disabled={busy} onClick={() => setReload(x => x + 1)}>Обновить список</Button></div>}
       {!ready && !error && <p role="status">Загрузка фильтров…</p>}
       {ready && <>
-        <Field label="Доступ к фильтру"><Select value={scope} onChange={event => setScope(event.target.value)} options={Object.entries(labels).filter(([key]) => key === 'personal' || access.permissions[key]).map(([value, label]) => ({ value, label }))} /></Field>
-        {scope === 'department' && <Field label="Отдел"><Select value={department} onChange={event => setDepartment(event.target.value)} options={access.departments.map(d => ({ value: String(d.id), label: d.name }))} /></Field>}
+        <Field label="Доступ к фильтру"><Select aria-label="Доступ к сохранённому фильтру" value={scope} onChange={event => setScope(event.target.value)} options={Object.entries(labels).filter(([key]) => key === 'personal' || access.permissions[key]).map(([value, label]) => ({ value, label }))} /></Field>
+        {scope === 'department' && <Field label="Отдел"><Select aria-label="Отдел для сохранённого фильтра" value={department} onChange={event => setDepartment(event.target.value)} options={access.departments.map(d => ({ value: String(d.id), label: d.name }))} /></Field>}
         <Field label="Название фильтра"><Input value={name} maxLength={100} disabled={busy} onChange={event => setName(event.target.value)} placeholder="Например: Мои активные заказы" /></Field>
         {existing && <p className="hint">Существующий набор с этим названием будет обновлён.</p>}
         <div className="saved-filters-list">{items.map(item => <div key={item.id} className="saved-filter-row">

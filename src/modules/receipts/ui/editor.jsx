@@ -1,3 +1,5 @@
+import { PdfPreview } from '../../../shared/ui/PdfPreview.jsx';
+import { saveBrandPdf, receiptDocumentName } from '../model/brand-pdf.js';
 import { CountryField } from '../../../shared/ui/CountryField.jsx';
 import { clientHotelText } from '../../../shared/lib/client-hotel-presentation.js';
 import React, { useEffect, useMemo, useState, useRef } from 'react';
@@ -947,14 +949,14 @@ export function ReceiptDocumentPreview({ type, draft }) {
     const normalized = normalizeReceiptDraft('ЖД', draft);
     if (normalized.groupTickets?.length > 1) return <ReceiptRailMultiBlankPreview draft={normalized} />;
   }
-  if (type === 'Гостиница') return <ReceiptHotelDocumentPreview draft={draft} />;
+  if (type === 'Гостиница' || type === 'Трансфер') return <ReceiptClientDocument type={type} draft={draft} />;
   let previewDraft = draft;
   if (type === 'ЖД') {
     const normalized = normalizeReceiptDraft('ЖД', draft);
     if (normalized.groupTickets?.length > 1) return <ReceiptRailMultiBlankPreview draft={normalized} />;
     previewDraft = normalized;
   }
-  if (type === 'Гостиница') return <ReceiptHotelDocumentPreview draft={draft} />;
+  if (type === 'Гостиница' || type === 'Трансфер') return <ReceiptClientDocument type={type} draft={draft} />;
   const meta = TYPE_META[type] || TYPE_META['Прочее'];
   const lines = receiptDetailsLines(type, previewDraft);
   const participants = receiptParticipantNames(previewDraft);
@@ -991,27 +993,10 @@ export function ReceiptDocumentPreview({ type, draft }) {
   );
 }
 
-export function ReceiptBrandDocumentDrawer({ open, type, draft, originalUrl, sourceOriginalUrl, onClose }) {
-  const [previewMode, setPreviewMode] = useState('agency');
-  const [supplierPdfNonce, setSupplierPdfNonce] = useState(0);
-  const [pdfBusy, setPdfBusy] = useState(false);
-  const printScopeRef = useRef(null);
-  const documentRef = useRef(null);
-  useEffect(() => {
-    if (open) setSupplierPdfNonce(Date.now());
-  }, [open, originalUrl]);
-  useEffect(() => {
-    if (!open) return;
-    const storedMode = draft?.output?.mode;
-    const correctedSupplierBlank = type === 'ЖД' || type === 'Авиа';
-    setPreviewMode(correctedSupplierBlank
-      ? (storedMode || 'original')
-      : (storedMode && storedMode !== 'original' ? storedMode : 'agency'));
-  }, [open, draft?.output?.mode, type]);
-  if (!open || !draft) return null;
+export function ReceiptClientDocument({ type, draft, mode }) {
   const p = normalizeReceiptDraft(type, draft);
   const participants = receiptParticipantNames(p);
-  const output = { ...(p.output || {}), mode: previewMode };
+  const output = { ...(p.output || {}), mode: mode || p.output?.mode || 'agency' };
   const organization = output.mode === 'saas' ? 'Компания клиента' : 'ПСЦ Travel Hub';
   const outputLabel = output.mode === 'saas' ? 'Фирменный ваучер SaaS-компании' : output.mode === 'agency' ? 'Фирменный бланк агентства' : 'Оригинал поставщика с корректировками';
   const itFareClosed = type === 'Авиа' && receiptUsesItFare(p);
@@ -1042,105 +1027,7 @@ export function ReceiptBrandDocumentDrawer({ open, type, draft, originalUrl, sou
   const hotelContacts = type === 'Гостиница'
     ? [['Телефон', p.hotel.phone], ['Электронная почта', p.hotel.email], ['Карта / координаты', p.hotel.map]].filter(([, value]) => value)
     : [];
-  const sourcePdfUrl = inlineSupplierDocumentUrl(originalUrl);
-  const sourceOriginalPdfUrl = inlineSupplierDocumentUrl(sourceOriginalUrl);
-  const freshSupplierPdfUrl = (url, nonce = Date.now()) => {
-    if (!url || url.startsWith('blob:')) return url;
-    return `${url}${url.includes('?') ? '&' : '?'}_pdf=${nonce}`;
-  };
-  const displayedSupplierPdfUrl = sourcePdfUrl ? freshSupplierPdfUrl(sourcePdfUrl, supplierPdfNonce || 'initial') : '';
-  // Печать только этого окна. Слои удерживаются от закрытия: после закрытия
-  
-  const printReceipt = () => {
-    const printOverlay = printScopeRef.current?.closest('.drawer-overlay');
-    if (printOverlay) printOverlay.classList.add('receipt-print-target');
-    printOverlayScope(printScopeRef.current);
-  };
-  
-  const downloadBrandPdf = async () => {
-    const node = documentRef.current;
-    if (!node || typeof window === 'undefined' || !window.html2canvas || !window.jspdf) {
-      printReceipt();
-      return;
-    }
-    setPdfBusy(true);
-    holdOverlaysDuringPrint(4000);
-    const host = document.createElement('div');
-    host.style.position = 'fixed';
-    host.style.left = '-99999px';
-    host.style.top = '0';
-    host.style.zIndex = '-1';
-    host.style.background = '#ffffff';
-    const clone = node.cloneNode(true);
-    clone.style.maxWidth = 'none';
-    clone.style.width = '900px';
-    host.appendChild(clone);
-    document.body.appendChild(host);
-    try {
-      const canvas = await window.html2canvas(clone, {
-        scale: 2, backgroundColor: '#ffffff', useCORS: true, windowWidth: 900, width: 900,
-      });
-      const { jsPDF } = window.jspdf;
-      const pdf = new jsPDF({ orientation: 'portrait', unit: 'px', format: [canvas.width, canvas.height], compress: true });
-      pdf.addImage(canvas.toDataURL('image/jpeg', 0.94), 'JPEG', 0, 0, canvas.width, canvas.height);
-      pdf.save(`${TYPE_META[type]?.document || 'Документ'} · ${outputLabel}.pdf`);
-    } catch (error) {
-      // ignore
-    } finally {
-      document.body.removeChild(host);
-      holdOverlaysDuringPrint(1200);
-      setPdfBusy(false);
-    }
-  };
-  const downloadSupplierPdf = () => {
-    if (!sourcePdfUrl) return;
-    const downloadUrl = sourcePdfUrl.startsWith('blob:')
-      ? sourcePdfUrl
-      : sourcePdfUrl.replace(/([?&])disposition=inline(?:&|$)/, '$1disposition=attachment&').replace(/[?&]$/, '');
-    const link = document.createElement('a');
-    link.href = freshSupplierPdfUrl(downloadUrl);
-    link.download = `${TYPE_META[type]?.document || 'Документ'} с корректировками.pdf`;
-    link.rel = 'noopener';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-  };
-  return (
-    <Drawer open={open} onClose={onClose} title="Предпросмотр клиентского документа"
-      sub={`${outputLabel}${output.template ? ` · ${output.template}` : ''}`} width="min(860px,98vw)"
-      className="receipt-brand-drawer"
-      footer={<div className="receipt-supplier-footer-actions">
-        {sourcePdfUrl && <Button variant="secondary" icon="eye" onClick={() => window.open(freshSupplierPdfUrl(sourcePdfUrl), '_blank', 'noopener,noreferrer')}>Оригинал поставщика с корректировками</Button>}
-        {sourceOriginalPdfUrl && <Button variant="ghost" onClick={() => window.open(sourceOriginalPdfUrl, '_blank', 'noopener,noreferrer')}>Исходный файл поставщика</Button>}
-        <Button variant="secondary" onClick={onClose}>Вернуться в редактор</Button>
-        {output.mode !== 'original' && <Button variant="secondary" icon="printer" onClick={printReceipt}>Печать</Button>}
-        {(output.mode !== 'original' || type === 'ЖД' || type === 'Авиа') && <Button icon="download" disabled={pdfBusy}
-          onClick={output.mode === 'original' ? downloadSupplierPdf : downloadBrandPdf}>{output.mode === 'original'
-            ? 'Скачать исправленный PDF'
-            : pdfBusy ? 'Готовим PDF…' : 'Скачать фирменный PDF'}</Button>}
-      </div>}>
-      <div ref={printScopeRef} className="receipt-brand-print-scope">
-      <div className="receipt-brand-variants" aria-label="Вариант бланка">
-        {[
-          ['original', 'Оригинал поставщика'],
-          ['agency', 'Бланк агентства'],
-          ['saas', 'Бланк SaaS-компании'],
-        ].map(([mode, label]) => <button type="button" key={mode}
-          className={output.mode === mode ? 'active' : ''} aria-pressed={output.mode === mode}
-          onClick={() => setPreviewMode(mode)}>{label}</button>)}
-      </div>
-      <div ref={documentRef} className="receipt-brand-document-scope">
-      {output.mode === 'original' ? (
-        <section className="receipt-supplier-original" aria-label="Оригинал поставщика">
-          <div className="receipt-source-notice"><Icon name="checkCircle" /><div><b>Оригинал поставщика · с сохранёнными корректировками</b>
-            <span>Финансовые изменения перенесены прямо в копию исходного PDF с использованием его встроенного шрифта и исходной верстки. Загруженный оригинал хранится отдельно без изменений.</span></div></div>
-          {sourcePdfUrl
-            ? <iframe className="receipt-supplier-original-frame" src={displayedSupplierPdfUrl} title="Оригинал поставщика с правками" />
-            : <div className="receipt-empty">Исходный PDF недоступен для предпросмотра</div>}
-        </section>
-      ) : type === 'Авиа' ? (
-        <ReceiptAviaDocument draft={p} organization={organization} />
-      ) : (
+  return type === 'Авиа' ? <ReceiptAviaDocument draft={p} organization={organization} /> : (
         <article className="receipt-brand-document">
           <header><div className="receipt-brand-logo">P</div><div><b>{organization}</b><span>{TYPE_META[type]?.document || 'Документ'}</span></div>
             {type !== 'Гостиница' && <div><small>Заказ CRM</small><b>{p.crmOrderNo || '—'}</b></div>}</header>
@@ -1163,6 +1050,7 @@ export function ReceiptBrandDocumentDrawer({ open, type, draft, originalUrl, sou
               </div>;
             })}
           </section>}
+          {type === 'Гостиница' && <p className="receipt-voucher-description">{receiptDocumentName(type, p).replace(/\.pdf$/, '')}</p>}
           <div className="receipt-brand-meta">
             {type !== 'Гостиница' && <div><small>Заказ поставщика/API</small><b>{p.supplierOrderNo || '—'}</b></div>}
             <div><small>{type === 'Авиа' ? 'PNR / код бронирования' : type === 'Гостиница' ? 'Бронь отеля' : 'Бронь / билет'}</small>
@@ -1299,6 +1187,114 @@ export function ReceiptBrandDocumentDrawer({ open, type, draft, originalUrl, sou
           {price && type !== 'Авиа' && type !== 'ЖД' && <div className="receipt-brand-total"><span>{output.priceMode === 'paid' ? 'Статус оплаты' : 'Итого для клиента'}</span><b>{price}</b></div>}
           <footer>{organization} · Сформировано в PSC Travel Hub</footer>
         </article>
+  );
+}
+
+export function ReceiptBrandDocumentDrawer({ open, type, draft, originalUrl, sourceOriginalUrl, onClose }) {
+  const [previewMode, setPreviewMode] = useState('agency');
+  const [supplierPdfNonce, setSupplierPdfNonce] = useState(0);
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfError, setPdfError] = useState('');
+  const printScopeRef = useRef(null);
+  const documentRef = useRef(null);
+  useEffect(() => {
+    if (open) setSupplierPdfNonce(Date.now());
+  }, [open, originalUrl]);
+  useEffect(() => {
+    if (!open) return;
+    const storedMode = draft?.output?.mode;
+    const correctedSupplierBlank = type === 'ЖД' || type === 'Авиа';
+    setPreviewMode(correctedSupplierBlank
+      ? (storedMode || 'original')
+      : (storedMode && storedMode !== 'original' ? storedMode : 'agency'));
+  }, [open, draft?.output?.mode, type]);
+  if (!open || !draft) return null;
+  const p = normalizeReceiptDraft(type, draft);
+  const output = { ...(p.output || {}), mode: previewMode };
+  const outputLabel = output.mode === 'saas' ? 'Фирменный ваучер SaaS-компании' : output.mode === 'agency' ? 'Фирменный бланк агентства' : 'Оригинал поставщика с корректировками';
+  const sourcePdfUrl = inlineSupplierDocumentUrl(originalUrl);
+  const sourceOriginalPdfUrl = inlineSupplierDocumentUrl(sourceOriginalUrl);
+  const freshSupplierPdfUrl = (url, nonce = Date.now()) => {
+    if (!url || url.startsWith('blob:')) return url;
+    return `${url}${url.includes('?') ? '&' : '?'}_pdf=${nonce}`;
+  };
+  const displayedSupplierPdfUrl = sourcePdfUrl ? freshSupplierPdfUrl(sourcePdfUrl, supplierPdfNonce || 'initial') : '';
+  // Печать только этого окна. Слои удерживаются от закрытия: после закрытия
+
+  const printReceipt = () => {
+    const printOverlay = printScopeRef.current?.closest('.drawer-overlay');
+    if (printOverlay) printOverlay.classList.add('receipt-print-target');
+    printOverlayScope(printScopeRef.current);
+  };
+
+  const downloadBrandPdf = async () => {
+    const node = documentRef.current;
+    if (!node || typeof window === 'undefined' || !window.html2canvas || !window.jspdf) {
+      printReceipt();
+      return;
+    }
+    setPdfBusy(true); setPdfError('');
+    holdOverlaysDuringPrint(4000);
+    try {
+      await saveBrandPdf(node, { html2canvas: window.html2canvas, jsPDF: window.jspdf.jsPDF, filename: receiptDocumentName(type, p) });
+    } catch (error) {
+      setPdfError(error.message || 'Не удалось сформировать PDF. Повторите выгрузку.');
+    } finally {
+      holdOverlaysDuringPrint(1200);
+      setPdfBusy(false);
+    }
+  };
+  const downloadSupplierPdf = () => {
+    if (!sourcePdfUrl) return;
+    const downloadUrl = sourcePdfUrl.startsWith('blob:')
+      ? sourcePdfUrl
+      : sourcePdfUrl.replace(/([?&])disposition=inline(?:&|$)/, '$1disposition=attachment&').replace(/[?&]$/, '');
+    const link = document.createElement('a');
+    link.href = freshSupplierPdfUrl(downloadUrl);
+    link.download = receiptDocumentName(type, p);
+    link.rel = 'noopener';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  };
+  return (
+    <Drawer open={open} onClose={onClose} title="Предпросмотр клиентского документа"
+      sub={`${outputLabel}${output.template ? ` · ${output.template}` : ''}`} width="min(860px,98vw)"
+      className="receipt-brand-drawer"
+      footer={<div className="receipt-supplier-footer-actions">
+        {sourcePdfUrl && <Button variant="secondary" icon="eye" onClick={() => window.open(freshSupplierPdfUrl(sourcePdfUrl), '_blank', 'noopener,noreferrer')}>Оригинал поставщика с корректировками</Button>}
+        {sourceOriginalPdfUrl && <Button variant="ghost" onClick={() => window.open(sourceOriginalPdfUrl, '_blank', 'noopener,noreferrer')}>Исходный файл поставщика</Button>}
+        <Button variant="secondary" onClick={onClose}>Вернуться в редактор</Button>
+        {output.mode !== 'original' && <Button variant="secondary" icon="printer" onClick={printReceipt}>Печать</Button>}
+        {(output.mode !== 'original' || sourcePdfUrl) && <Button icon="download" disabled={pdfBusy}
+          onClick={output.mode === 'original' ? downloadSupplierPdf : downloadBrandPdf}>{output.mode === 'original'
+            ? 'Скачать исправленный PDF'
+            : pdfBusy ? 'Готовим PDF…' : 'Скачать фирменный PDF'}</Button>}
+      </div>}>
+      <div ref={printScopeRef} className="receipt-brand-print-scope">
+      {pdfError && <p role="alert" className="receipt-export-error">{pdfError}</p>}
+      <div className="receipt-brand-variants" aria-label="Вариант бланка">
+        {[
+          ['original', 'Оригинал поставщика'],
+          ['agency', 'Бланк агентства'],
+          ['saas', 'Бланк SaaS-компании'],
+        ].map(([mode, label]) => <button type="button" key={mode}
+          className={output.mode === mode ? 'active' : ''} aria-pressed={output.mode === mode}
+          onClick={() => setPreviewMode(mode)}>{label}</button>)}
+      </div>
+      <div ref={documentRef} className="receipt-brand-document-scope">
+      {output.mode === 'original' ? (
+        <section className="receipt-supplier-original" aria-label="Оригинал поставщика">
+          <div className="receipt-source-notice"><Icon name="checkCircle" /><div><b>Оригинал поставщика · с сохранёнными корректировками</b>
+            <span>Финансовые изменения перенесены прямо в копию исходного PDF с использованием его встроенного шрифта и исходной верстки. Загруженный оригинал хранится отдельно без изменений.</span></div></div>
+          {sourcePdfUrl
+            ? <PdfPreview className="receipt-supplier-original-frame" url={displayedSupplierPdfUrl} title="Оригинал поставщика с правками" />
+            : <div className="receipt-empty">Исходный PDF недоступен для предпросмотра</div>}
+        </section>
+      ) : type === 'Авиа' ? (
+        <ReceiptAviaDocument draft={p} organization={organization} />
+      ) : (
+        <ReceiptClientDocument type={type} draft={p} mode={output.mode} />
       )}
       </div>
       </div>

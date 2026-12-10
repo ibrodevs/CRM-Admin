@@ -2,6 +2,9 @@ import { createContext, useCallback, useContext, useEffect, useId, useMemo, useR
 import { Icon } from '../icons/index.jsx';
 import { createDraftStore } from './store.js';
 import { draftsForRoute, DRAFT_STAGES, filterDrafts } from './workspaces.js';
+import { SearchBox } from '../ui/SearchBox.jsx';
+import { SearchToolbar } from '../ui/SearchToolbar.jsx';
+import { Checkbox } from '../ui/Checkbox.jsx';
 import { FilterChip } from '../ui/FilterChip.jsx';
 const DraftContext = createContext(null);
 const ScopeContext = createContext('');
@@ -80,25 +83,37 @@ export function DraftWorkspaceList({ route = 'dashboard', className = '', extraE
   const [stage, setStage] = useState('');
   const [category, setCategory] = useState('');
   const [service, setService] = useState('');
+  const [query, setQuery] = useState('');
+  const [selection, setSelection] = useState([]);
   const listId = useId();
   const entries = useMemo(() => [...new Map([...draftsForRoute(store?.workspaces?.() || [], route), ...extraEntries].map(entry => [entry.id, entry])).values()].sort((a, b) => b.savedAt - a.savedAt), [store, status, route, extraEntries]);
-  const visible = filterDrafts(entries, { stage, service, category });
+  const visible = filterDrafts(entries, { stage, service, category }).filter(entry => `${entry.title} ${(entry.services || []).join(' ')}`.toLocaleLowerCase('ru').includes(query.toLocaleLowerCase('ru')));
   const services = [...new Set(entries.flatMap(entry => entry.services))].sort();
   if (!entries.length && !showEmpty) return null;
   return <section className={'card draft-workspace' + (collapsed ? ' is-collapsed' : '') + (embedded ? ' is-embedded' : '') + ' ' + className} aria-label="Черновики">
     <header className="draft-workspace-head" hidden={embedded}><button type="button" className="draft-workspace-toggle" aria-expanded={!collapsed} aria-controls={listId} onClick={() => { setCollapsed(!collapsed); setPendingDelete(null); }}><span className="draft-workspace-title">Черновики <span>{entries.length}</span></span><span className="draft-workspace-toggle-action">{collapsed ? 'Показать' : 'Свернуть'}<Icon name={collapsed ? 'chevDown' : 'chevUp'} /></span></button>{!collapsed && <p>Сохранённые поиски, формы и предложения. Перед бронированием проверим цену и наличие.</p>}</header>
     <div className="draft-workspace-list" id={listId} hidden={collapsed}>
-      <div className="draft-workspace-filters" role="group" aria-label="Фильтры черновиков"><FilterChip label="Тип черновика" allLabel="Все типы" aria-label="Тип черновика" value={category} onChange={setCategory} options={[{value:'services',label:'Подбор услуг'},{value:'proposals',label:'Коммерческие предложения'},{value:'orders',label:'Заказы'},{value:'receipts',label:'Квитанции и импорт'}]} />
+      <SearchToolbar label="Поиск и фильтры черновиков" className="draft-workspace-filters"><FilterChip label="Тип черновика" allLabel="Все типы" aria-label="Тип черновика" value={category} onChange={setCategory} options={[{value:'services',label:'Подбор услуг'},{value:'proposals',label:'Коммерческие предложения'},{value:'orders',label:'Заказы'},{value:'receipts',label:'Квитанции и импорт'}]} />
         <FilterChip label="Этап" allLabel="Все этапы" aria-label="Этап черновика" value={stage} onChange={setStage} options={[...DRAFT_STAGES]} />
         <FilterChip label="Услуга" allLabel="Все услуги" aria-label="Услуга черновика" value={service} onChange={setService} options={[...services.map(value => ({ value, label: value }))]} />
         <span role="status">Найдено: {visible.length} из {entries.length}</span>
         {(stage || service || category) && <button type="button" onClick={() => { setStage(''); setService(''); setCategory(''); }}>Сбросить</button>}
-      </div>
+        <SearchBox value={query} onChange={setQuery} placeholder="Поиск черновиков" />
+      </SearchToolbar>
+      {selection.length > 0 && <div className="registry-selection-bar"><span>Выбрано черновиков: {selection.length}</span><button type="button" className="btn btn-secondary btn-sm" onClick={() => setSelection([])}>Снять выбор</button></div>}
       {!visible.length && <p className="draft-workspace-empty">{entries.length ? 'Нет черновиков по выбранным фильтрам.' : 'Сохранённых черновиков пока нет. Они появятся здесь после сохранения КП, подбора услуг или импорта документов.'}</p>}
-      {visible.map((entry) => <div className="draft-recovery-row" key={entry.id}>
-        <div><strong>{entry.title}</strong><span className="draft-workspace-stage">{DRAFT_STAGES.find(item => item.value === (entry.stage || 'form'))?.label}</span><span>{[entry.services.join(' · '), entry.count ? `Услуг в подборке: ${entry.count}` : '', `Сохранено ${new Date(entry.savedAt).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`].filter(Boolean).join(' · ')}</span></div>
-        {pendingDelete === entry.id ? <div className="draft-workspace-actions"><span>Удалить черновик?</span><button type="button" className="draft-workspace-delete" onClick={() => { if (entry.onDelete) entry.onDelete(); else store.clear(entry.scope); setPendingDelete(null); }}>Удалить</button><button type="button" onClick={() => setPendingDelete(null)}>Отмена</button></div> : <div className="draft-workspace-actions"><button type="button" onClick={() => entry.onContinue ? entry.onContinue() : store.open(entry)}>Продолжить<Icon name="arrowRight" /></button><button hidden={entry.canDelete === false} type="button" className="draft-workspace-delete" title="Удалить черновик" aria-label={`Удалить черновик: ${entry.title}`} onClick={() => setPendingDelete(entry.id)}><Icon name="trash" /></button></div>}
-      </div>)}
+      {visible.length > 0 && <div className="table-card draft-local-table-wrap"><table className="tbl draft-local-table"><thead><tr>
+        <th className="registry-select-cell"><Checkbox aria-label="Выбрать все черновики" on={visible.every(entry => selection.includes(entry.id))} onChange={() => setSelection(current => visible.every(entry => current.includes(entry.id)) ? [] : visible.map(entry => entry.id))} /></th>
+        <th>Черновик</th><th>Клиент / заказ</th><th>Услуги</th><th>Этап</th><th>Сохранён</th><th>Действия</th>
+      </tr></thead><tbody>{visible.map(entry => <tr className="draft-local-row" key={entry.id} aria-selected={selection.includes(entry.id)}>
+        <td className="registry-select-cell"><Checkbox aria-label={`Выбрать черновик ${entry.title}`} on={selection.includes(entry.id)} onChange={() => setSelection(current => current.includes(entry.id) ? current.filter(id => id !== entry.id) : [...current, entry.id])} /></td>
+        <td><strong>{entry.title}</strong></td><td>{entry.client || 'Клиент не выбран'}<small>{entry.orderNumber || 'Без заказа'}</small></td>
+        <td>{(entry.services || []).join(' · ') || 'Не выбраны'}{entry.count ? <small>Услуг: {entry.count}</small> : null}</td>
+        <td><span className="pill pill-gray">{DRAFT_STAGES.find(item => item.value === (entry.stage || 'form'))?.label || 'Заполнение формы'}</span></td>
+        <td>{new Date(entry.savedAt).toLocaleString('ru-RU', {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td>
+        <td>{pendingDelete === entry.id ? <div className="draft-workspace-actions"><span>Удалить черновик?</span><button type="button" className="draft-workspace-delete" onClick={() => { if (entry.onDelete) entry.onDelete(); else store.clear(entry.scope); setSelection(current => current.filter(id => id !== entry.id)); setPendingDelete(null); }}>Удалить</button><button type="button" onClick={() => setPendingDelete(null)}>Отмена</button></div> : <div className="draft-workspace-actions"><button type="button" onClick={() => entry.onContinue ? entry.onContinue() : store.open(entry)}>Продолжить<Icon name="arrowRight" /></button><button hidden={entry.canDelete === false} type="button" className="draft-workspace-delete" title="Удалить черновик" aria-label={`Удалить черновик: ${entry.title}`} onClick={() => setPendingDelete(entry.id)}><Icon name="trash" /></button></div>}</td>
+      </tr>)}</tbody></table></div>}
+
     </div>
   </section>;
 }

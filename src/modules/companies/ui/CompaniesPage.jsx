@@ -2,6 +2,7 @@ import { RegistryWorkspace } from '../../../shared/drafts/RegistryWorkspace.jsx'
 import { SectionInfo } from '../../../shared/ui/SectionInfo.jsx';
 import { ordersApi } from '../../orders/api.js';
 import { toUiOrder } from '../../orders/model.js';
+import { travelPolicyApi } from '../api/travelPolicyApi.js';
 import { companiesApi } from '../api/companiesApi.js';
 import { clientsApi } from '../../clients/api.js';
 import { useState, useEffect, useRef } from 'react';
@@ -123,31 +124,47 @@ function EmployeeProfileDrawer({ emp, dept, coName, onClose, onOpenOrder, onRemo
   );
 }
 
-function DepartmentCreateDrawer({ open, onClose, onCreate }) {
+function DepartmentCreateDrawer({ open, companyId, onClose, onCreate }) {
   const toast = useToast();
   const [name, setName] = useState('');
   const [policy, setPolicy] = useState('');
   const [err, setErr] = useState('');
+  const [policies, setPolicies] = useState([]);
+  const [policyError, setPolicyError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    if (!open || !companyId) return;
+    const controller = new AbortController(); setLoading(true); setPolicyError('');
+    travelPolicyApi.list(companyId, controller.signal).then(data => setPolicies(resultsOf(data)))
+      .catch(error => { if (!controller.signal.aborted) setPolicyError(error.message || 'Не удалось загрузить политики'); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [open, companyId, retry]);
   const submit = async () => {
+    if (saving) return;
     if (!name.trim()) { setErr('Укажите название отдела'); return; }
+    setSaving(true);
     try {
       await onCreate(name.trim(), policy);
       onClose();
     } catch (error) {
       toast(error.message || 'Не удалось создать отдел', 'err');
-    }
+    } finally { setSaving(false); }
   };
   return (
     <Drawer open={open} onClose={onClose} title="Новый отдел" sub="Подразделение компании" width="min(440px,96vw)"
       footer={<div style={{ display: 'flex', gap: 10, width: '100%' }}>
         <Button variant="secondary" style={{ flex: 1 }} onClick={onClose}>Отмена</Button>
-        <Button style={{ flex: 1 }} icon="check" onClick={submit}>Создать отдел</Button>
+        <Button style={{ flex: 1 }} icon="check" disabled={saving} onClick={submit}>{saving ? 'Создание…' : 'Создать отдел'}</Button>
       </div>}>
       <Field label="Название отдела" required error={err}>
         <Input value={name} onChange={(e) => { setName(e.target.value); setErr(''); }} placeholder="Напр.: Отдел продаж" error={err} />
       </Field>
-      <Field label="Тревел-политика (необязательно)">
-        <Select value={policy} onChange={(e) => setPolicy(e.target.value)} options={['Эконом', 'Бизнес-класс', 'Смешанная']} placeholder="Не задана" />
+      <Field label="Тревел-политика (необязательно)" hint="Политика задаёт правила поездок сотрудников отдела. Без выбора применяются общие правила компании. Создать или изменить политику можно во вкладке «Тревел-политика» карточки компании.">
+        <Select aria-label="Тревел-политика отдела" value={policy} disabled={loading} onChange={(e) => setPolicy(e.target.value)} options={policies.map(row => ({value: row.id, label: row.name || row.title}))} placeholder={loading ? 'Загрузка политик…' : 'По правилам компании'} />
+        {policyError && <p role="alert">{policyError} <Button variant="secondary" size="sm" onClick={() => setRetry(value => value + 1)}>Повторить</Button></p>}
       </Field>
     </Drawer>
   );
@@ -289,8 +306,8 @@ function CompanyCard({ co, logoUrl, orders: allOrders = ORDERS, onBack, onOpenOr
     }));
     return ui;
   };
-  const addDepartment = async (name) => {
-    const created = await companiesApi.createCompanyDepartment(co.id, { name });
+  const addDepartment = async (name, policyId) => {
+    const created = await companiesApi.createCompanyDepartment(co.id, { name, travel_policy: policyId || null });
     const ui = toUiDepartment(created);
     setStaff((current) => ({ ...current, departments: [...current.departments, ui] }));
     toast('Отдел «' + name + '» создан', 'ok');
@@ -362,7 +379,7 @@ function CompanyCard({ co, logoUrl, orders: allOrders = ORDERS, onBack, onOpenOr
   const fin = companyFinance(co.id);
   const bal = companyBalanceShort(fin);
   return (
-    <div className="fade-in">
+    <div data-detail-workspace="true" className="fade-in">
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
         <Button variant="secondary" size="sm" icon="chevLeft" onClick={onBack}>К реестру</Button>
         <span style={{ color: 'var(--muted)', fontSize: 14 }} title={co.id}>Компании / {shortCode(co.id, 'ORG')}</span>
@@ -431,7 +448,7 @@ function CompanyCard({ co, logoUrl, orders: allOrders = ORDERS, onBack, onOpenOr
                     onOpen={setEmpView} onAdd={(dept) => setAddEmp({ dept })} onRemove={removeEmployee} />
                 ))}
 
-            {addDept && <DepartmentCreateDrawer open onClose={() => setAddDept(false)} onCreate={addDepartment} />}
+            {addDept && <DepartmentCreateDrawer open companyId={co.id} onClose={() => setAddDept(false)} onCreate={addDepartment} />}
             {addEmp && <EmployeeCreateDrawer open departments={staff.departments} defaultDept={addEmp.dept} initial={addEmp.initial} coName={co.name}
               onClose={() => setAddEmp(null)} onCreate={addEmployee} />}
             {empView && <EmployeeProfileDrawer onOpenChat={onOpenChat} emp={empView} dept={deptOf(empView)} coName={co.name}

@@ -4,7 +4,7 @@ import { preferencesFromForm, preferencesToForm, formatProfileDate } from '../sr
 import { serviceAccessFromUi, serviceAccessToUi } from '../src/modules/settings/service-access.js';
 
 test('profile preferences map backend values in both directions', () => {
-  const value = {theme:'system',date_format:'YYYY-MM-DD',time_format:'12h',base_currency:'KGS',language:'ky',page_size:50,start_page:'orders'};
+  const value = {auto_collapse_navigation:false,theme:'system',date_format:'YYYY-MM-DD',time_format:'12h',base_currency:'KGS',language:'ky',page_size:50,start_page:'orders'};
   assert.deepEqual(preferencesFromForm(preferencesToForm(value)), value);
   assert.equal(preferencesToForm({}).timeFmt, '24 часа');
   assert.equal(formatProfileDate('2026-09-07T12:00:00Z', {date_format:'MM/DD/YYYY'}), '09/07/2026');

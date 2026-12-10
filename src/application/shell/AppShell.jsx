@@ -5,10 +5,10 @@ import { NAV_ITEMS } from '../routing/navigation.js';
 import { NavGroup, Sidebar, ProfileCard } from './Sidebar.jsx';
 import { Topbar } from '../../shared/ui/Topbar.jsx';
 
-function AppShell({ route, onNavigate, onLogout, role, user, topbar, overlays, children, sidebarCollapsed, onToggleSidebar }) {
+function AppShell({ route, onNavigate, onLogout, role, user, topbar, overlays, children, sidebarCollapsed, onToggleSidebar, navigationCounts = {} }) {
   return (
     <div className="app">
-      <Sidebar route={route} onNavigate={onNavigate} onLogout={onLogout} role={role} user={user} collapsed={sidebarCollapsed} onToggleCollapse={onToggleSidebar} />
+      <Sidebar route={route} onNavigate={onNavigate} onLogout={onLogout} role={role} user={user} collapsed={sidebarCollapsed} counts={navigationCounts} onToggleCollapse={onToggleSidebar} />
       <main className="main scroll">
         {topbar}
         <DraftSaveWarning />

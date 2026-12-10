@@ -47,7 +47,7 @@ test('длинный авиа-предпросмотр прокручивает�
 test('авиа-оригинал показывает финансовые правки, а исходный PDF остаётся отдельным', () => {
   assert.match(editor, /output\.mode === 'original' \? \(/);
   assert.match(editor, /Оригинал поставщика · с сохранёнными корректировками/);
-  assert.match(editor, /<iframe className="receipt-supplier-original-frame" src=\{displayedSupplierPdfUrl\}/);
+  assert.match(editor, /<PdfPreview className="receipt-supplier-original-frame" url=\{displayedSupplierPdfUrl\}/);
   assert.match(editor, /Загруженный оригинал хранится отдельно без изменений/);
   assert.match(editor, /window\.open\(freshSupplierPdfUrl\(sourcePdfUrl\), '_blank', 'noopener,noreferrer'\)/);
   assert.match(editor, /sourceOriginalPdfUrl/);

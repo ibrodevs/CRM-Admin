@@ -138,6 +138,7 @@ function BookingWizard({ order, services, draft, onClose, onComplete, onSaveDraf
   const next = () => setStep((s) => Math.min(STEPS.length - 1, s + 1));
   const back = () => setStep((s) => Math.max(0, s - 1));
   const startBooking = async () => {
+    if (busy) return false;
     if (contact.required && !contact.valid) { toast(contact.message, 'err'); return; }
     if (!bookingServices.length) {
       toast('Нет услуг в статусе «Предложено» или «На согласовании» для бронирования', 'info');
@@ -148,6 +149,8 @@ function BookingWizard({ order, services, draft, onClose, onComplete, onSaveDraf
       const created = workflow && ['draft', 'preflight_ok'].includes(workflowState?.status)
         ? workflowState
         : await bookingApi.create({ order: order.id, services: bookingServices.map((service) => service.serverId || service.id) });
+      setWorkflow(created.id);
+      setWorkflowState(created);
       // A restored draft may contain yesterday's preflight. Always obtain
       // current supplier prices and conditions before an explicit start.
       const preflight = await bookingApi.preflight(created.id);
@@ -167,6 +170,7 @@ function BookingWizard({ order, services, draft, onClose, onComplete, onSaveDraf
     } catch (error) {
       if (error.code === 'PREFLIGHT_REQUIRED') setWorkflowState((current) => current ? { ...current, status: 'draft', preflight_result: null } : current);
       toast(error.message, 'err');
+      return false;
     }
     finally { setBusy(false); }
   };

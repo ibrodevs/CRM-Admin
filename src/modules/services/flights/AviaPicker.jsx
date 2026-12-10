@@ -39,13 +39,13 @@ function ApFlightRow({ opt, sel, onSelect }) {
   return (
     <div className={'ap-flight' + (sel ? ' sel' : '')} onClick={() => onSelect(opt)}>
       <AirlineLogo code={opt.airline} size="sm" />
-      <div className="ap-fl-time">{leg.dep}<div className="ap">{leg.from}</div></div>
+      <div className="ap-fl-time">{leg.dep}<small className="flight-result-date">{leg.date}</small><div className="ap">{leg.from}</div></div>
       <div className="ap-fl-mid">
         <div className="d">{leg.dur}</div>
         <div className="line" />
         <div className={'st ' + (leg.stops ? 'via' : 'direct')}>{leg.stops ? leg.stopText.split('·')[0].trim() : 'Прямой'}</div>
       </div>
-      <div className="ap-fl-time">{leg.arr}<div className="ap">{leg.to}</div></div>
+      <div className="ap-fl-time">{leg.arr}<small className="flight-result-date">{leg.arrivalDate || 'Дата прилёта не указана'}</small><div className="ap">{leg.to}</div></div>
       <div className="ap-fl-pr">
         <div className="v">{rub(opt.price)}</div>
         <div className="c">{AIRLINES[opt.airline].name}</div>
