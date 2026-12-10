@@ -13,7 +13,7 @@ export function PdfPreview({ url, title = 'Предпросмотр PDF', classN
     let objectUrl;
     setSource(''); setError('');
     const load = async () => {
-      const response = await fetch(url, { signal: controller.signal, credentials: 'same-origin', headers: { Accept: 'application/pdf' }, cache: 'no-store' });
+      const response = await fetch(url, { signal: controller.signal, credentials: 'same-origin', headers: { Accept: 'application/pdf, */*' }, cache: 'no-store' });
       if (!response.ok) throw new Error(response.status === 401 ? 'Сессия истекла. Войдите снова и повторите загрузку.' : `Не удалось загрузить PDF (${response.status})`);
       const blob = await response.blob();
       if (!(await blob.slice(0, 5).text()).startsWith('%PDF-')) throw new Error('Сервер вернул файл, который не является PDF. Откройте исходный файл или повторите загрузку.');
