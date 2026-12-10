@@ -1,3 +1,4 @@
+import { RegistryTable } from '../../../shared/ui/RegistryTable.jsx';
 import { RegistryWorkspace } from '../../../shared/drafts/RegistryWorkspace.jsx';
 import { Statistics, Statistic } from '../../../shared/ui/Statistics.jsx';
 import React from 'react';
@@ -200,7 +201,7 @@ function FinanceRegistry({ scopeOrder, onOpenOp, initialOps }) {
       </>}>
       <section className="section-workspace" aria-label="Рабочая область списка"><div className="table-card">
         {rows.length ? (
-          <table className="tbl">
+          <RegistryTable selectionLabel="операций" className="tbl">
             <thead><tr>
               <Th label="№" col="no" sort={sort} onSort={onSort} style={{ width: 90 }} />
               <th>Заказ</th><th>Источник</th><th>Тип операции</th>
@@ -224,7 +225,7 @@ function FinanceRegistry({ scopeOrder, onOpenOp, initialOps }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </RegistryTable>
         ) : <EmptyState icon="finance" title="Операций не найдено" />}
       </div></section>
       {card && <FinanceOpCard op={card} onClose={() => setCard(null)} onChange={updateOp} />}

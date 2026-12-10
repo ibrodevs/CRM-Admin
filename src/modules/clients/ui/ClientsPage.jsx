@@ -1,3 +1,4 @@
+import { RegistryTable } from '../../../shared/ui/RegistryTable.jsx';
 import { RegistryWorkspace } from '../../../shared/drafts/RegistryWorkspace.jsx';
 import { useAuth } from '../../../shared/auth/auth-context.jsx';
 import { savePersonDocuments } from '../../../shared/lib/person-documents.js';
@@ -320,7 +321,7 @@ function ClientsPage({ initialClients = [], orders = [], onClientsChange, onOpen
         {fType !== 'individual' && companiesError && <div role="alert"><p>{companiesError}</p><Button variant="secondary" onClick={() => setRetry((n) => n + 1)}>Повторить загрузку</Button></div>}
         <section className="section-workspace" aria-label="Рабочая область списка"><div className="table-card">
           {rows.length ? (
-            <table className="tbl clients-registry">
+            <RegistryTable selectionLabel="клиентов" className="tbl clients-registry">
               <thead><tr><th>ID</th><Th label="Клиент" col="name" sort={sort} onSort={onSort} /><th>Тип</th><th>Компания</th><th>Город</th><Th label="Заказов" col="orders" sort={sort} onSort={onSort} /><Th label="Покупки" col="spent" sort={sort} onSort={onSort} style={{ textAlign: 'right' }} /><Th label="Долг" col="debt" sort={sort} onSort={onSort} style={{ textAlign: 'right' }} /><th>Статус</th></tr></thead>
               <tbody>
                 {rows.map((c) => (
@@ -334,7 +335,7 @@ function ClientsPage({ initialClients = [], orders = [], onClientsChange, onOpen
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </RegistryTable>
           ) : <EmptyState icon="user" title="Клиентов не найдено" />}
         </div></section>
 

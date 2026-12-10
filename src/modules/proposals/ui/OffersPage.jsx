@@ -1,3 +1,4 @@
+import { RegistryTable } from '../../../shared/ui/RegistryTable.jsx';
 import { ProposalTravellerValidation } from './ProposalTravellerValidation.jsx';
 import { ProposalPeopleSection } from './ProposalPeopleSection.jsx';
 import { travellerPeople, proposalPassengerCounts } from '../model/travellers.js';
@@ -1535,7 +1536,7 @@ function OffersRegistry({ onOpenOrder, intent, onConsume, initialProposals = [],
       <PageActions><Button icon="plus" onClick={() => setCreateOpen(true)}>Создать КП</Button></PageActions>
       <section className="section-workspace" aria-label="Рабочая область списка"><div className="table-card">
         {rows.length ? (
-          <table className="tbl">
+          <RegistryTable selectionLabel="КП" className="tbl">
             <thead><tr>
               <Th label="№ КП" col="id" sort={sort} onSort={onSort} />
               <Th label="Заказ" col="order" sort={sort} onSort={onSort} />
@@ -1564,7 +1565,7 @@ function OffersRegistry({ onOpenOrder, intent, onConsume, initialProposals = [],
                 </tr>
               ))}
             </tbody>
-          </table>
+          </RegistryTable>
         ) : <EmptyState icon="template" title="Предложений не найдено" sub="Измените поиск или фильтры" />}
       </div></section>
 

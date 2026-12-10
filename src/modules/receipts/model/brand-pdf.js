@@ -1,12 +1,26 @@
 const A4 = { width: 210, height: 297, margin: 12 };
 
+export function receiptHotelCity(draft = {}) {
+  if (draft.hotel?.city) return String(draft.hotel.city).trim();
+  // Older imports retained a labelled Russian address but no separate city.
+  const city = String(draft.hotel?.address || '').match(/(?:^|,\s*)(?:Россия|Russia)\s*,\s*(?:г\.?\s+)?([^,]+)/i)?.[1]?.trim().replace(/\s*-\s*/g, '-');
+  return city && /^[\p{L}\s.'’-]{2,60}$/u.test(city) ? city : '';
+}
+
 export function receiptDocumentName(type, draft = {}) {
-  const passenger = draft.passengers?.[0]?.name || draft.passenger || '';
-  const [surname, ...names] = String(passenger).trim().split(/\s+/);
-  const person = [surname, names.map(name => `${name[0]}.`).join('')].filter(Boolean).join(' ');
+  const passenger = draft.passengers?.[0] || {};
+  const familyName = passenger.surname || passenger.last_name || passenger.lastName;
+  const structuredName = [familyName, passenger.given_name || passenger.first_name || passenger.firstName, passenger.middle_name || passenger.middleName].filter(Boolean).join(' ');
+  const fullName = String(structuredName || draft.crmPerson || passenger.name || draft.passenger || '').trim();
+  const [surname, ...names] = fullName.split(/\s+/);
+  // Two unlabelled words may be either surname-first or given-name-first.
+  // Preserve both until the operator supplies a verified short name.
+  const person = draft.output?.documentPerson?.trim() || (!familyName && !draft.crmPerson && names.length === 1 && passenger.name_order !== 'surname_first'
+    ? fullName : [surname, names.map(name => `${name[0]}.`).join('')].filter(Boolean).join(' '));
   const leg = draft.legs?.[0] || {};
-  return [person, draft.hotel?.city || leg.to || leg.toCode, [leg.date, leg.endDate].filter(Boolean).join(' - '), draft.crmOrderNo && `№ ${draft.crmOrderNo}`]
-    .filter(Boolean).join(' · ').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '').slice(0, 180).trim()
+  const city = type === 'Гостиница' ? receiptHotelCity(draft) : draft.hotel?.city || leg.to || leg.toCode;
+  return [person.slice(0, 50), String(city || '').slice(0, 50), [leg.date, leg.endDate].filter(Boolean).join(' - ').slice(0, 35), draft.crmOrderNo && `№ ${String(draft.crmOrderNo).slice(0, 32)}`]
+    .filter(Boolean).join(' · ').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '').trim().replace(/\.+$/, '')
     .concat('.pdf').replace(/^\.pdf$/, `${type || 'Документ'}.pdf`);
 }
 

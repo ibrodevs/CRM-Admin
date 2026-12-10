@@ -1,6 +1,7 @@
 import { PdfPreview } from '../../../shared/ui/PdfPreview.jsx';
 import { isReceiptEditorDocument } from '../model/registry.js';
 import { RegistryWorkspace } from '../../../shared/drafts/RegistryWorkspace.jsx';
+import { ActionMenu } from '../../../shared/ui/ActionMenu.jsx';
 import { useAuth } from '../../../shared/auth/auth-context.jsx';
 import { DraftWorkspaceList } from '../../../shared/drafts/Drafts.jsx';
 import { DraftCloseDialog } from '../../../shared/ui/DraftCloseDialog.jsx';
@@ -4486,11 +4487,13 @@ function ReceiptEditorPage({ intent, onConsume, documents = [], orders = [], ser
                         </td>
                         <td data-label="Операции"><div className="rec-import-actions">
                           <Button size="sm" variant="ghost" onClick={() => { editDirty.current = false; setEdit(d); }}>{d.isReceiptDraft ? 'Продолжить черновик' : recognition === 'Требует проверки' ? 'Проверить' : 'Изменить'}</Button>
-                          {d.originalUrl && <Button size="sm" variant="ghost" icon="eye" onClick={() => window.open(freshSupplierDocumentUrl(d.originalUrl), '_blank', 'noopener,noreferrer')}>Оригинал с правками</Button>}
-                          {d.sourceOriginalUrl && <Button size="sm" variant="ghost" onClick={() => window.open(inlineSupplierDocumentUrl(d.sourceOriginalUrl), '_blank', 'noopener,noreferrer')}>Исходный</Button>}
-                          <Button size="sm" variant="ghost" icon="template" onClick={() => setBrandEdit(receiptBrandFileForBlank(d, 0))}>На бланке</Button>
-                          {order && <Button size="sm" variant="ghost" icon="orders" onClick={() => onOpenOrder?.(order, 'documents')}>Заказ</Button>}
-                          <Button size="sm" variant="ghost" icon="trash" onClick={() => removeReceipt(d)}>Удалить</Button>
+                          <Button size="sm" variant="ghost" icon="template" title="На фирменном бланке" aria-label="На фирменном бланке" onClick={() => setBrandEdit(receiptBrandFileForBlank(d, 0))} />
+                          <ActionMenu trigger={<Button size="sm" variant="ghost" icon="more" aria-label={`Действия с квитанцией ${d.no}`} />} items={[
+                            ...(d.originalUrl ? [{ icon: 'eye', label: 'Оригинал с правками', onClick: () => window.open(freshSupplierDocumentUrl(d.originalUrl), '_blank', 'noopener,noreferrer') }] : []),
+                            ...(d.sourceOriginalUrl ? [{ icon: 'download', label: 'Исходный документ', onClick: () => window.open(inlineSupplierDocumentUrl(d.sourceOriginalUrl), '_blank', 'noopener,noreferrer') }] : []),
+                            ...(order ? [{ icon: 'orders', label: 'Открыть заказ', onClick: () => onOpenOrder?.(order, 'documents') }] : []),
+                            { icon: 'trash', label: 'Удалить', danger: true, onClick: () => removeReceipt(d) },
+                          ]} />
                         </div></td>
                       </tr>
                       {expandedRegistry[d.id] && (d.parsed.groupTickets || []).map((ticket, ticketIndex) => {

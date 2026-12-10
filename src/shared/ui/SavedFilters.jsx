@@ -50,7 +50,7 @@ export function SavedFilters({ namespace, value, onApply }) {
       {!ready && !error && <p role="status">Загрузка фильтров…</p>}
       {ready && <>
         <Field label="Доступ к фильтру"><Select aria-label="Доступ к сохранённому фильтру" value={scope} onChange={event => setScope(event.target.value)} options={Object.entries(labels).filter(([key]) => key === 'personal' || access.permissions[key]).map(([value, label]) => ({ value, label }))} /></Field>
-        {scope === 'department' && <Field label="Отдел"><Select aria-label="Отдел для сохранённого фильтра" value={department} onChange={event => setDepartment(event.target.value)} options={access.departments.map(d => ({ value: String(d.id), label: d.name }))} /></Field>}
+        {scope === 'department' && <Field label="Отдел" hint={access.departments.length ? 'Подразделение вашей CRM, которому будет доступен набор.' : 'Согласованные отделы вашей CRM пока отсутствуют. Выберите личный набор или набор для организации.'}><Select aria-label="Отдел для сохранённого фильтра" value={department} disabled={busy || !access.departments.length} onChange={event => setDepartment(event.target.value)} options={access.departments.map(d => ({ value: String(d.id), label: d.name }))} placeholder={!access.departments.length ? 'Нет доступных отделов' : undefined} /></Field>}
         <Field label="Название фильтра"><Input value={name} maxLength={100} disabled={busy} onChange={event => setName(event.target.value)} placeholder="Например: Мои активные заказы" /></Field>
         {existing && <p className="hint">Существующий набор с этим названием будет обновлён.</p>}
         <div className="saved-filters-list">{items.map(item => <div key={item.id} className="saved-filter-row">

@@ -1,3 +1,4 @@
+import { startBookingWorkflow } from '../model/start-booking.js';
 import { ServicePreview } from '../../../shared/ui/ServicePreview.jsx';
 import { serviceSummary } from '../../../shared/lib/service-presentation.js';
 import { OrderContactField } from './OrderContactField.jsx';
@@ -139,34 +140,26 @@ function BookingWizard({ order, services, draft, onClose, onComplete, onSaveDraf
   const back = () => setStep((s) => Math.max(0, s - 1));
   const startBooking = async () => {
     if (busy) return false;
-    if (contact.required && !contact.valid) { toast(contact.message, 'err'); return; }
+    if (contact.required && !contact.valid) { toast(contact.message, 'err'); return false; }
     if (!bookingServices.length) {
       toast('Нет услуг в статусе «Предложено» или «На согласовании» для бронирования', 'info');
-      return;
+      return false;
     }
     setBusy(true);
     try {
-      const created = workflow && ['draft', 'preflight_ok'].includes(workflowState?.status)
-        ? workflowState
-        : await bookingApi.create({ order: order.id, services: bookingServices.map((service) => service.serverId || service.id) });
-      setWorkflow(created.id);
-      setWorkflowState(created);
-      // A restored draft may contain yesterday's preflight. Always obtain
-      // current supplier prices and conditions before an explicit start.
-      const preflight = await bookingApi.preflight(created.id);
-      setWorkflow(created.id);
-      setWorkflowState({ ...created, status: preflight.ok ? 'preflight_ok' : 'draft', preflight_result: preflight });
-      if (!preflight.ok) throw new Error(preflight.blocking_errors?.map((item) => item.message).join('; ') || 'Проверка бронирования не пройдена');
-      if (preflight.price_changes?.length || preflight.warnings?.length) {
-        const changes = (preflight.price_changes || []).map((item) => `${item.old} → ${item.new} ${item.currency}`).join('\n');
-        const warnings = (preflight.warnings || []).map((item) => [item.message, item.conditions].filter(Boolean).join(': ')).join('\n');
-        if (!window.confirm(`Поставщик обновил условия. Подтвердить бронирование?\n${changes}\n${warnings}`)) return;
-      }
-      const started = await bookingApi.start(created.id, Boolean(preflight.price_changes?.length || preflight.warnings?.length));
-      setWorkflow(created.id);
-      setWorkflowState(started.workflow || created);
-      toast('Бронирование запущено — запросы отправлены поставщикам', 'ok');
-      next();
+      const result = await startBookingWorkflow({
+        api: bookingApi, workflowId: workflow, orderId: order.id,
+        serviceIds: bookingServices.map(service => service.serverId || service.id),
+        onWorkflow: current => { setWorkflow(current.id); setWorkflowState(current); },
+        confirmChanges: preflight => {
+          const changes = (preflight.price_changes || []).map(item => `${item.old} → ${item.new} ${item.currency}`).join('\n');
+          const warnings = (preflight.warnings || []).map(item => [item.message, item.conditions].filter(Boolean).join(': ')).join('\n');
+          return window.confirm(`Поставщик обновил условия. Подтвердить бронирование?\n${changes}\n${warnings}`);
+        },
+      });
+      if (result.cancelled) return false;
+      toast(result.recovered ? 'Загружено текущее состояние бронирования' : 'Бронирование запущено — запросы отправлены поставщикам', 'ok');
+      setStep(1);
     } catch (error) {
       if (error.code === 'PREFLIGHT_REQUIRED') setWorkflowState((current) => current ? { ...current, status: 'draft', preflight_result: null } : current);
       toast(error.message, 'err');

@@ -1,3 +1,4 @@
+import { RegistryTable } from '../../../shared/ui/RegistryTable.jsx';
 import { RegistryWorkspace } from '../../../shared/drafts/RegistryWorkspace.jsx';
 import { Statistics, Statistic } from '../../../shared/ui/Statistics.jsx';
 import { SectionInfo } from '../../../shared/ui/SectionInfo.jsx';
@@ -1542,7 +1543,7 @@ function SuppliersPage({ intent, onConsume, suppliers, addSupplier, onNavigate, 
           <SearchBox value={search} onChange={setSearch} style={{ width: 280 }} />
         </>}>
         <section className="section-workspace" aria-label="Рабочая область списка"><div className="table-card">
-          <table className="tbl">
+          <RegistryTable selectionLabel="поставщиков" className="tbl">
             <thead>
               <tr>
                 <Th label="№" col="no" sort={sort} onSort={onSort} style={{ width: 80 }} />
@@ -1556,7 +1557,7 @@ function SuppliersPage({ intent, onConsume, suppliers, addSupplier, onNavigate, 
                   {pageRows.map((s, i) => {
                     const ext = supExt(s);
                     return (
-                      <tr key={i} style={{ cursor: 'pointer' }} onClick={() => setActive(s)}>
+                      <tr key={s.serverId || s.id || s.no} style={{ cursor: 'pointer' }} onClick={() => setActive(s)}>
                         <td className="t-strong" title={s.no}>{shortCode(s.no, 'SUP')}</td>
                         <td><span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><SupplierBadge name={s.name} />{ext.useDefault && <Pill tone="blue">по умолч.</Pill>}</span></td>
                         <td><Pill tone={ext.supType === 'Локальный' ? 'gray' : 'teal'}>{ext.supType}</Pill></td>
@@ -1570,7 +1571,7 @@ function SuppliersPage({ intent, onConsume, suppliers, addSupplier, onNavigate, 
                   })}
                 </tbody>
               )}
-          </table>
+          </RegistryTable>
           <Pagination page={page} pages={pages} onPage={setPage} />
         </div></section>
 

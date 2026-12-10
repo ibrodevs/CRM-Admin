@@ -1,3 +1,4 @@
+import { RegistryTable } from '../../../shared/ui/RegistryTable.jsx';
 import { RegistryWorkspace } from '../../../shared/drafts/RegistryWorkspace.jsx';
 import { liveFlightLeg, liveFlightOffer } from './live-flight-offer.js';
 import { countryCode } from '../../../shared/lib/countries.js';
@@ -2294,7 +2295,7 @@ function FlightsRegistry({ onNew, onOpen, onFormKp, onReturn, liveRows = [] }) {
 
       <section className="section-workspace" aria-label="Список авиаперелётов"><div className="table-card">
         {rows.length ? (
-          <table className="tbl">
+          <RegistryTable selectionLabel="авиауслуг" className="tbl">
             <thead><tr>
               <Th label="№ услуги" col="no" sort={sort} onSort={onSort} />
               <th>Маршрут</th><th>Пасс.</th><th>Авиакомпания</th><th>PNR</th><th>Билет</th><th>Поставщик</th>
@@ -2305,7 +2306,7 @@ function FlightsRegistry({ onNew, onOpen, onFormKp, onReturn, liveRows = [] }) {
             </tr></thead>
             <tbody>
               {rows.map((r, i) => (
-                <tr key={i} style={{ cursor: 'pointer' }} onClick={() => onOpen(r)}>
+                <tr key={r.serverId || r.id || r.no} style={{ cursor: 'pointer' }} onClick={() => onOpen(r)}>
                   <td style={{ fontWeight: 600 }}>{r.no}</td>
                   <td>{r.route}</td>
                   <td>{r.pax}</td>
@@ -2323,7 +2324,7 @@ function FlightsRegistry({ onNew, onOpen, onFormKp, onReturn, liveRows = [] }) {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </RegistryTable>
         ) : <EmptyState icon="plane" title="Авиауслуг не найдено" sub="Создайте новый поиск или измените фильтры" />}
       </div></section>
 

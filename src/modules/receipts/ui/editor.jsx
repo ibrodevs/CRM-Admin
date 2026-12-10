@@ -1,5 +1,5 @@
 import { PdfPreview } from '../../../shared/ui/PdfPreview.jsx';
-import { saveBrandPdf, receiptDocumentName } from '../model/brand-pdf.js';
+import { saveBrandPdf, receiptDocumentName, receiptHotelCity } from '../model/brand-pdf.js';
 import { CountryField } from '../../../shared/ui/CountryField.jsx';
 import { clientHotelText } from '../../../shared/lib/client-hotel-presentation.js';
 import React, { useEffect, useMemo, useState, useRef } from 'react';
@@ -121,7 +121,7 @@ function normalizeReceiptLeg(row = {}) {
 }
 
 const emptyRoom = () => ({
-  category: '', name: '', bedType: '', adults: 1, children: 0, meal: 'Без питания',
+  category: '', name: '', bedType: '', adults: 1, children: 0, meal: '',
   earlyCheckIn: '', lateCheckOut: '', conditions: '', guestIds: [],
 });
 const emptyCharge = () => ({ code: '', label: '', amount: '', currency: '' });
@@ -1022,7 +1022,7 @@ export function ReceiptClientDocument({ type, draft, mode }) {
     && !String(p.hotel.name || '').toLowerCase().includes(String(p.hotel.category).toLowerCase())
     ? p.hotel.category : '';
   const hotelLocation = type === 'Гостиница'
-    ? [['Категория отеля', hotelCategory], ['Город', p.hotel.city], ['Страна', p.hotel.country]].filter(([, value]) => value)
+    ? [['Категория отеля', hotelCategory], ['Город', receiptHotelCity(p)], ['Страна', p.hotel.country]].filter(([, value]) => value)
     : [];
   const hotelContacts = type === 'Гостиница'
     ? [['Телефон', p.hotel.phone], ['Электронная почта', p.hotel.email], ['Карта / координаты', p.hotel.map]].filter(([, value]) => value)
@@ -1056,7 +1056,7 @@ export function ReceiptClientDocument({ type, draft, mode }) {
             <div><small>{type === 'Авиа' ? 'PNR / код бронирования' : type === 'Гостиница' ? 'Бронь отеля' : 'Бронь / билет'}</small>
               <b>{type === 'Гостиница' ? p.hotelBookingNo || 'по ФИО' : p.ref || p.ticketNo || '—'}</b></div>
             <div><small>Дата оформления</small><b>{p.issueDate || '—'}</b></div>
-            <div><small>Статус</small><b>{p.bookingStatus || 'Подтверждено'}</b></div>
+            <div><small>Статус</small><b>{p.bookingStatus || 'Не указан в документе'}</b></div>
           </div>
 
           {type === 'Гостиница' && <>
@@ -1781,7 +1781,7 @@ export function ReceiptSpecializedForm({
           <Field label="Тип кровати"><LockedInput correctionMode={correctionMode} value={room.bedType} onChange={(e) => setArray('rooms', index, 'bedType', e.target.value, `Кровать номера ${index + 1}`)} /></Field>
           <Field label="Взрослых"><LockedInput correctionMode={correctionMode} type="number" min="0" value={room.adults} onChange={(e) => setArray('rooms', index, 'adults', e.target.value, `Взрослых в номере ${index + 1}`)} /></Field>
           <Field label="Детей"><LockedInput correctionMode={correctionMode} type="number" min="0" value={room.children} onChange={(e) => setArray('rooms', index, 'children', e.target.value, `Детей в номере ${index + 1}`)} /></Field>
-          <Field label="Питание"><Select options={['Без питания', 'Завтрак', 'Полупансион', 'Полный пансион', 'All Inclusive', 'Другое']} value={room.meal} onChange={(e) => setArray('rooms', index, 'meal', e.target.value, `Питание номера ${index + 1}`)} /></Field>
+          <Field label="Питание"><Select placeholder="Не указано в документе" options={['Без питания', 'Завтрак', 'Полупансион', 'Полный пансион', 'All Inclusive', 'Другое']} value={room.meal} onChange={(e) => setArray('rooms', index, 'meal', e.target.value, `Питание номера ${index + 1}`)} /></Field>
           <Field label="Ранний заезд"><Input value={room.earlyCheckIn} onChange={(e) => setArray('rooms', index, 'earlyCheckIn', e.target.value, `Ранний заезд номера ${index + 1}`)} /></Field>
           <Field label="Поздний выезд"><Input value={room.lateCheckOut} onChange={(e) => setArray('rooms', index, 'lateCheckOut', e.target.value, `Поздний выезд номера ${index + 1}`)} /></Field>
           <Field label="Состав гостей"><Input value={(room.guestIds || []).join(', ')} onChange={(e) => setArray('rooms', index, 'guestIds', e.target.value.split(',').map((s) => s.trim()).filter(Boolean), `Гости номера ${index + 1}`)} placeholder="ФИО через запятую" /></Field>
@@ -1866,6 +1866,7 @@ export function ReceiptSpecializedForm({
           { value: 'original', label: 'Оригинал поставщика' }, { value: 'agency', label: 'Фирменный бланк агентства' },
           { value: 'saas', label: 'Фирменный бланк SaaS-компании' },
         ]} value={p.output.mode} onChange={(e) => setObject('output', 'mode', e.target.value, 'Вариант документа')} /></Field>
+        {type === 'Гостиница' && <Field label="Фамилия и инициалы для ваучера" hint="Уточните краткое имя, если в исходном документе имя и фамилия стоят в другом порядке. ФИО гостей останутся без изменений."><Input value={p.output.documentPerson || ''} placeholder="Например: Новикова Н.В." onChange={e => setObject('output', 'documentPerson', e.target.value, 'Имя в описании ваучера')} /></Field>}
         {p.output.mode !== 'original' && <Field label="Шаблон организации"><Select placeholder="Выберите шаблон" options={[
           'Основной фирменный', 'Компактный', 'Корпоративный клиент',
         ]} value={p.output.template} onChange={(e) => setObject('output', 'template', e.target.value, 'Шаблон организации')} /></Field>}

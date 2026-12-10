@@ -34,3 +34,15 @@ test('bounded booking requests abort waiting without retrying an operation', asy
   await assert.rejects(apiRequest('/booking', {body:{confirm:true},timeoutMs:10}), error=>error.code==='REQUEST_TIMEOUT');
   assert.equal(calls, 1);
 });
+
+test('older hotel imports use the city in a labelled address, never the hotel name as a city', () => {
+  const name = receiptDocumentName('Гостиница', {passenger:'Иванов Иван Иванович',hotel:{name:'Очень длинное название гостиницы',address:'190005, Россия , Санкт - Петербург , ул. Тестовая, 1'},legs:[{to:'Очень длинное название гостиницы',date:'18.12.2026',endDate:'20.12.2026'}],crmOrderNo:'ORD-42'});
+  assert.equal(name, 'Иванов И.И. · Санкт-Петербург · 18.12.2026 - 20.12.2026 · № ORD-42.pdf');
+  assert.ok(!receiptDocumentName('Гостиница', {hotel:{name:'Отель'},legs:[{to:'Отель'}]}).includes('Отель'));
+});
+
+test('voucher short names prefer labelled family names and do not guess the order of two words', () => {
+  assert.equal(receiptDocumentName('Гостиница', {passengers:[{name:'НАТАЛЬЯ НОВИКОВА'}]}), 'НАТАЛЬЯ НОВИКОВА.pdf');
+  assert.equal(receiptDocumentName('Гостиница', {passengers:[{name:'НАТАЛЬЯ НОВИКОВА',surname:'Новикова',given_name:'Наталья'}]}), 'Новикова Н.pdf');
+  assert.equal(receiptDocumentName('Гостиница', {passengers:[{name:'НАТАЛЬЯ НОВИКОВА'}],output:{documentPerson:'Новикова Н.В.'}}), 'Новикова Н.В.pdf');
+});

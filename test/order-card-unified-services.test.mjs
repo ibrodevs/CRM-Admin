@@ -91,9 +91,9 @@ test('отмена услуги передаёт версию, обмен отк
 test('бронирование не отправляет уже выписанные услуги в workflow', () => {
   assert.match(booking, /const BOOKABLE_SERVICE_STATUSES = new Set/);
   assert.match(booking, /const bookingServices = services\.filter\(isServiceBookable\)/);
-  assert.match(booking, /bookingApi\.create\(\{ order: order\.id, services: bookingServices\.map/);
+  assert.match(booking, /serviceIds: bookingServices\.map/);
   assert.match(booking, /disabled=\{busy \|\| !bookingServices\.length\}/);
-  assert.doesNotMatch(booking, /bookingApi\.create\(\{ order: order\.id, services: services\.map/);
+  assert.doesNotMatch(booking, /serviceIds: services\.map/);
 });
 
 test('пассажиры показывают реальный документ, а не id booking_document', () => {

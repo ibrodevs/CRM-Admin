@@ -412,11 +412,6 @@ table.tbl.orders-registry tbody td:nth-child(6) .pill{
 
 /* Receipt registry: keep operations in a compact two-column block. */
 table.receipt-registry-table{table-layout:fixed}
-table.receipt-registry-table thead th:nth-child(1){width:25%}
-table.receipt-registry-table thead th:nth-child(2){width:19%}
-table.receipt-registry-table thead th:nth-child(3){width:11%}
-table.receipt-registry-table thead th:nth-child(4){width:15%}
-table.receipt-registry-table thead th:nth-child(5){width:30%}
 table.receipt-registry-table thead th,
 table.receipt-registry-table tbody td{padding:10px 12px}
 table.receipt-registry-table .rec-import-actions{
@@ -660,14 +655,14 @@ button.fin-stat:hover{border-color:var(--blue);background:var(--hover)}
 .fin-direction{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--body)}
 .fin-direction svg{width:13px;height:13px;flex-shrink:0}
 .fin-view .pill{max-width:100%;white-space:normal;text-align:center;font-size:11.5px;padding:4px 7px;line-height:1.3}
-.fin-payments-table th:nth-child(1){width:12%}
-.fin-payments-table th:nth-child(2){width:10%}
-.fin-payments-table th:nth-child(3){width:11%}
-.fin-payments-table th:nth-child(4){width:16%}
-.fin-payments-table th:nth-child(5){width:10%}
-.fin-payments-table th:nth-child(6){width:16%}
-.fin-payments-table th:nth-child(7){width:13%}
-.fin-payments-table th:nth-child(8){width:12%}
+.fin-payments-table th:nth-child(2){width:12%}
+.fin-payments-table th:nth-child(3){width:10%}
+.fin-payments-table th:nth-child(4){width:11%}
+.fin-payments-table th:nth-child(5){width:16%}
+.fin-payments-table th:nth-child(6){width:10%}
+.fin-payments-table th:nth-child(7){width:16%}
+.fin-payments-table th:nth-child(8){width:13%}
+.fin-payments-table th:nth-child(9){width:12%}
 .fin-accounts-table th:nth-child(1){width:24%}
 .fin-accounts-table th:nth-child(2){width:19%}
 .fin-accounts-table th:nth-child(3){width:23%}
@@ -699,7 +694,7 @@ button.fin-stat:hover{border-color:var(--blue);background:var(--hover)}
   .fin-view table:is(.fin-payments-table,.fin-accounts-table,.fin-recent-table) tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
   .fin-view table:is(.fin-payments-table,.fin-accounts-table,.fin-recent-table) td{display:block;border:0;padding:0;min-width:0;text-align:left;white-space:normal}
   .fin-view table:is(.fin-payments-table,.fin-accounts-table,.fin-recent-table) td::before{content:attr(data-label);display:block;color:var(--muted);font-size:11px;font-weight:400;margin-bottom:3px}
-  .fin-payments-table td:nth-child(4),.fin-payments-table td:nth-child(6),.fin-accounts-table td:nth-child(3),.fin-recent-table td:nth-child(3),.fin-recent-table td:nth-child(4){grid-column:1/-1}
+  .fin-payments-table td:nth-child(5),.fin-payments-table td:nth-child(7),.fin-accounts-table td:nth-child(3),.fin-recent-table td:nth-child(3),.fin-recent-table td:nth-child(4){grid-column:1/-1}
   .fin-treasury-row{flex-wrap:wrap;gap:8px}
   .fin-treasury-row>div:first-child{flex-basis:100%!important}
   .fin-treasury-row>span:last-child{margin-left:auto;width:auto!important}

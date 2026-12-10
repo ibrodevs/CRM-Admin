@@ -1,3 +1,4 @@
+import { RegistryTable } from '../../../shared/ui/RegistryTable.jsx';
 import { RegistryWorkspace } from '../../../shared/drafts/RegistryWorkspace.jsx';
 import { SectionInfo } from '../../../shared/ui/SectionInfo.jsx';
 import { ordersApi } from '../../orders/api.js';
@@ -584,7 +585,7 @@ function CompaniesPage({ initialCompanies = [], orders = [], onCompaniesChange, 
         </>}>
         <section className="section-workspace" aria-label="Рабочая область списка"><div className="table-card">
           {rows.length ? (
-            <table className="tbl">
+            <RegistryTable selectionLabel="компаний" className="tbl">
               <thead><tr><th>ID</th><Th label="Компания" col="name" sort={sort} onSort={onSort} /><th>Тип</th><th>Взаиморасчёты</th><th style={{ textAlign: 'right' }}>Баланс / долг</th><Th label="Заказов" col="orders" sort={sort} onSort={onSort} /><Th label="Оборот" col="turnover" sort={sort} onSort={onSort} style={{ textAlign: 'right' }} /><th>Статус</th></tr></thead>
               <tbody>
                 {rows.map((c) => {
@@ -610,7 +611,7 @@ function CompaniesPage({ initialCompanies = [], orders = [], onCompaniesChange, 
                   );
                 })}
               </tbody>
-            </table>
+            </RegistryTable>
           ) : <EmptyState icon="building" title="Компаний не найдено" />}
         </div></section>
 

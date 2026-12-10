@@ -1,3 +1,4 @@
+import { RegistryTable } from '../../../shared/ui/RegistryTable.jsx';
 import { offerDates, offerDurationMinutes, compareOfferDuration } from '../search/offer-duration.js';
 import { RegistryWorkspace } from '../../../shared/drafts/RegistryWorkspace.jsx';
 import { ClientCreateModal, PeoplePickerDrawer } from '../../clients/index.js';
@@ -1877,7 +1878,7 @@ function ServiceFlow({ routeKey, searchIntent, onConsumeSearch }) {
             </>}>
             <div className="table-card">
               {rows.length ? (
-                <table className="tbl">
+                <RegistryTable selectionLabel="услуг" className="tbl">
                   <thead><tr><th>№</th><th>Заказ</th><th>{cfg.mainLabel}</th><th>Детали</th><th>Дата</th><th>{cfg.qtyLabel}</th><th>Статус</th><th style={{ textAlign: 'right' }}>Стоимость</th><th></th></tr></thead>
                   <tbody>
                     {rows.map((r) => (
@@ -1894,7 +1895,7 @@ function ServiceFlow({ routeKey, searchIntent, onConsumeSearch }) {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </RegistryTable>
               ) : <EmptyState icon={k.icon} title="Услуг не найдено" sub="Создайте новый поиск или измените фильтры" />}
             </div>
             </RegistryWorkspace>

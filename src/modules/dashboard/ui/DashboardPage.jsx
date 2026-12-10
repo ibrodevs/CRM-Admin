@@ -872,7 +872,7 @@ function DashboardPage({ role, user, orders = [], orderServices = [], clients = 
         <SectionInfo section="dashboard" />
         <section className="dashboard-workspace" aria-label="Рабочая область дашборда">
         <Tabs value={workspaceTab} onChange={setWorkspaceTab} tabs={[{key:'work',label:'Работа'},{key:'today',label:'Сегодня'},{key:'analytics',label:'Продажи'},{key:'operators',label:'Операторы'},{key:'drafts',label:'Черновики'}]} />
-        <div hidden={workspaceTab !== 'drafts'}><UnifiedDraftRegistry onOpen={onOpenDraft} /></div>
+        <div hidden={workspaceTab !== 'drafts'}><UnifiedDraftRegistry onOpen={onOpenDraft} expanded /></div>
         <div hidden={workspaceTab !== 'work'}>
         {shift && (
           <div className="card dsh-shift">

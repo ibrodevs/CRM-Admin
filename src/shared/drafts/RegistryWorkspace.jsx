@@ -16,7 +16,7 @@ export function RegistryWorkspace({ route, extraEntries = [], completed = false,
       onApplyFilters(filters);
     }} /> : null;
 
-  const row = tabs => <RegistryToolbar tabs={tabs} stats={stats} tabsOnly={view === 'drafts'} className={toolbarClassName} label={toolbarLabel} actions={<TableColumns workspaceRef={workspaceRef} namespace={filterNamespace || route || 'embedded'} viewKey={view} />}><>{toolbarItems}{saved}</></RegistryToolbar>;
+  const row = tabs => <RegistryToolbar tabs={tabs} stats={stats} tabsOnly={view === 'drafts'} className={toolbarClassName} label={toolbarLabel} actions={<>{view !== 'drafts' && saved}<TableColumns workspaceRef={workspaceRef} namespace={filterNamespace || route || 'embedded'} viewKey={view} /></>}>{toolbarItems}</RegistryToolbar>;
   // Embedded tables retain the same workspace and toolbar contract.
   if (!route) return <div ref={workspaceRef} className="registry-workspace">{row(null)}<div className="registry-workspace-body">{children}</div></div>;
 

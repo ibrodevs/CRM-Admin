@@ -125,13 +125,13 @@
 .registry-workspace tr[aria-selected=true]>td{background:var(--blue-soft)}
 .receipt-registry-table{table-layout:fixed;min-width:1000px}
 .receipt-registry-table :is(th,td):nth-child(1){width:42px}
-.receipt-registry-table :is(th,td):nth-child(2){width:26%}
-.receipt-registry-table :is(th,td):nth-child(3){width:23%}
-.receipt-registry-table :is(th,td):nth-child(4){width:15%}
+.receipt-registry-table :is(th,td):nth-child(2){width:22%}
+.receipt-registry-table :is(th,td):nth-child(3){width:22%}
+.receipt-registry-table :is(th,td):nth-child(4){width:12%}
 .receipt-registry-table :is(th,td):nth-child(5){width:16%}
-.receipt-registry-table :is(th,td):nth-child(6){width:16%}
-.receipt-registry-table .rec-import-actions{display:flex;flex-wrap:wrap;gap:4px}
-.receipt-registry-table .rec-import-actions .btn{font-size:12px;min-height:30px;height:auto;padding:5px 8px}
+.receipt-registry-table :is(th,td):nth-child(6){width:auto}
+table.receipt-registry-table .rec-import-actions{display:flex;flex-wrap:wrap;gap:4px}
+table.receipt-registry-table .rec-import-actions .btn{flex:0 1 auto;white-space:normal;word-break:normal;overflow-wrap:normal;font-size:12px;min-height:30px;height:auto;padding:5px 8px}
 .receipt-registry-table .rec-import-title{font-size:13px}
 .receipt-registry-table .rec-import-meta,.receipt-registry-table .rec-import-details{font-size:11px;line-height:1.45;overflow-wrap:anywhere}
 .receipt-voucher-description{font-size:12px;color:var(--muted);margin:10px 0 16px}
@@ -156,3 +156,14 @@
 .pdf-preview-status{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:260px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--muted);font-size:13px;text-align:center;padding:20px}
 .pdf-preview-status p{max-width:420px;margin:0}
 .draft-local-table .pill{max-width:100%;white-space:normal;line-height:1.4;overflow-wrap:anywhere}
+.registry-toolbar-filters{display:flex;align-items:center;flex-wrap:wrap;gap:10px;min-width:0;margin-top:12px}
+.registry-toolbar-filters>*{max-width:100%;min-width:0}
+.registry-toolbar-filters .chip{height:48px;max-width:100%}
+.registry-toolbar-filters>.select{width:auto;min-width:180px;height:48px}
+.registry-navigation-row>.workspace-search-controls{flex-wrap:wrap}
+.registry-list-toolbar.registry-navigation-row{grid-template-columns:minmax(0,1fr) minmax(180px,260px)}
+@container(max-width:760px){.registry-list-toolbar.registry-navigation-row{grid-template-columns:minmax(0,1fr)}}
+.registry-navigation-row .saved-filters-bar>.btn{white-space:nowrap}
+.registry-navigation-row .registry-view-tabs{height:auto;min-height:48px;flex-wrap:wrap;max-width:100%}
+.registry-navigation-row .registry-view-tabs .seg-btn{min-height:40px}
+.receipt-registry-table .rec-import-details>span:first-child{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}

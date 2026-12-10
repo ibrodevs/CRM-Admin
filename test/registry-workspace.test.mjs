@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {createRequire,Module} from 'node:module';import {readFileSync} from 'node:fs';
 const require=createRequire(import.meta.url),babel=require('next/dist/compiled/babel/core');
-const nodes=n=>Array.isArray(n)?n.flatMap(nodes):n?.props?[n,...nodes(n.props.children),...nodes(n.props.tabs)]:[];
+const nodes=n=>Array.isArray(n)?n.flatMap(nodes):n?.props?[n,...nodes(n.props.children),...nodes(n.props.tabs),...nodes(n.props.actions)]:[];
 test('switching to drafts preserves the mounted work form and passes server drafts to the same list',()=>{
  let view='work';const changes=[],mod=new Module(import.meta.filename);mod.require=n=>n==='react'?{...require('react'),useState:()=>[view,value=>view=value],useRef:()=>({current:null})}:n==='./Drafts.jsx'?{DraftWorkspaceList:'DraftWorkspaceList'}:n==='../ui/RegistryToolbar.jsx'?{RegistryToolbar:'RegistryToolbar'}:n==='../ui/SavedFilters.jsx'?{SavedFilters:'SavedFilters'}:n==='../ui/TableColumns.jsx'?{TableColumns:'TableColumns'}:require(n);
  mod._compile(babel.transformSync(readFileSync(new URL('../src/shared/drafts/RegistryWorkspace.jsx',import.meta.url),'utf8'),{filename:'registry.jsx',presets:['next/babel'],configFile:false,babelrc:false,envName:'test'}).code,import.meta.filename);

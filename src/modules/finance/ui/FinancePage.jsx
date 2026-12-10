@@ -1,3 +1,4 @@
+import { RegistryTable } from '../../../shared/ui/RegistryTable.jsx';
 import { RegistryWorkspace } from '../../../shared/drafts/RegistryWorkspace.jsx';
 import { UnifiedBindPicker } from '../../clients/index.js';
 import { PageActionProvider, PageActions } from '../../../shared/ui/PageActions.jsx';
@@ -632,7 +633,7 @@ function FinPayments({ payments = [], obligations = [], onPaymentCreated, onPaym
 
       </>}>
       {!list.length ? <EmptyState icon="finance" title="Платежей не найдено" /> : <div className="table-card fin-table-wrap">
-        <table className="tbl fin-payments-table">
+        <RegistryTable selectionLabel="платежей" className="tbl fin-payments-table">
           <thead><tr><th>№</th><th>Дата</th><th>Направление</th><th>Контрагент</th><th>Заказ</th><th>Назначение</th><th style={{ textAlign: 'right' }}>Сумма</th><th>Статус</th></tr></thead>
           <tbody>
             {list.map((p) => (
@@ -648,7 +649,7 @@ function FinPayments({ payments = [], obligations = [], onPaymentCreated, onPaym
               </tr>
             ))}
           </tbody>
-        </table>
+        </RegistryTable>
       </div>}
       {open && <FinPaymentDrawer p={open} onClose={() => setOpen(null)} onConfirm={async (payment) => {
         try {
