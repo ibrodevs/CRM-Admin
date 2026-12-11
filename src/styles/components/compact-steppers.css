@@ -372,7 +372,6 @@ table.tbl.orders-registry th:nth-child(5){width:144px}
 table.tbl.orders-registry th:nth-child(6){width:105px}
 table.tbl.orders-registry th:nth-child(7){width:84px}
 table.tbl.orders-registry th:nth-child(8){width:auto}
-table.tbl.orders-registry th:nth-child(9){width:95px}
 table.tbl.orders-registry th:nth-child(10){width:70px}
 table.tbl.orders-registry :is(th,td):first-child{padding-left:12px;padding-right:12px;text-align:center}
 table.tbl.orders-registry :is(th,td):last-child{padding-right:20px}
