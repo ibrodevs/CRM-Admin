@@ -66,6 +66,7 @@
 .free-booking .hp-layout{border:1px solid var(--line);border-radius:12px;background:var(--surface-2);padding:14px;min-width:0;align-items:start}
 .free-booking .hp-layout>div{min-width:0}
 .free-booking .hp-layout .hp-filters{position:relative;top:auto;max-height:none}
+.free-booking .hp-results-tools{min-width:0;max-width:100%;flex-wrap:wrap}
 .flight-fare-itinerary{padding:0!important;overflow:hidden}
 .flight-fare-itinerary>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;cursor:pointer}
 .flight-fare-itinerary>summary::-webkit-details-marker{display:none}

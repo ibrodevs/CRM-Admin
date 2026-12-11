@@ -23,13 +23,13 @@ export const scenarios = {
   async masks({ page, nav, destination }) {
     await nav('Подбор услуг'); await content(page).locator('button').filter({ hasText: 'ЖД билетыЖелезнодорожные' }).click();
     await page.getByRole('heading', { name: 'Свободное бронирование', exact: true }).waitFor();
-    for (const width of [1440, 1024, 390]) {
-      await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
+    for (const width of [1440, 1024, 390, 375]) {
+      await page.setViewportSize({ width, height: width <= 390 ? 844 : 1000 });
       for (const name of ['Авиабилеты', 'ЖД билеты', 'Отели', 'Трансферы', 'Автобус', 'Аэроэкспресс', 'Бизнес-залы', 'Страховка', 'Доп. услуга']) {
         await page.locator('.svcp-cattabs button').filter({ hasText: name }).first().click();
         const pane = page.locator('.free-booking-service-pane:not([hidden])'); await pane.waitFor();
         const size = await pane.evaluate(node => ({ width: node.clientWidth, scroll: node.scrollWidth, narrow: [...node.querySelectorAll('input,select')].filter(field => field.getClientRects().length && field.type !== 'checkbox').some(field => field.getBoundingClientRect().width < 90) }));
-        assert.ok(size.scroll <= size.width + 1, `${name} at ${width}: overflowing search form`);
+        assert.ok(size.scroll <= size.width + 1, `${name} at ${width}: overflowing search form (${size.scroll}/${size.width})`);
         assert.equal(size.narrow, false, `${name}: unusably narrow fields`); await noOverflow(page);
       }
       await page.screenshot({ animations: 'disabled', path: `${destination}/masks-${width}.png` });
@@ -119,7 +119,10 @@ export const scenarios = {
     fixture.pdfFailure = false; await button(page, /Повторить/).last().click(); await page.locator('iframe[src^="blob:"]').waitFor();
     const request = fixture.requests.find(item => item.path.endsWith('/supplier-pdf')); assert.ok(request);
     await button(page, 'Фирменный бланк').click(); await page.getByRole('heading', { name: 'Предпросмотр клиентского документа' }).waitFor();
-    const downloaded = page.waitForEvent('download'); await button(page, 'Скачать фирменный PDF').click(); const download = await downloaded;
+    // Headless shell can also download the supplier PDF opened in the iframe.
+    // Match the CRM export, so that unrelated native-viewer download is never
+    // mistaken for the result of clicking the branded export button.
+    const downloaded = page.waitForEvent('download', { predicate: download => download.suggestedFilename().includes('ORD-TEST-001') }); await button(page, 'Скачать фирменный PDF').click(); const download = await downloaded;
     assert.match(download.suggestedFilename(), /Иванов И\.И\..*Санкт-Петербург.*ORD-TEST-001/);
     const file = `${destination}/voucher.pdf`; await download.saveAs(file); const pdf = await PDFDocument.load(await readFile(file));
     assert.ok(pdf.getPageCount() >= 1); for (const page of pdf.getPages()) { assert.ok(Math.abs(page.getWidth() - 595.28) < 1); assert.ok(Math.abs(page.getHeight() - 841.89) < 1); }
@@ -148,6 +151,7 @@ export const scenarios = {
     await page.keyboard.press('End'); await page.keyboard.press('Home'); await closeTop(page);
     assert.equal(await trigger.evaluate(node => document.activeElement === node), true, 'Escape returns focus to the menu trigger');
     await page.keyboard.press('ArrowDown'); await item.waitFor();
+    await page.waitForFunction(() => document.querySelector('[role="menu"] [role="menuitem"]') === document.activeElement);
     for (let step = 0; step < await page.getByRole('menuitem').count(); step++) {
       if (await item.evaluate(node => document.activeElement === node)) break;
       await page.keyboard.press('ArrowDown');

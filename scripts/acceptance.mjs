@@ -18,8 +18,10 @@ await writeFile(`${destination}/report.json`, JSON.stringify(report, null, 2));
 let browser, server;
 try {
   server = await startAcceptanceServer();
-  browser = await launchBrowser();
   for (const [id, run] of Object.entries(scenarios)) {
+    // Portable headless Chromium runs in a single process. Closing an isolated
+    // context can terminate that process; never reuse it for the next scenario.
+    browser = await launchBrowser();
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: 'ru-RU', timezoneId: 'Asia/Bishkek', reducedMotion: 'reduce', acceptDownloads: true });
     const fixture = await installFixtures(context, server.baseURL), page = await context.newPage();
     page.setDefaultTimeout(12000);
@@ -38,7 +40,7 @@ try {
       await page.screenshot({ animations: 'disabled', path: `${destination}/${id}-failure.png`, fullPage: true }).catch(() => {});
       report.cases.push({ id, status: 'failed', message: error.stack, browserErrors: errors, unknownRequests: fixture.unknown, requests: fixture.requests.map(({ path, method }) => ({ path, method })), durationMs: Date.now() - started });
       console.error(`FAIL ${id}: ${error.message}`);
-    } finally { await context.close(); }
+    } finally { await browser.close(); browser = undefined; }
     await writeFile(`${destination}/report.json`, JSON.stringify(report, null, 2));
   }
   const matrix = JSON.parse(await readFile('test/acceptance/requirements.json', 'utf8'));
