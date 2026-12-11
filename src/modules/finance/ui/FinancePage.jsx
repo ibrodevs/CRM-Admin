@@ -115,6 +115,7 @@ const financeReceiptRow = (obligation) => {
   const due = financeDate(obligation.due_date);
   const overdue = Boolean(obligation.due_date && new Date(`${obligation.due_date}T23:59:59`) < new Date() && ['open', 'partial'].includes(obligation.status));
   return {
+    id: obligation.id,
     date: due,
     party: obligation.client_name || `Заказ ${obligation.order_number || '—'}`,
     basis: `Заказ № ${obligation.order_number || '—'}`,
@@ -1039,7 +1040,7 @@ function FinSettlements({ counterparties = [], receipts = [], meta }) {
 
       {!list.length ? <EmptyState icon="finance" title="Взаиморасчётов не найдено" /> : (
         <div className="table-card">
-          <table className="tbl">
+          <RegistryTable selectionLabel="строк" className="tbl">
             <thead><tr><th>Контрагент</th><th>Валюта</th><th>Заказы</th><th>Обязательств</th><th style={{ textAlign: 'right' }}>Задолженность</th><th style={{ textAlign: 'right' }}>Оплачено</th><th>Ближайший срок</th><th>Статус</th></tr></thead>
             <tbody>{list.map((item) => {
               const nearest = item.obligations.filter((obligation) => obligation.due && obligation.due !== '—').slice().sort((a, b) => a.due.localeCompare(b.due))[0];
@@ -1057,23 +1058,23 @@ function FinSettlements({ counterparties = [], receipts = [], meta }) {
                 </tr>
               );
             })}</tbody>
-          </table>
+          </RegistryTable>
         </div>
       )}
 
       <h3 className="card-title" style={{ fontSize: 16, margin: '22px 0 12px' }}>Календарь поступлений</h3>
       {!receipts.length ? <EmptyState icon="calendar" title="Ожидаемых поступлений нет" /> : (
         <div className="table-card">
-          <table className="tbl">
+          <RegistryTable selectionLabel="строк" className="tbl">
             <thead><tr><th>Дата</th><th>Контрагент</th><th>Основание</th><th style={{ textAlign: 'right' }}>Сумма</th><th>Статус</th></tr></thead>
-            <tbody>{receipts.slice().sort((a, b) => a.date.localeCompare(b.date)).map((receipt, index) => (
-              <tr key={index}>
+            <tbody>{receipts.slice().sort((a, b) => a.date.localeCompare(b.date)).map((receipt) => (
+              <tr key={receipt.id}>
                 <td>{receipt.date}</td><td className="t-strong">{receipt.party}</td><td style={{ color: 'var(--muted)' }}>{receipt.basis}</td>
                 <td style={{ textAlign: 'right', fontWeight: 700, color: receipt.overdue ? 'var(--red)' : 'var(--green)' }}>{financeMoney(receipt.sum, receipt.currency)}</td>
                 <td><Pill tone={receipt.overdue ? 'red' : 'green'}>{receipt.overdue ? 'Просрочено' : 'Ожидается'}</Pill></td>
               </tr>
             ))}</tbody>
-          </table>
+          </RegistryTable>
         </div>
       )}
       {open && <FinCounterpartyDrawer cp={open} meta={meta} onClose={() => setOpen(null)} />}

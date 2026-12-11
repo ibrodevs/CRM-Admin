@@ -13,6 +13,14 @@ test('A4 export splits long documents without losing pixels or cutting a short t
   assert.throws(() => a4PageSlices(0, 100));
 });
 
+test('fractional text bounds near the page start cannot stall A4 pagination', () => {
+  const slices = a4PageSlices(186, 600, [{top:.25,bottom:273.1}]);
+  assert.equal(slices.reduce((total, page) => total + page.height, 0), 600);
+  assert.ok(slices.every(page => page.height > 0 && page.height <= 273));
+  assert.throws(() => a4PageSlices(Infinity, 600));
+  assert.throws(() => a4PageSlices(.1, 600));
+});
+
 test('voucher name contains surname, initials, city, travel dates and CRM number', () => {
   const name = receiptDocumentName('Гостиница', {passengers:[{name:'Новикова Наталья Владимировна'}],hotel:{city:'Санкт-Петербург'},legs:[{date:'18.12.2026',endDate:'20.12.2026'}],crmOrderNo:'ORD-000030'});
   assert.equal(name, 'Новикова Н.В. · Санкт-Петербург · 18.12.2026 - 20.12.2026 · № ORD-000030.pdf');

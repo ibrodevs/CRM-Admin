@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from './Button.jsx';
 import { FloatingPanel } from './FloatingPanel.jsx';
+import { readTableColumns, visibleColumnPlan, applyColumnVisibility } from './table-columns.js';
 
 // Workspaces also contain legacy tables. Keep column visibility local to the
 // workspace without changing their row data, selection or API requests.
@@ -8,47 +9,46 @@ export function TableColumns({ workspaceRef, namespace = 'registry', viewKey }) 
   const anchor = useRef(null);
   const [open, setOpen] = useState(false);
   const [columns, setColumns] = useState([]);
-  const [hidden, setHidden] = useState([]);
+  const [locked, setLocked] = useState([]);
+  const [layout, setLayout] = useState({ key: '', hidden: [] });
+  const hidden = layout.hidden;
   const key = `crm-table-columns:${namespace}:${viewKey || 'work'}`;
   useEffect(() => {
-    try { const stored = JSON.parse(localStorage.getItem(key) || '[]'); setHidden(Array.isArray(stored) ? stored : []); } catch { setHidden([]); }
+    try { const stored = JSON.parse(localStorage.getItem(key) || '[]'); setLayout({ key, hidden: Array.isArray(stored) ? stored : [] }); } catch { setLayout({ key, hidden: [] }); }
     setOpen(false);
   }, [key]);
   useEffect(() => {
     const root = workspaceRef.current;
-    if (!root) return;
+    if (!root || layout.key !== key) return;
     const update = () => {
       const body = root.querySelector(':scope > .registry-workspace-body:not([hidden])') || root;
-      const table = [...body.querySelectorAll('table.tbl')].find(node => !node.closest('[hidden]') && node.closest('.registry-workspace') === root);
-      const headers = [...table?.querySelectorAll('thead > tr:first-child > th') || []];
-      const next = headers.map((node, index) => ({ index, label: node.textContent.trim() })).filter(column => column.label);
+      const tables = [...body.querySelectorAll('table.tbl')].filter(node => !node.closest('[hidden]') && node.closest('.registry-workspace') === root);
+      const plan = visibleColumnPlan(tables.map(readTableColumns), hidden);
+      const next = plan.columns;
       setColumns(previous => JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
-      if (!table) return;
-      const hiddenIndexes = new Set(next.filter(column => hidden.includes(column.label)).map(column => column.index));
-      // If a saved preference refers to every current column, keep the first.
-      if (hiddenIndexes.size === next.length && next.length) hiddenIndexes.delete(next[0].index);
-      for (const row of table.rows) {
-        [...row.cells].forEach((cell, index) => {
-          cell.toggleAttribute('data-column-hidden', cell.colSpan === 1 && hiddenIndexes.has(index));
-        });
+      setLocked(previous => JSON.stringify(previous) === JSON.stringify(plan.locked) ? previous : plan.locked);
+      if (JSON.stringify(plan.hidden) !== JSON.stringify(hidden)) {
+        setLayout({ key, hidden: plan.hidden });
+        try { localStorage.setItem(key, JSON.stringify(plan.hidden)); } catch {}
       }
+      tables.forEach((table, index) => applyColumnVisibility(table, plan.indexes[index]));
     };
     update();
     const observer = new MutationObserver(update);
     observer.observe(root, { childList: true, subtree: true });
     return () => observer.disconnect();
-  }, [workspaceRef, hidden, viewKey]);
-  if (columns.length < 2) return null;
+  }, [workspaceRef, hidden, viewKey, key, layout.key]);
+  if (columns.length < 2 || layout.key !== key) return null;
   const toggle = label => {
     const next = hidden.includes(label) ? hidden.filter(value => value !== label) : [...hidden, label];
-    setHidden(next);
+    setLayout({ key, hidden: next });
     try { localStorage.setItem(key, JSON.stringify(next)); } catch {}
   };
   return <div ref={anchor} className="registry-column-settings">
     <Button variant="secondary" icon="grid" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(value => !value)}>Столбцы</Button>
     {open && <FloatingPanel anchorRef={anchor} onClose={() => setOpen(false)} width={260} role="dialog" aria-label="Столбцы таблицы" className="table-columns-menu">
       <strong>Столбцы таблицы</strong>
-      {columns.map(column => <label key={column.index}><input type="checkbox" checked={!hidden.includes(column.label)} disabled={!hidden.includes(column.label) && columns.filter(item => !hidden.includes(item.label)).length <= 1} onChange={() => toggle(column.label)} /><span>{column.label}</span></label>)}
+      {columns.map(label => <label key={label}><input type="checkbox" checked={!hidden.includes(label)} disabled={locked.includes(label)} onChange={() => toggle(label)} /><span>{label}</span></label>)}
     </FloatingPanel>}
   </div>;
 }

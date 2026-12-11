@@ -27,14 +27,19 @@ export function receiptDocumentName(type, draft = {}) {
 // Coordinates are in canvas pixels. Move a page break above a text block
 // whenever the whole block fits on the next A4 page.
 export function a4PageSlices(width, height, blocks = []) {
-  if (!(width > 0 && height > 0)) throw new Error('Пустое изображение документа');
+  if (!(Number.isFinite(width) && Number.isFinite(height) && width >= 1 && height >= 1)) throw new Error('Пустое изображение документа');
   const capacity = Math.floor(width * (A4.height - 2 * A4.margin) / (A4.width - 2 * A4.margin));
   const slices = [];
   for (let top = 0; top < height;) {
     let bottom = Math.min(height, top + capacity);
     if (bottom < height) {
       const crossing = blocks.filter(block => block.top > top && block.top < bottom && block.bottom > bottom && block.bottom - block.top <= capacity);
-      if (crossing.length) bottom = Math.floor(Math.min(...crossing.map(block => block.top)));
+      if (crossing.length) {
+        const candidate = Math.floor(Math.min(...crossing.map(block => block.top)));
+        // Fractional browser geometry can round a near-page-height block back
+        // to this page's start. Never emit a zero-height page or stop advancing.
+        if (candidate > top) bottom = candidate;
+      }
     }
     slices.push({ top, height: bottom - top });
     top = bottom;
