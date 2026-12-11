@@ -119,6 +119,9 @@ export const scenarios = {
     fixture.pdfFailure = false; await button(page, /Повторить/).last().click(); await page.locator('iframe[src^="blob:"]').waitFor();
     const request = fixture.requests.find(item => item.path.endsWith('/supplier-pdf')); assert.ok(request);
     await button(page, 'Фирменный бланк').click(); await page.getByRole('heading', { name: 'Предпросмотр клиентского документа' }).waitFor();
+    const placement = page.locator('.receipt-brand-document-scope .receipt-brand-hotel-room').last();
+    assert.match(await placement.innerText(), /18\.12\.2027 · 14:00/);
+    assert.match(await placement.innerText(), /20\.12\.2027 · 12:00/);
     // Headless shell can also download the supplier PDF opened in the iframe.
     // Match the CRM export, so that unrelated native-viewer download is never
     // mistaken for the result of clicking the branded export button.

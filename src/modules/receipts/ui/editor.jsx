@@ -1081,6 +1081,8 @@ export function ReceiptClientDocument({ type, draft, mode }) {
                 ['Взрослых', room.adults ?? 0],
                 ['Детей', room.children ?? 0],
                 ['Питание', room.meal],
+                ['Заезд', [room.checkInDate || p.legs[0]?.date, room.checkInTime || p.legs[0]?.dep].filter(Boolean).join(' · ')],
+                ['Выезд', [room.checkOutDate || p.legs[0]?.endDate, room.checkOutTime || p.legs[0]?.arr].filter(Boolean).join(' · ')],
                 ['Ранний заезд', room.earlyCheckIn],
                 ['Поздний выезд', room.lateCheckOut],
               ].filter(([, value]) => value !== '' && value !== null && value !== undefined);
