@@ -1173,35 +1173,41 @@ function FinancePage({ overview, clients = [], companies = [], suppliers = [], o
   const [obligations, setObligations] = useState([]);
   const [cashflow, setCashflow] = useState([]);
   const [economics, setEconomics] = useState([]);
+  const [financeState, setFinanceState] = useState({ status: 'loading', message: '' });
   // Валюта выбирается один раз на всю страницу: раньше у каждой вкладки был
   // свой переключатель, и выбор терялся при переходе между ними.
   const [selectedCurrency, setSelectedCurrency] = useState('');
 
   const loadFinance = useCallback(async (signal) => {
-    const [accountPayload, paymentPayload, obligationPayload, cashflowPayload, economicsPayload] = await Promise.all([
-      financeApi.accounts(signal),
-      financeApi.payments({}, signal),
-      financeApi.obligations({}, signal),
-      financeApi.cashflow({}, signal),
-      financeApi.economics({}, signal),
-    ]);
-    setAccounts(resultsOf(accountPayload).filter((item) => ['bank', 'cash', 'deposit'].includes(item.kind)).map(financeAccountRow));
-    setPayments(resultsOf(paymentPayload).map(financePaymentRow));
-    setObligations(resultsOf(obligationPayload));
-    setCashflow((cashflowPayload?.cashflow || []).map((item) => ({
-      date: item.date,
-      direction: item.direction,
-      currency: item.money?.currency,
-      amount: Number(item.money?.amount || 0),
-    })));
-    setEconomics(economicsPayload?.by_kind || []);
+    setFinanceState({ status: 'loading', message: '' });
+    try {
+      const [accountPayload, paymentPayload, obligationPayload, cashflowPayload, economicsPayload] = await Promise.all([
+        financeApi.accounts(signal),
+        financeApi.payments({}, signal),
+        financeApi.obligations({}, signal),
+        financeApi.cashflow({}, signal),
+        financeApi.economics({}, signal),
+      ]);
+      if (signal?.aborted) return;
+      setAccounts(resultsOf(accountPayload).filter((item) => ['bank', 'cash', 'deposit'].includes(item.kind)).map(financeAccountRow));
+      setPayments(resultsOf(paymentPayload).map(financePaymentRow));
+      setObligations(resultsOf(obligationPayload));
+      setCashflow((cashflowPayload?.cashflow || []).map((item) => ({
+        date: item.date,
+        direction: item.direction,
+        currency: item.money?.currency,
+        amount: Number(item.money?.amount || 0),
+      })));
+      setEconomics(economicsPayload?.by_kind || []);
+      setFinanceState({ status: 'ready', message: '' });
+    } catch (error) {
+      if (!signal?.aborted && error.name !== 'AbortError') setFinanceState({ status: 'error', message: error.message || 'Не удалось загрузить финансовые данные' });
+    }
   }, []);
 
   useEffect(() => {
     const controller = new AbortController();
-    loadFinance(controller.signal).catch((error) => {
-      if (error.name !== 'AbortError') console.error(error);
-    });
+    loadFinance(controller.signal);
     return () => controller.abort();
   }, [loadFinance]);
 
@@ -1262,7 +1268,10 @@ function FinancePage({ overview, clients = [], companies = [], suppliers = [], o
             <FinCurrencySwitch currencies={currencies} value={currency} onChange={setSelectedCurrency} />
           )}
         </div>
-        <section className="section-workspace" aria-label="Рабочая область финансов">
+        <section className="section-workspace" aria-label="Рабочая область финансов" aria-busy={financeState.status === 'loading'}>
+        {financeState.status === 'loading' && <p role="status">Загружаем финансовые данные…</p>}
+        {financeState.status === 'error' && <div className="card card-pad" role="alert"><p>Не удалось загрузить финансовые данные. {financeState.message}</p><Button variant="secondary" onClick={() => loadFinance()}>Повторить загрузку</Button></div>}
+        {financeState.status === 'ready' && <>
         {tab === 'overview' && <FinOverview onGoTab={setTab} overview={overview} accounts={accounts} payments={payments} receipts={receipts} counterparties={counterparties} cashflow={cashflow} economics={economics} currency={currency} />}
         {tab === 'balance' && <FinBalance accounts={accounts} />}
         {tab === 'payments' && <FinPayments payments={payments} obligations={obligations} onPaymentCreated={createPayment} onPaymentConfirmed={() => loadFinance()} clientRows={clientRows} supplierRows={supplierRows} orderRows={orderRows} />}
@@ -1271,6 +1280,7 @@ function FinancePage({ overview, clients = [], companies = [], suppliers = [], o
         {tab === 'recon' && <FinReconciliation counterparties={counterparties} meta={meta} />}
         {tab === 'economics' && <FinEconomics economics={economics} />}
         {tab === 'analytics' && <FinAnalytics cashflow={cashflow} currency={currency} />}
+        </>}
         </section>
 
       </div>

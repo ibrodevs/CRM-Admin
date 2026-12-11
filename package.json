@@ -13,19 +13,26 @@
     "test": "node --experimental-specifier-resolution=node --test test/*.test.mjs",
     "smoke:production": "node scripts/production-smoke.mjs",
     "check:architecture": "node scripts/check-architecture.mjs",
-    "verify:refactor": "node scripts/verify-refactor.mjs"
+    "verify:refactor": "node scripts/verify-refactor.mjs",
+    "test:acceptance": "node scripts/acceptance.mjs",
+    "postbuild": "npm run check:architecture && npm run test:acceptance"
   },
   "dependencies": {
     "html2canvas": "1.4.1",
     "jspdf": "^4.2.1",
     "libphonenumber-js": "1.13.16",
     "mapbox-gl": "^3.34.1",
-    "next": "^15.5.21",
+    "next": "15.5.29",
     "react": "18.3.1",
     "react-dom": "18.3.1"
   },
   "overrides": {
     "postcss": "8.5.23",
-    "sharp": "0.35.3"
+    "sharp": "0.35.6"
+  },
+  "devDependencies": {
+    "@sparticuz/chromium": "143.0.4",
+    "pdf-lib": "1.17.1",
+    "playwright-core": "1.65.2"
   }
 }

@@ -1,0 +1,202 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { PDFDocument } from 'pdf-lib';
+import { createDraftStore } from '../../src/shared/drafts/store.js';
+import { liveFlightOffer } from '../../src/modules/services/flights/live-flight-offer.js';
+import { flight } from './fixtures.mjs';
+
+const button = (page, name) => page.getByRole('button', { name, exact: true });
+const content = page => page.locator('.content');
+const noOverflow = async page => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Page must fit viewport');
+const closeTop = page => page.keyboard.press('Escape');
+
+export const scenarios = {
+  async navigation({ page, nav, destination }) {
+    for (const label of ['Работа', 'Сегодня', 'Продажи', 'Операторы', 'Черновики']) { await button(page, label).click(); await noOverflow(page); }
+    for (const name of ['Заказы', 'Задачи', 'Клиенты', 'Компании', 'Поставщики', 'Редактор квитанций', 'Финансы', 'Уведомления']) {
+      await nav(name); await page.getByRole('heading', { name, exact: true }).waitFor();
+      if (name !== 'Финансы') await page.locator('.registry-workspace').first().waitFor();
+      await noOverflow(page);
+    }
+    for (const width of [1024, 390]) { await page.setViewportSize({ width, height: 844 }); await noOverflow(page); await page.screenshot({ animations: 'disabled', path: `${destination}/notifications-${width}.png` }); }
+  },
+  async masks({ page, nav, destination }) {
+    await nav('Подбор услуг'); await content(page).locator('button').filter({ hasText: 'ЖД билетыЖелезнодорожные' }).click();
+    await page.getByRole('heading', { name: 'Свободное бронирование', exact: true }).waitFor();
+    for (const width of [1440, 1024, 390]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
+      for (const name of ['Авиабилеты', 'ЖД билеты', 'Отели', 'Трансферы', 'Автобус', 'Аэроэкспресс', 'Бизнес-залы', 'Страховка', 'Доп. услуга']) {
+        await page.locator('.svcp-cattabs button').filter({ hasText: name }).first().click();
+        const pane = page.locator('.free-booking-service-pane:not([hidden])'); await pane.waitFor();
+        const size = await pane.evaluate(node => ({ width: node.clientWidth, scroll: node.scrollWidth, narrow: [...node.querySelectorAll('input,select')].filter(field => field.getClientRects().length && field.type !== 'checkbox').some(field => field.getBoundingClientRect().width < 90) }));
+        assert.ok(size.scroll <= size.width + 1, `${name} at ${width}: overflowing search form`);
+        assert.equal(size.narrow, false, `${name}: unusably narrow fields`); await noOverflow(page);
+      }
+      await page.screenshot({ animations: 'disabled', path: `${destination}/masks-${width}.png` });
+    }
+    await closeTop(page);
+  },
+  async orderRegistry({ page, nav }) {
+    await nav('Заказы'); const row = page.locator('.orders-registry tbody tr').first(); await row.waitFor();
+    assert.match(await row.innerText(), /ORD-TEST-001/);
+    const amounts = await row.locator('td').evaluateAll(cells => cells.filter(cell => cell.textContent.includes('12') && cell.textContent.includes('678')).map(cell => { const range = document.createRange(); range.selectNodeContents(cell); return { textRight: range.getBoundingClientRect().right, cellRight: cell.getBoundingClientRect().right }; }));
+    assert.ok(amounts.length > 0, 'Large amount fixture must be rendered');
+    assert.ok(amounts.every(item => item.textRight <= item.cellRight - 4), 'Large totals cannot overlap the next column');
+    await row.getByRole('checkbox').check(); assert.equal(await row.getByRole('checkbox').isChecked(), true);
+    await row.getByRole('checkbox').uncheck();
+    await button(page, 'Столбцы').click(); const dialog = page.getByRole('dialog', { name: 'Столбцы таблицы' }); await dialog.waitFor();
+    const labels = await dialog.locator('label').allTextContents(); assert.ok(labels.length >= 8);
+    await closeTop(page);
+    await page.getByRole('tab', { name: 'Черновики', exact: true }).click(); await page.locator('.registry-workspace').waitFor();
+    await page.getByRole('tab', { name: 'Активные', exact: true }).click(); await row.waitFor();
+  },
+  async financeColumns({ page, nav }) {
+    await nav('Финансы'); await button(page, 'Взаиморасчёты').click();
+    await page.waitForFunction(() => document.querySelectorAll('.registry-workspace table').length === 2 && document.querySelectorAll('.registry-workspace tbody tr').length >= 2);
+    const tables = page.locator('.registry-workspace table');
+    await tables.nth(1).getByRole('checkbox', { name: 'Выбрать строку', exact: true }).first().check();
+    assert.equal(await tables.nth(1).locator('tr[aria-selected=true]').count(), 1);
+    await button(page, 'Снять выбор').last().click();
+    await button(page, 'Столбцы').click();
+    const columns = page.getByRole('dialog', { name: 'Столбцы таблицы' });
+    assert.ok((await columns.locator('label').allTextContents()).includes('Дата'), 'Must include columns of second table');
+    await columns.getByLabel('Дата', { exact: true }).uncheck(); await closeTop(page);
+    assert.equal(await tables.nth(1).locator('th[data-column-hidden]').count(), 1);
+    await page.reload({ waitUntil: 'networkidle' }); await nav('Финансы'); await button(page, 'Взаиморасчёты').click();
+    await page.waitForFunction(() => document.querySelectorAll('.registry-workspace table')[1]?.querySelector('th[data-column-hidden]'));
+    await button(page, 'Столбцы').click(); await page.getByRole('dialog', { name: 'Столбцы таблицы' }).getByLabel('Дата', { exact: true }).check(); await closeTop(page);
+  },
+  async financeFailure({ page, nav, fixture }) {
+    fixture.financeFailure = true; await nav('Финансы');
+    await page.getByRole('alert').filter({ hasText: /финанс/i }).waitFor();
+    assert.equal(await page.getByText('Подтверждённых операций пока нет', { exact: true }).count(), 0, 'Failed data must not look like an empty financial ledger');
+    fixture.financeFailure = false; await button(page, 'Повторить загрузку').click();
+    await button(page, 'Взаиморасчёты').click(); await page.waitForFunction(() => document.querySelectorAll('.registry-workspace table').length === 2);
+  },
+  async orderDocument({ page, nav, destination }) {
+    await nav('Заказы'); await page.locator('.orders-registry tbody tr').first().locator('td').nth(1).click();
+    await button(page, /^Пассажиры/).first().click();
+    await page.locator('.pax-group-card .btn-icon, .pax-group .btn-icon, .pax-row .btn-icon').first().click();
+    await page.getByText('Добавить документ', { exact: true }).click();
+    await page.getByRole('heading', { name: 'Добавление документа', exact: true }).waitFor();
+    await page.screenshot({ animations: 'disabled', path: `${destination}/order-document.png` }); await closeTop(page);
+    await button(page, /^Документы/).first().click(); await button(page, 'Загрузить').first().click();
+    await page.getByRole('dialog', { name: 'Загрузка документа' }).waitFor(); await closeTop(page);
+  },
+  async savedFilters({ page, nav, fixture }) {
+    await nav('Заказы'); const search = page.locator('.registry-workspace .workspace-search-query input').first();
+    await search.fill('ORD-TEST-001'); await button(page, 'Сохранённые фильтры').click();
+    await page.getByPlaceholder('Например: Мои активные заказы').fill('Тестовый набор');
+    await button(page, 'Сохранить текущий фильтр').click(); await button(page, 'Тестовый набор · Личный').waitFor();
+    assert.equal(fixture.savedFilters[0].filters.q ?? fixture.savedFilters[0].filters.search, 'ORD-TEST-001');
+    await closeTop(page); await search.fill('нет совпадений'); await button(page, 'Сохранённые фильтры').click();
+    await button(page, 'Тестовый набор · Личный').click(); assert.equal(await search.inputValue(), 'ORD-TEST-001');
+    await button(page, 'Сохранённые фильтры').click(); await button(page, 'Удалить фильтр «Тестовый набор»').click();
+    await button(page, 'Тестовый набор · Личный').waitFor({ state: 'detached' }); assert.equal(fixture.savedFilters.length, 0);
+    await page.getByLabel('Доступ к сохранённому фильтру').selectOption('department');
+    assert.equal(await page.getByLabel('Отдел для сохранённого фильтра').inputValue(), '7');
+    await page.getByPlaceholder('Например: Мои активные заказы').fill('Для тестового отдела'); await button(page, 'Сохранить текущий фильтр').click();
+    await button(page, 'Для тестового отдела · Для отдела').waitFor(); assert.equal(fixture.savedFilters[0].department, 7);
+    await closeTop(page);
+  },
+  async departmentPolicy({ page, nav, fixture, ids, destination }) {
+    await nav('Компании'); await page.locator('.registry-workspace tbody tr').first().locator('td').nth(2).click();
+    await button(page, 'Сотрудники').click(); await button(page, 'Создать отдел').click();
+    const dialog = page.getByRole('dialog', { name: 'Новый отдел', exact: true }); await dialog.waitFor();
+    await page.getByLabel('Тревел-политика отдела').locator('option').filter({ hasText: 'Тестовая тревел-политика' }).waitFor({ state: 'attached' });
+    await page.getByLabel('Тревел-политика отдела').click(); await page.getByRole('listbox', { name: 'Тревел-политика отдела' }).getByRole('option', { name: 'Тестовая тревел-политика', exact: true }).click();
+    assert.equal(await page.getByLabel('Тревел-политика отдела').inputValue(), ids.policy);
+    await page.getByPlaceholder('Напр.: Отдел продаж').fill('Тестовый отдел'); await page.screenshot({ animations: 'disabled', path: `${destination}/department-policy.png` });
+    await button(page, 'Создать отдел').last().click(); await dialog.waitFor({ state: 'detached' });
+    const request = fixture.requests.find(item => item.path === `companies/${ids.company}/departments` && item.method === 'POST');
+    assert.ok(request); assert.equal(JSON.parse(request.body).travel_policy, ids.policy);
+  },
+  async receiptPdf({ page, nav, fixture, destination }) {
+    await nav('Редактор квитанций'); await button(page, /^(Изменить|Проверить)$/).first().click();
+    await page.getByRole('heading', { name: /Проверка ·/ }).waitFor();
+    fixture.pdfFailure = true; await page.getByText('Бланк поставщика', { exact: true }).click();
+    await page.getByRole('alert').filter({ hasText: /PDF|загруз/i }).waitFor();
+    fixture.pdfFailure = false; await button(page, /Повторить/).last().click(); await page.locator('iframe[src^="blob:"]').waitFor();
+    const request = fixture.requests.find(item => item.path.endsWith('/supplier-pdf')); assert.ok(request);
+    await button(page, 'Фирменный бланк').click(); await page.getByRole('heading', { name: 'Предпросмотр клиентского документа' }).waitFor();
+    const downloaded = page.waitForEvent('download'); await button(page, 'Скачать фирменный PDF').click(); const download = await downloaded;
+    assert.match(download.suggestedFilename(), /Иванов И\.И\..*Санкт-Петербург.*ORD-TEST-001/);
+    const file = `${destination}/voucher.pdf`; await download.saveAs(file); const pdf = await PDFDocument.load(await readFile(file));
+    assert.ok(pdf.getPageCount() >= 1); for (const page of pdf.getPages()) { assert.ok(Math.abs(page.getWidth() - 595.28) < 1); assert.ok(Math.abs(page.getHeight() - 841.89) < 1); }
+    await closeTop(page); await closeTop(page);
+  },
+  async compactSelectors({ page, nav }) {
+    await nav('Подбор услуг'); await content(page).locator('button').filter({ hasText: 'ЖД билетыЖелезнодорожные' }).click();
+    await page.getByRole('heading', { name: 'Свободное бронирование', exact: true }).waitFor();
+    await page.locator('.svcp-cattabs button').filter({ hasText: 'Трансферы' }).click();
+    await page.locator('.free-booking-service-pane:not([hidden]) .passenger-picker-trigger').first().click();
+    const picker = page.locator('.passenger-picker-panel'); await picker.waitFor();
+    assert.ok((await picker.boundingBox()).width <= 621); await closeTop(page);
+    await page.getByRole('heading', { name: 'Свободное бронирование', exact: true }).waitFor();
+    await page.locator('.svcp-cattabs button').filter({ hasText: 'Авиабилеты' }).click();
+    const date = page.locator('.free-booking-service-pane:not([hidden])').getByRole('button', { name: /Даты поездки|Дата вылета|Дата отправления|Выбрать дату|Вылет|Туда — обратно/ }).first();
+    await date.click(); const calendar = page.locator('.calendar-drawer').first(); await calendar.waitFor();
+    assert.ok((await calendar.boundingBox()).width <= 481); await closeTop(page);
+    await page.getByRole('heading', { name: 'Свободное бронирование', exact: true }).waitFor();
+  },
+  async keyboardMenu({ page, nav }) {
+    await nav('Заказы'); await page.locator('.orders-registry tbody tr').first().locator('td').nth(1).click(); await button(page, /^Пассажиры/).first().click();
+    const trigger = page.locator('.pax-group-card .btn-icon, .pax-group .btn-icon, .pax-row .btn-icon').first();
+    await trigger.focus(); await page.keyboard.press('Enter');
+    const item = page.getByRole('menuitem', { name: 'Добавить документ', exact: true }); await item.waitFor();
+    await page.waitForFunction(() => document.querySelector('[role="menu"] [role="menuitem"]') === document.activeElement);
+    await page.keyboard.press('End'); await page.keyboard.press('Home'); await closeTop(page);
+    assert.equal(await trigger.evaluate(node => document.activeElement === node), true, 'Escape returns focus to the menu trigger');
+    await page.keyboard.press('ArrowDown'); await item.waitFor();
+    for (let step = 0; step < await page.getByRole('menuitem').count(); step++) {
+      if (await item.evaluate(node => document.activeElement === node)) break;
+      await page.keyboard.press('ArrowDown');
+    }
+    assert.equal(await item.evaluate(node => document.activeElement === node), true);
+    await page.keyboard.press('Enter');
+    await page.getByRole('heading', { name: 'Добавление документа', exact: true }).waitFor();
+  },
+  async supplierMetadata({ page, nav, fixture, destination }) {
+    await nav('Поставщики'); await page.locator('.registry-workspace tbody tr').first().locator('td').nth(2).click();
+    await button(page, 'Подключение / API').click();
+    await page.getByText('test_adapter', { exact: true }).waitFor(); await page.getByText('sandbox', { exact: true }).first().waitFor();
+    assert.equal(fixture.requests.some(item => item.path.endsWith('/check-connection')), false, 'Viewing API metadata must not call the supplier');
+    await page.screenshot({ animations: 'disabled', path: `${destination}/supplier-api.png` });
+  },
+  async peopleSelection({ page, nav, fixture, destination }) {
+    await nav('Заказы'); await page.locator('.orders-registry tbody tr').first().locator('td').nth(1).click(); await button(page, /^Пассажиры/).first().click();
+    await button(page, 'Добавить участника').click(); const picker = page.locator('.people-picker-drawer'); await picker.waitFor();
+    const row = picker.locator('.people-picker-row').filter({ hasText: 'Петров Пётр Петрович' }); await row.waitFor();
+    await row.getByRole('checkbox').check(); assert.equal(await row.evaluate(node => node.classList.contains('selected')), true);
+    await page.screenshot({ animations: 'disabled', path: `${destination}/people-selection.png` }); await picker.getByRole('button', { name: 'Отмена', exact: true }).click();
+    assert.equal(fixture.requests.filter(request => request.path.endsWith('/participants') && request.method === 'POST').length, 0, 'Cancelling selection must not persist participants');
+    await button(page, 'Добавить участника').click(); await row.waitFor(); assert.equal(await row.getByRole('checkbox').isChecked(), false);
+    await picker.getByRole('button', { name: 'Отмена', exact: true }).click();
+  },
+  async flightDetails({ page, nav, ids, destination }) {
+    const open = async () => { await nav('Подбор услуг'); await content(page).locator('button').filter({ hasText: 'ЖД билетыЖелезнодорожные' }).click(); await page.locator('.svcp-cattabs button').filter({ hasText: 'Авиабилеты' }).click(); };
+    await open();
+    let pane = page.locator('.free-booking-service-pane:not([hidden])');
+    await pane.getByRole('button', { name: 'Список', exact: true }).click();
+    assert.equal(await pane.locator('thead').count(), 0, 'An empty flight list must not retain its table header');
+    const params = { trip: 'ow', from: 'DME', to: 'IST', depDate: new Date('2027-12-18T00:00:00Z'), retDate: null, pax: { adt: 1, chd: 0, infNoSeat: 0, infSeat: 0, special: {}, subsidized: {} }, cabin: 'Эконом', currency: 'RUB' };
+    const values = new Map(), storage = { getItem: key => values.get(key) || null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) };
+    const store = createDraftStore(storage, `${ids.tenant}:${ids.user}`);
+    store.write('free-booking/DetailedSearchPanel', 'aviaParams', params);
+    store.write('free-booking/FreeBookingFlightPanel', 'liveOffers', [{ ...liveFlightOffer(flight, params), backendOffer: flight }]);
+    store.write('free-booking/FreeBookingFlightPanel', 'searched', true);
+    store.write('free-booking/FreeBookingFlightPanel', 'view', 'cards');
+    await page.evaluate(entries => entries.forEach(([key, value]) => localStorage.setItem(key, value)), [...values]);
+    await page.reload({ waitUntil: 'networkidle' });
+    // The production draft store restores the already open search window.
+    await page.getByRole('heading', { name: 'Свободное бронирование', exact: true }).waitFor();
+    await page.locator('.svcp-cattabs button').filter({ hasText: 'Авиабилеты' }).click();
+    pane = page.locator('.free-booking-service-pane:not([hidden])'); await pane.getByRole('button', { name: 'Тарифы', exact: true }).first().click();
+    const itinerary = page.locator('details.flight-fare-itinerary'); await itinerary.waitFor();
+    assert.equal(await itinerary.evaluate(node => node.open), false, 'The route must start collapsed');
+    assert.match(await itinerary.locator('summary').innerText(), /18.*19/s, 'Summary must retain different departure and arrival days');
+    await itinerary.locator('summary').click(); await itinerary.getByText('Самолёт: Airbus A320', { exact: true }).first().waitFor();
+    assert.match(await itinerary.innerText(), /23:30/); assert.match(await itinerary.innerText(), /03:30/);
+    await page.screenshot({ animations: 'disabled', path: `${destination}/flight-details.png` });
+  },
+};

@@ -1,0 +1,357 @@
+[
+  {
+    "number": 1,
+    "title": "Тарифы и маршрут",
+    "browser": [
+      "masks",
+      "flightDetails"
+    ],
+    "contracts": [
+      "flight-fare-selector.test.mjs",
+      "passenger-fares-panel.test.mjs"
+    ]
+  },
+  {
+    "number": 2,
+    "title": "Ширина вложенных окон",
+    "browser": [
+      "compactSelectors",
+      "orderDocument"
+    ],
+    "contracts": [
+      "order-create-nested-overlay.test.mjs"
+    ]
+  },
+  {
+    "number": 3,
+    "title": "Отступ вложенного окна",
+    "browser": [
+      "compactSelectors",
+      "departmentPolicy"
+    ],
+    "contracts": [
+      "overlay-focus-lifecycle.test.mjs"
+    ]
+  },
+  {
+    "number": 4,
+    "title": "Шапки и стек окон",
+    "browser": [
+      "orderDocument",
+      "departmentPolicy"
+    ],
+    "contracts": [
+      "overlay-focus-lifecycle.test.mjs"
+    ]
+  },
+  {
+    "number": 5,
+    "title": "Редактор, источник и фирменный PDF",
+    "browser": [
+      "receiptPdf"
+    ],
+    "contracts": [
+      "receipt-client-pdf-requirements.test.mjs",
+      "aanda-details.test.mjs"
+    ]
+  },
+  {
+    "number": 6,
+    "title": "Девять масок услуг",
+    "browser": [
+      "masks"
+    ],
+    "contracts": [
+      "free-booking.test.mjs"
+    ]
+  },
+  {
+    "number": 7,
+    "title": "Календарь",
+    "browser": [
+      "compactSelectors"
+    ],
+    "contracts": [
+      "calendar-drawer.test.mjs"
+    ]
+  },
+  {
+    "number": 8,
+    "title": "Счётчики пассажиров",
+    "browser": [
+      "compactSelectors"
+    ],
+    "contracts": [
+      "compact-steppers.test.mjs"
+    ]
+  },
+  {
+    "number": 9,
+    "title": "Выбор пассажиров",
+    "browser": [
+      "peopleSelection"
+    ],
+    "contracts": [
+      "people-picker.test.mjs"
+    ]
+  },
+  {
+    "number": 10,
+    "title": "Отмена выбора пассажиров",
+    "browser": [
+      "peopleSelection"
+    ],
+    "contracts": [
+      "people-picker-context.test.mjs"
+    ]
+  },
+  {
+    "number": 11,
+    "title": "Свёрнутые детали маршрута",
+    "browser": [
+      "flightDetails"
+    ],
+    "contracts": [
+      "flight-fare-selector.test.mjs",
+      "flight-service-details.test.mjs"
+    ]
+  },
+  {
+    "number": 12,
+    "title": "Дата прилёта",
+    "browser": [
+      "flightDetails"
+    ],
+    "contracts": [
+      "final-corrections.test.mjs",
+      "flight-itinerary-filters.test.mjs"
+    ]
+  },
+  {
+    "number": 13,
+    "title": "A4 и разбиение PDF",
+    "browser": [
+      "receiptPdf"
+    ],
+    "contracts": [
+      "final-corrections.test.mjs",
+      "receipt-client-pdf-requirements.test.mjs"
+    ]
+  },
+  {
+    "number": 14,
+    "title": "Кнопка добавления участника",
+    "browser": [
+      "peopleSelection"
+    ],
+    "contracts": [
+      "passenger-attachments.test.mjs"
+    ]
+  },
+  {
+    "number": 15,
+    "title": "Документ из заказа",
+    "browser": [
+      "orderDocument",
+      "keyboardMenu"
+    ],
+    "contracts": [
+      "unified-person-drawer.test.mjs"
+    ]
+  },
+  {
+    "number": 16,
+    "title": "Бронирование и восстановление",
+    "browser": [],
+    "contracts": [
+      "start-booking-recovery.test.mjs",
+      "booking-provider-actions.test.mjs",
+      "free-booking-checkout.test.mjs"
+    ]
+  },
+  {
+    "number": 17,
+    "title": "Выдача и фильтры услуг",
+    "browser": [
+      "masks",
+      "flightDetails"
+    ],
+    "contracts": [
+      "flight-itinerary-filters.test.mjs",
+      "registry-workspace.test.mjs"
+    ]
+  },
+  {
+    "number": 18,
+    "title": "Название ваучера и самолёт",
+    "browser": [
+      "receiptPdf",
+      "flightDetails"
+    ],
+    "contracts": [
+      "final-corrections.test.mjs"
+    ]
+  },
+  {
+    "number": 19,
+    "title": "Компактность деталей рейса",
+    "browser": [
+      "flightDetails"
+    ],
+    "contracts": [
+      "flight-fare-selector.test.mjs",
+      "flight-service-details.test.mjs"
+    ]
+  },
+  {
+    "number": 20,
+    "title": "День прилёта",
+    "browser": [
+      "flightDetails"
+    ],
+    "contracts": [
+      "final-corrections.test.mjs"
+    ]
+  },
+  {
+    "number": 21,
+    "title": "Пустая выдача авиа",
+    "browser": [
+      "flightDetails"
+    ],
+    "contracts": [
+      "flight-itinerary-filters.test.mjs"
+    ]
+  },
+  {
+    "number": 22,
+    "title": "Сохранённые фильтры",
+    "browser": [
+      "savedFilters"
+    ],
+    "contracts": [
+      "saved-filters.test.mjs"
+    ]
+  },
+  {
+    "number": 23,
+    "title": "Перенос фильтров уведомлений",
+    "browser": [
+      "navigation"
+    ],
+    "contracts": [
+      "client-requirements-notifications.test.mjs"
+    ]
+  },
+  {
+    "number": 24,
+    "title": "Навигация и стрелки",
+    "browser": [
+      "navigation",
+      "keyboardMenu"
+    ],
+    "contracts": [
+      "registry-search-toolbar.test.mjs",
+      "registry-inline-toolbar.test.mjs"
+    ]
+  },
+  {
+    "number": 25,
+    "title": "Черновики",
+    "browser": [
+      "navigation",
+      "orderRegistry"
+    ],
+    "contracts": [
+      "work-drafts.test.mjs",
+      "draft-resume-navigation.test.mjs"
+    ]
+  },
+  {
+    "number": 26,
+    "title": "Строки и столбцы таблиц",
+    "browser": [
+      "financeColumns",
+      "orderRegistry"
+    ],
+    "contracts": [
+      "table-columns.test.mjs",
+      "registry-table-selection.test.mjs"
+    ]
+  },
+  {
+    "number": 27,
+    "title": "Задачи",
+    "browser": [
+      "navigation"
+    ],
+    "contracts": [
+      "tasks.test.mjs"
+    ]
+  },
+  {
+    "number": 28,
+    "title": "Общий каркас, меню и дашборд",
+    "browser": [
+      "navigation",
+      "compactSelectors"
+    ],
+    "contracts": [
+      "registry-workspace.test.mjs",
+      "order-workspace.test.mjs",
+      "profile-settings.test.mjs"
+    ]
+  },
+  {
+    "number": 29,
+    "title": "Карточка поставщика",
+    "browser": [
+      "supplierMetadata"
+    ],
+    "contracts": [
+      "suppliers-service-kinds.test.mjs"
+    ]
+  },
+  {
+    "number": 30,
+    "title": "Данные API поставщика",
+    "browser": [
+      "supplierMetadata"
+    ],
+    "contracts": [
+      "suppliers-service-kinds.test.mjs"
+    ]
+  },
+  {
+    "number": 31,
+    "title": "Общий аудит",
+    "browser": [
+      "navigation",
+      "financeFailure"
+    ],
+    "contracts": [
+      "final-corrections.test.mjs"
+    ]
+  },
+  {
+    "number": 32,
+    "title": "Отдел и тревел-политика",
+    "browser": [
+      "departmentPolicy"
+    ],
+    "contracts": [
+      "people-picker-context.test.mjs"
+    ]
+  },
+  {
+    "number": 33,
+    "title": "Шапка и суммы заказов",
+    "browser": [
+      "orderRegistry"
+    ],
+    "contracts": [
+      "order-workspace.test.mjs",
+      "orders-workspace-views.test.mjs"
+    ]
+  }
+]

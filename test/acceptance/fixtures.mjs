@@ -1,0 +1,76 @@
+// Synthetic records only. Never export production responses or credentials here.
+import { PDFDocument } from 'pdf-lib';
+
+export const ids = Object.fromEntries(['user', 'tenant', 'order', 'person', 'participant', 'company', 'supplier', 'document', 'policy'].map((key, index) => [key, `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`]));
+export const user = { id: ids.user, tenant_id: ids.tenant, first_name: 'Тест', last_name: 'Оператор', roles: ['admin'], is_superuser: true, permissions: ['orders.view', 'orders.change', 'clients.view', 'companies.view', 'suppliers.view', 'notifications.view', 'documents.view', 'reports.view', 'settings.manage'], preferences: { base_currency: 'RUB', auto_collapse_navigation: true, start_page: 'dashboard' }, session_security: { locked: false } };
+export const person = { id: ids.person, first_name: 'Иван', last_name: 'Иванов', middle_name: 'Иванович', full_name: 'Иванов Иван Иванович', name: 'Иванов Иван Иванович', birth_date: '1990-01-01', email: 'test@example.invalid', documents: [] };
+const secondPerson = { ...person, id: '00000000-0000-4000-8000-000000000010', last_name: 'Петров', first_name: 'Пётр', middle_name: 'Петрович', name: 'Петров Пётр Петрович', full_name: 'Петров Пётр Петрович' };
+export const participant = { id: ids.participant, person: ids.person, person_name: person.name, name: person.name, role: 'passenger', person_data: person, documents: [], guest_snapshot: { name: person.name, birth_date: person.birth_date } };
+export const company = { id: ids.company, legal_name: 'Тестовая организация с длинным названием', short_name: 'Тестовая организация', status: 'active', tax_id: '0000000000', metrics: { employees: 1, orders: 1, spent: {} } };
+export const supplier = { id: ids.supplier, name: 'Тестовый API поставщик', legal_name: 'Тестовый API поставщик', status: 'active', service_kinds: ['hotel'], currencies: ['RUB'], connection_type: 'api', provider_adapter: 'test_adapter', automation_capabilities: { adapter: 'test_adapter' } };
+export const order = { id: ids.order, number: 'ORD-TEST-001', client_name: person.name, request_type: 'individual', status: 'in_progress', service_kind: 'hotel', operator: ids.user, operator_name: 'Оператор с очень длинной фамилией', total_amount: '12345678.90', base_currency: 'RUB', services_count: 123, created_at: '2026-12-11T09:00:00Z', version: 1, participants: [participant], route: { kind: 'one_way', version: 1, points: [{ location_code: 'MOW', location_name: 'Москва', local_datetime: '2027-12-18T23:30:00+03:00' }, { location_code: 'IST', location_name: 'Стамбул', local_datetime: '2027-12-19T03:30:00+03:00' }] } };
+export const hotel = { crmOrderNo: order.number, passengers: [{ name: person.name }], hotel: { name: 'Тестовый отель', city: 'Санкт-Петербург', country: 'Россия', address: 'Тестовая улица, 1' }, legs: [{ date: '18.12.2027', endDate: '20.12.2027' }], rooms: [{ name: 'Стандарт', adults: 1, children: 0, meal: '' }], nights: 2, fare: 12000, currency: 'RUB', output: { mode: 'agency' } };
+export const document = { id: ids.document, order: ids.order, title: 'Тестовый ваучер', kind: 'voucher', status: 'generated', current_version: 1, created_at: '2026-12-11T09:00:00Z', metadata: { receipt_import: { stage: 'confirmed', service_kind: 'hotel', service_type: 'Гостиница', parser_status: 'parsed', verified_data: hotel }, supplier_original: { verified_data: hotel } } };
+export const flight = { id: 'flight-offer-1', provider_adapter: 'test_adapter', supplier: ids.supplier, service_kind: 'avia', price: { amount: '12345.67', currency: 'RUB' }, fare: { cabin: 'economy', booking_class: 'Y', name: 'Эконом', baggage: '1PC', refundable: false }, availability: { seats: 4 }, itinerary: { segments: [{ origin: 'DME', destination: 'IST', airline: 'SU', flight_number: '100', departure: '2027-12-18T23:30:00+03:00', arrival: '2027-12-19T03:30:00+03:00', aircraft: 'Airbus A320' }] } };
+const list = results => ({ results, count: results.length, next: null, previous: null });
+
+export async function installFixtures(context, baseURL) {
+  const pdf = await PDFDocument.create(); pdf.addPage([595.28, 841.89]);
+  const pdfBytes = Buffer.from(await pdf.save());
+  const state = { unknown: [], requests: [], savedFilters: [], drafts: [], financeFailure: false, pdfFailure: false };
+  const emptyLists = ['chat/threads', 'proposals', 'after-sales', 'services', 'finance/transactions', 'integration-incidents', 'integration-operations', 'sla/queue', 'motivation/accruals', 'work-drafts', 'tasks', 'integration-providers', 'supplier-search-priorities'];
+  const payloads = {
+    orders: list([order]), persons: list([person, secondPerson]), clients: list([person, secondPerson]), companies: list([company]), suppliers: list([supplier]), documents: list([document]), 'user-directory': list([{ ...user, full_name: 'Тест Оператор', email: 'test@example.invalid', status: 'active' }]),
+    notifications: list([{ id: 'notification-1', title: 'Проверка уведомления', message: 'Тестовое уведомление', kind: 'order', status: 'unread', created_at: '2026-12-11T09:00:00Z' }]),
+    dashboard: { kpi: { orders_total: 1, orders_active: 1 }, orders: {}, deadlines: [], trips_today: [] }, 'calendar/feed': { trips: [], events: [] }, 'finance/overview': {}, meta: {}, 'shifts/current': null,
+    'finance/accounts': list([{ id: 'account-1', name: 'Тестовый расчётный счёт', kind: 'bank', currency: 'RUB', balance: '12345678.90' }]), 'finance/payments': list([]),
+    'finance/obligations': list([0, 1].map(index => ({ id: `obligation-${index}`, order: ids.order, order_number: order.number, direction: index ? 'supplier_payable' : 'client_receivable', client_name: person.name, supplier_name: supplier.name, status: 'open', currency: 'RUB', original_amount: '12345678.90', paid_amount: '0', outstanding: '12345678.90', due_date: '2027-12-20', created_at: '2026-12-11T09:00:00Z' }))),
+    'finance/cashflow': { cashflow: [] }, 'finance/economics': { by_kind: [] },
+    [`orders/${ids.order}/overview`]: { order, services: [], allowed_actions: { transitions: [] }, finance_summary: {}, proposals: [], returns: [] },
+    [`orders/${ids.order}`]: order, [`orders/${ids.order}/tasks`]: list([]), [`orders/${ids.order}/history`]: list([]), [`orders/${ids.order}/participants`]: list([participant]),
+    [`persons/${ids.person}`]: person, [`persons/${ids.person}/documents`]: list([]),
+    [`companies/${ids.company}`]: company, [`companies/${ids.company}/departments`]: [], [`companies/${ids.company}/employees`]: list([{ ...person, person: ids.person, company: ids.company }]),
+    [`companies/${ids.company}/travel-policies`]: list([{ id: ids.policy, name: 'Тестовая тревел-политика', title: 'Тестовая тревел-политика', is_active: true, status: 'active' }]),
+    [`companies/${ids.company}/finance-summary`]: {}, [`companies/${ids.company}/contracts`]: list([]),
+    [`suppliers/${ids.supplier}/settings`]: { value: { api: { provider_adapter: 'test_adapter', environment: 'sandbox', status: 'Реквизиты настроены', lastSync: '2026-12-11T09:00:00Z' } }, connections: [{ provider_adapter: 'test_adapter', environment: 'sandbox', status: 'active', has_secrets: true }] },
+    [`suppliers/${ids.supplier}/credentials`]: list([{ id: 'credential-1', environment: 'sandbox', version: 1, is_active: true }]), [`suppliers/${ids.supplier}/markup-rules`]: list([]),
+    [`documents/${ids.document}`]: document,
+    'service-offers/flight-offer-1/fare-rules': { offer: flight, fare_rules: { text: 'Тестовые условия тарифа' } },
+  };
+  await context.route('**/*', async route => {
+    const request = route.request(), url = new URL(request.url());
+    // The production stylesheet is remote. Keep tests offline with its explicit
+    // fallback-font mode; application/provider requests still fail closed.
+    if (url.origin === 'https://fonts.googleapis.com' && url.pathname === '/css2') return route.fulfill({ contentType: 'text/css', body: '' });
+    // These are Chrome's built-in PDF viewer assets, not network destinations.
+    if ((url.protocol === 'chrome-extension:' && url.hostname === 'mhjfbmdgcfjbbpaeojofohoefgiehjai') || (url.protocol === 'chrome:' && url.hostname === 'resources')) return route.continue();
+    // No request from the test browser can reach providers or a production API.
+    if (url.origin !== baseURL && !['data:', 'blob:'].includes(url.protocol)) {
+      state.unknown.push(`external ${request.method()} ${url.origin}${url.pathname}`);
+      return route.abort('blockedbyclient');
+    }
+    if (!url.pathname.startsWith('/api/')) return route.continue();
+    const path = url.pathname.replace(/^\/api\/backend\//, '').replace(/\/$/, '');
+    const method = request.method(); state.requests.push({ path, method, body: request.postData() });
+    const fulfill = (json, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(json) });
+    if (path === '/api/session' && method === 'GET') return fulfill({ user });
+    if (path.startsWith('workspace-settings/') && method === 'GET') return fulfill({ value: {} });
+    if (path === 'events' && method === 'GET') return fulfill({ events: [], cursor: '' });
+    if (path === 'work-drafts' && method === 'GET') return fulfill(list(state.drafts));
+    if (path === 'work-drafts' && method === 'PUT') { const body = request.postDataJSON(); const item = { ...body, id: `draft-${body.key}` }; state.drafts = [...state.drafts.filter(row => row.key !== body.key), item]; return fulfill(item); }
+    if (path === 'saved-filters' && method === 'GET') return fulfill({ items: state.savedFilters.filter(item => item.namespace === url.searchParams.get('namespace')), permissions: { tenant: true, department: true }, departments: [{ id: 7, name: 'Тестовый отдел' }] });
+    if (path === 'saved-filters' && method === 'POST') { const item = { ...request.postDataJSON(), id: 'filter-1', version: 1, can_manage: true }; state.savedFilters.push(item); return fulfill(item, 201); }
+    if (path === 'saved-filters/filter-1' && method === 'DELETE') { state.savedFilters = []; return fulfill({}); }
+    if (path === `companies/${ids.company}/departments` && method === 'POST') return fulfill({ ...request.postDataJSON(), id: 8 }, 201);
+    if (path === `documents/${ids.document}/supplier-pdf` && method === 'GET') {
+      if (state.pdfFailure) return fulfill({ detail: 'Тестовая ошибка загрузки' }, 503);
+      return route.fulfill({ contentType: 'application/pdf', body: pdfBytes });
+    }
+    if (state.financeFailure && path === 'finance/obligations') return fulfill({ detail: 'Тестовая ошибка финансов' }, 503);
+    if (method === 'GET' && Object.hasOwn(payloads, path)) return fulfill(payloads[path]);
+    if (method === 'GET' && emptyLists.includes(path)) return fulfill(list([]));
+    state.unknown.push(`${method} ${path}`);
+    return fulfill({ detail: `No acceptance fixture: ${method} ${path}` }, 501);
+  });
+  return state;
+}

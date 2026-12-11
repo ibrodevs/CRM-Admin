@@ -4,7 +4,7 @@
 .hotel-remarks-selected{padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--blue-soft)}
 .hotel-remarks-selection{max-height:230px;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
 .hotel-remarks-chosen{padding-top:10px;font-size:13px;overflow-wrap:anywhere}
-.hotel-remarks-chosen>div{display:flex;align-items:start;gap:8px;justify-content:space-between}
+.hotel-remarks-chosen>div{display:flex;align-items:flex-start;gap:8px;justify-content:space-between}
 .hotel-remarks button{font:inherit;cursor:pointer}
 .hotel-remarks button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .hotel-remarks-link{border:0;background:transparent;color:var(--blue);padding:4px;font-size:12px!important}
@@ -16,7 +16,7 @@
 .hotel-remarks-groups button[aria-pressed=true]{color:var(--blue);background:var(--blue-soft);border-color:var(--blue)}
 .hotel-remarks-groups span{margin-left:4px;font-size:11px}
 .hotel-remarks-results{max-height:280px;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;border:1px solid var(--line);border-radius:12px;padding:4px 12px}
-.hotel-remarks-option{display:flex;align-items:start;gap:10px;padding:10px 0;font-size:13px;line-height:1.5;overflow-wrap:anywhere;cursor:pointer}
+.hotel-remarks-option{display:flex;align-items:flex-start;gap:10px;padding:10px 0;font-size:13px;line-height:1.5;overflow-wrap:anywhere;cursor:pointer}
 .hotel-remarks-option+.hotel-remarks-option{border-top:1px solid var(--line)}
 .hotel-remarks-option input{flex-shrink:0;margin-top:3px;accent-color:var(--blue);width:16px;height:16px}
 .hotel-remarks-option small{display:block;color:var(--muted);font-size:11px}
