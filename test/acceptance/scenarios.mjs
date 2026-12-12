@@ -199,12 +199,15 @@ export const scenarios = {
         assert.equal(styles.length, 3);
         for (const style of styles) {
           assert.equal(style.repeat, 'no-repeat', `${theme}/${width}/${style.label}: repeated dropdown arrow`);
-          assert.equal(style.size, '18px auto', `${theme}/${width}/${style.label}: oversized dropdown arrow`);
+          const [arrowWidth, arrowHeight = 'auto'] = style.size.split(/\s+/);
+          assert.equal(arrowWidth, '18px', `${theme}/${width}/${style.label}: oversized dropdown arrow`);
+          assert.equal(arrowHeight, 'auto', 'Dropdown arrow must preserve its aspect ratio');
           assert.equal(style.position, 'calc(100% - 14px) 50%');
           assert.ok(style.image.startsWith('url('));
           assert.ok(style.padding >= 42 && style.width >= 180, 'Text and dropdown arrow must have separate space');
         }
         await noOverflow(page);
+        await journal.locator('.supplier-journal-filters').scrollIntoViewIfNeeded();
         await page.screenshot({ animations: 'disabled', path: `${destination}/supplier-journal-${theme}-${width}.png` });
       }
       await page.setViewportSize({ width: 1440, height: 1000 });
