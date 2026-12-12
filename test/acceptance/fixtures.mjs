@@ -11,6 +11,12 @@ export const supplier = { id: ids.supplier, name: 'Тестовый API пост
 export const order = { id: ids.order, number: 'ORD-TEST-001', client_name: person.name, request_type: 'individual', status: 'in_progress', service_kind: 'hotel', operator: ids.user, operator_name: 'Оператор с очень длинной фамилией', total_amount: '12345678.90', base_currency: 'RUB', services_count: 123, created_at: '2026-12-11T09:00:00Z', version: 1, participants: [participant], route: { kind: 'one_way', version: 1, points: [{ location_code: 'MOW', location_name: 'Москва', local_datetime: '2027-12-18T23:30:00+03:00' }, { location_code: 'IST', location_name: 'Стамбул', local_datetime: '2027-12-19T03:30:00+03:00' }] } };
 export const hotel = { crmOrderNo: order.number, passengers: [{ name: person.name }], hotel: { name: 'Тестовый отель', city: 'Санкт-Петербург', country: 'Россия', address: 'Тестовая улица, 1' }, legs: [{ date: '18.12.2027', endDate: '20.12.2027', dep: '14:00', arr: '12:00' }], rooms: [{ name: 'Стандарт', adults: 1, children: 0, meal: '' }], nights: 2, fare: 12000, currency: 'RUB', output: { mode: 'agency' } };
 export const document = { id: ids.document, order: ids.order, title: 'Тестовый ваучер', kind: 'voucher', status: 'generated', current_version: 1, created_at: '2026-12-11T09:00:00Z', metadata: { receipt_import: { stage: 'confirmed', service_kind: 'hotel', service_type: 'Гостиница', parser_status: 'parsed', verified_data: hotel }, supplier_original: { verified_data: hotel } } };
+const priceDocument = (id, name, amount) => {
+  const verified = { ...hotel, passengers: [{ name }], fare: amount, total: amount };
+  return { ...document, id, title: name, metadata: { receipt_import: { ...document.metadata.receipt_import, verified_data: verified }, supplier_original: { verified_data: verified } } };
+};
+const missingPriceDocument = priceDocument('99999999-0000-4000-8000-000000000078', 'Тест без стоимости', null);
+const zeroPriceDocument = priceDocument('99999999-0000-4000-8000-000000000079', 'Тест нулевая стоимость', 0);
 export const flight = { id: 'flight-offer-1', provider_adapter: 'test_adapter', supplier: ids.supplier, service_kind: 'avia', price: { amount: '12345.67', currency: 'RUB' }, fare: { cabin: 'economy', booking_class: 'Y', name: 'Эконом', baggage: '1PC', refundable: false }, availability: { seats: 4 }, itinerary: { segments: [{ origin: 'DME', destination: 'IST', airline: 'SU', flight_number: '100', departure: '2027-12-18T23:30:00+03:00', arrival: '2027-12-19T03:30:00+03:00', aircraft: 'Airbus A320' }] } };
 const list = results => ({ results, count: results.length, next: null, previous: null });
 
@@ -20,7 +26,7 @@ export async function installFixtures(context, baseURL) {
   const state = { unknown: [], requests: [], savedFilters: [], drafts: [], financeFailure: false, pdfFailure: false };
   const emptyLists = ['chat/threads', 'proposals', 'after-sales', 'services', 'finance/transactions', 'integration-incidents', 'integration-operations', 'sla/queue', 'motivation/accruals', 'work-drafts', 'tasks', 'integration-providers', 'supplier-search-priorities'];
   const payloads = {
-    orders: list([order]), persons: list([person, secondPerson]), clients: list([person, secondPerson]), companies: list([company]), suppliers: list([supplier]), documents: list([document]), 'user-directory': list([{ ...user, full_name: 'Тест Оператор', email: 'test@example.invalid', status: 'active' }]),
+    orders: list([order]), persons: list([person, secondPerson]), clients: list([person, secondPerson]), companies: list([company]), suppliers: list([supplier]), documents: list([document, missingPriceDocument, zeroPriceDocument]), 'user-directory': list([{ ...user, full_name: 'Тест Оператор', email: 'test@example.invalid', status: 'active' }]),
     notifications: list([{ id: 'notification-1', title: 'Проверка уведомления', message: 'Тестовое уведомление', kind: 'order', status: 'unread', created_at: '2026-12-11T09:00:00Z' }]),
     dashboard: { kpi: { orders_total: 1, orders_active: 1 }, orders: {}, deadlines: [], trips_today: [] }, 'calendar/feed': { trips: [], events: [] }, 'finance/overview': {}, meta: {}, 'shifts/current': null,
     'finance/accounts': list([{ id: 'account-1', name: 'Тестовый расчётный счёт', kind: 'bank', currency: 'RUB', balance: '12345678.90' }]), 'finance/payments': list([]),

@@ -112,7 +112,11 @@ export const scenarios = {
     assert.ok(request); assert.equal(JSON.parse(request.body).travel_policy, ids.policy);
   },
   async receiptPdf({ page, nav, fixture, destination }) {
-    await nav('Редактор квитанций'); await button(page, /^(Изменить|Проверить)$/).first().click();
+    await nav('Редактор квитанций');
+    const registry = page.locator('.receipt-registry-table');
+    assert.equal(await registry.locator('tbody tr').filter({ hasText: 'Тест без стоимости' }).locator('td[data-label="Стоимость"] > b').innerText(), 'Не указана');
+    assert.match(await registry.locator('tbody tr').filter({ hasText: 'Тест нулевая стоимость' }).locator('td[data-label="Стоимость"] > b').innerText(), /^0\s*₽$/);
+    await button(page, /^(Изменить|Проверить)$/).first().click();
     await page.getByRole('heading', { name: /Проверка ·/ }).waitFor();
     fixture.pdfFailure = true; await page.getByText('Бланк поставщика', { exact: true }).click();
     await page.getByRole('alert').filter({ hasText: /PDF|загруз/i }).waitFor();

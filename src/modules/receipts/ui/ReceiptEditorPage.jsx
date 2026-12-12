@@ -35,6 +35,7 @@ import { createReceiptImportDraftId, receiptDraftStorage, readReceiptImportDraft
 import { inlineSupplierDocumentUrl, freshSupplierDocumentUrl, waitForReceiptPdfJob, PDF_SYNC_SUCCESS_NOTICE_MS, supplierDocumentPageUrl } from '../../documents/model.js';
 import { currencySymbol, resolveCurrency } from '../../../shared/lib/money.js';
 import { RU_DATE_TIME } from '../../../shared/lib/datetime.js';
+import { receiptRegistryHasPrice } from '../model/registry-price.js';
 
 const REC_TYPES = [
   { key: 'Авиа',      doc: 'Маршрут-квитанция', icon: 'plane', color: '#2566ff', legLabel: 'Рейс',    docNoLabel: 'Номер билета', refLabel: 'PNR' },
@@ -4477,7 +4478,7 @@ function ReceiptEditorPage({ intent, onConsume, documents = [], orders = [], ser
                           </span>
                         </span></td>
                         <td data-label="Детали услуги"><span className="rec-import-details">{details.map((line, index) => <span key={index}>{line}</span>)}</span></td>
-                        <td data-label="Стоимость"><b>{recMoney(clientTotal, d.parsed.currency)}</b>
+                        <td data-label="Стоимость"><b>{receiptRegistryHasPrice(d.metadata?.receipt_import?.verified_data || d.supplier_original?.verified_data || d.parsed, clientTotal) ? recMoney(clientTotal, d.parsed.currency) : 'Не указана'}</b>
                           <div className="rec-import-meta">закупка {supplierTotal ? recMoney(supplierTotal, d.parsed.currency) : 'не указана'}</div>
                           {!!Number(d.parsed.fees || d.parsed.agencyServiceFee) && <div className="rec-import-meta">сбор {recMoney(Number(d.parsed.fees || d.parsed.agencyServiceFee), d.parsed.currency)}</div>}
                         </td>
