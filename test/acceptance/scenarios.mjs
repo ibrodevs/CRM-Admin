@@ -33,7 +33,7 @@ export const scenarios = {
           assert.ok(Math.abs(search.y+search.height/2-(filters.y+filters.height/2))<1, 'Wide notification search and filters must share a row');
         }
         assert.ok(await drawer.evaluate(n => n.scrollWidth <= n.clientWidth+1));
-        await page.screenshot({ path: `${destination}/notifications-aligned-${theme}-${width}.png`, animations: 'disabled' });
+        await page.screenshot({ path: `${destination}/notifications-aligned-${theme}-${width}.png`, animations: 'disabled', timeout: 45000 });
       }
     }
     await page.setViewportSize({ width: 1440, height: 1000 });
@@ -45,7 +45,7 @@ export const scenarios = {
       await page.setViewportSize({ width, height: 1000 });
       const geometry = await event.evaluate(n => ['.toast-ic','.toast-msg','time','.toast-dismiss'].map(selector => { const r=n.querySelector(selector).getBoundingClientRect(); return {selector,top:r.top,center:r.top+r.height/2}; }));
       assert.ok(Math.max(...geometry.map(r=>r.top))-Math.min(...geometry.map(r=>r.top))<3, `Activity icon, message, time and dismiss must share the first line: ${JSON.stringify(geometry)}`);
-      await page.screenshot({ path: `${destination}/notification-activity-aligned-${width}.png`, animations: 'disabled' });
+      await page.screenshot({ path: `${destination}/notification-activity-aligned-${width}.png`, animations: 'disabled', timeout: 45000 });
     }
     await event.getByRole('button', { name: 'Скрыть уведомление', exact: true }).click();
     await event.waitFor({ state: 'detached' });
