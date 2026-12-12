@@ -13,6 +13,15 @@ const closeTop = page => page.keyboard.press('Escape');
 export const scenarios = {
   async navigation({ page, nav, destination }) {
     for (const label of ['Работа', 'Сегодня', 'Продажи', 'Операторы', 'Черновики']) { await button(page, label).click(); await noOverflow(page); }
+    const drafts = page.locator('.draft-registry-table');
+    await drafts.locator('tbody tr').first().waitFor();
+    assert.ok((await drafts.locator('tbody tr').first().boundingBox()).height <= 110, 'Draft rows must stay compact');
+    const draftWrap = page.locator('.draft-registry-table-wrap');
+    assert.ok(await draftWrap.evaluate(node => node.scrollWidth <= node.clientWidth + 1), 'Desktop draft actions must fit the workspace');
+    await drafts.getByRole('button', { name: 'Действия с черновиком', exact: true }).first().click();
+    await page.getByRole('menuitem', { name: 'Напомнить', exact: true }).waitFor();
+    await page.getByRole('menuitem', { name: 'Отметить отправленным', exact: true }).waitFor();
+    await closeTop(page);
     for (const name of ['Заказы', 'Задачи', 'Клиенты', 'Компании', 'Поставщики', 'Редактор квитанций', 'Финансы', 'Уведомления']) {
       await nav(name); await page.getByRole('heading', { name, exact: true }).waitFor();
       if (name !== 'Финансы') await page.locator('.registry-workspace').first().waitFor();

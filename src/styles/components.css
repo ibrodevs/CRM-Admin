@@ -4799,3 +4799,9 @@ table.tbl.clients-registry td.clients-registry-money{white-space:nowrap;overflow
 
 .hp-hotel-fallback{display:grid;place-items:center;width:38px;height:38px;flex:0 0 38px;border-radius:10px;background:var(--blue-soft);color:var(--blue)}
 .hp-hotel-fallback svg{width:21px;height:21px}
+
+/* Draft registries keep primary actions visible at desktop widths. */
+.draft-registry-table{min-width:900px;table-layout:fixed}
+.draft-registry-table th:nth-child(2){width:20%}.draft-registry-table th:nth-child(3){width:13%}.draft-registry-table th:nth-child(4){width:15%}.draft-registry-table th:nth-child(5){width:12%}.draft-registry-table th:nth-child(6){width:11%}.draft-registry-table th:nth-child(7){width:10%}.draft-registry-table th:last-child{width:132px}
+.draft-registry-table td:nth-child(2){min-width:0;max-width:none}
+.draft-registry-actions{min-width:0;flex-wrap:nowrap;align-items:center;gap:6px}

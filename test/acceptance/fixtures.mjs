@@ -23,7 +23,7 @@ const list = results => ({ results, count: results.length, next: null, previous:
 export async function installFixtures(context, baseURL) {
   const pdf = await PDFDocument.create(); pdf.addPage([595.28, 841.89]);
   const pdfBytes = Buffer.from(await pdf.save());
-  const state = { unknown: [], requests: [], savedFilters: [], drafts: [], financeFailure: false, pdfFailure: false };
+  const state = { unknown: [], requests: [], savedFilters: [], drafts: [{ id: 'draft-layout-test', key: 'layout-test', source: 'local', category: 'services', title: 'Тестовый черновик подбора услуг', client: 'Тестовый клиент', order_number: 'ORD-TEST-001', responsible_name: 'Тест Оператор', stage: 'form', created_at: '2026-12-11T09:00:00Z', updated_at: '2026-12-11T10:00:00Z', navigation: { scope: 'layout-test' }, records: [], version: 1 }], financeFailure: false, pdfFailure: false };
   const emptyLists = ['chat/threads', 'proposals', 'after-sales', 'services', 'finance/transactions', 'integration-incidents', 'integration-operations', 'sla/queue', 'motivation/accruals', 'work-drafts', 'tasks', 'integration-providers', 'supplier-search-priorities'];
   const payloads = {
     orders: list([order]), persons: list([person, secondPerson]), clients: list([person, secondPerson]), companies: list([company]), suppliers: list([supplier]), documents: list([document, missingPriceDocument, zeroPriceDocument]), 'user-directory': list([{ ...user, full_name: 'Тест Оператор', email: 'test@example.invalid', status: 'active' }]),
