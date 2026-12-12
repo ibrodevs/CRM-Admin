@@ -40,6 +40,7 @@ export async function installFixtures(context, baseURL) {
     [`companies/${ids.company}/finance-summary`]: {}, [`companies/${ids.company}/contracts`]: list([]),
     [`suppliers/${ids.supplier}/settings`]: { value: { api: { provider_adapter: 'test_adapter', environment: 'sandbox', status: 'Реквизиты настроены', lastSync: '2026-12-11T09:00:00Z' } }, connections: [{ provider_adapter: 'test_adapter', environment: 'sandbox', status: 'active', has_secrets: true }] },
     [`suppliers/${ids.supplier}/credentials`]: list([{ id: 'credential-1', environment: 'sandbox', version: 1, is_active: true }]), [`suppliers/${ids.supplier}/markup-rules`]: list([]),
+    'integration-operations': list([{ id: 'operation-1', supplier: ids.supplier, operation: 'search', status: 'success', http_status: 200, duration_ms: 588, created_at: '2026-12-11T09:00:00Z', environment: 'sandbox', provider_adapter: 'test_adapter', request_sanitized: { query: 'test' }, response_sanitized: { count: 1 } }]),
     [`documents/${ids.document}`]: document,
     'service-offers/flight-offer-1/fare-rules': { offer: flight, fare_rules: { text: 'Тестовые условия тарифа' } },
   };

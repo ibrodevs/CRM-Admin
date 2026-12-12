@@ -248,7 +248,8 @@
     "title": "Навигация и стрелки",
     "browser": [
       "navigation",
-      "keyboardMenu"
+      "keyboardMenu",
+      "supplierJournalSelects"
     ],
     "contracts": [
       "registry-search-toolbar.test.mjs",
@@ -306,7 +307,8 @@
     "number": 29,
     "title": "Карточка поставщика",
     "browser": [
-      "supplierMetadata"
+      "supplierMetadata",
+      "supplierJournalSelects"
     ],
     "contracts": [
       "suppliers-service-kinds.test.mjs"
@@ -316,7 +318,8 @@
     "number": 30,
     "title": "Данные API поставщика",
     "browser": [
-      "supplierMetadata"
+      "supplierMetadata",
+      "supplierJournalSelects"
     ],
     "contracts": [
       "suppliers-service-kinds.test.mjs"
@@ -327,7 +330,8 @@
     "title": "Общий аудит",
     "browser": [
       "navigation",
-      "financeFailure"
+      "financeFailure",
+      "supplierJournalSelects"
     ],
     "contracts": [
       "final-corrections.test.mjs"

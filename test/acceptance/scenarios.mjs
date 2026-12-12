@@ -183,6 +183,49 @@ export const scenarios = {
     assert.equal(fixture.requests.some(item => item.path.endsWith('/check-connection')), false, 'Viewing API metadata must not call the supplier');
     await page.screenshot({ animations: 'disabled', path: `${destination}/supplier-api.png` });
   },
+  async supplierJournalSelects({ page, nav, fixture, destination }) {
+    await nav('Поставщики'); await page.locator('.registry-workspace tbody tr').first().locator('td').nth(2).click();
+    await button(page, 'API-логи').click();
+    const journal = page.getByRole('region', { name: 'Логи запросов API', exact: true });
+    await journal.locator('.supplier-journal-entry').first().waitFor();
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+      for (const width of [1440, 1024, 390, 375]) {
+        await page.setViewportSize({ width, height: width <= 390 ? 844 : 1000 });
+        const styles = await journal.locator('select').evaluateAll(nodes => nodes.map(node => {
+          const style = getComputedStyle(node);
+          return { label: node.getAttribute('aria-label'), repeat: style.backgroundRepeat, size: style.backgroundSize, position: style.backgroundPosition, image: style.backgroundImage, padding: parseFloat(style.paddingRight), width: node.getBoundingClientRect().width };
+        }));
+        assert.equal(styles.length, 3);
+        for (const style of styles) {
+          assert.equal(style.repeat, 'no-repeat', `${theme}/${width}/${style.label}: repeated dropdown arrow`);
+          assert.equal(style.size, '18px auto', `${theme}/${width}/${style.label}: oversized dropdown arrow`);
+          assert.equal(style.position, 'calc(100% - 14px) 50%');
+          assert.ok(style.image.startsWith('url('));
+          assert.ok(style.padding >= 42 && style.width >= 180, 'Text and dropdown arrow must have separate space');
+        }
+        await noOverflow(page);
+        await page.screenshot({ animations: 'disabled', path: `${destination}/supplier-journal-${theme}-${width}.png` });
+      }
+      await page.setViewportSize({ width: 1440, height: 1000 });
+      for (const [label, option, value, key] of [['Операция', 'Поиск предложений', 'search', 'operation'], ['HTTP статус', '200 — Успешно', '200', 'http_status'], ['Результат', 'Успешно', 'success', 'result']]) {
+        await journal.getByLabel(label, { exact: true }).click();
+        const options = page.getByRole('listbox'); await options.waitFor();
+        const requested = page.waitForRequest(request => new URL(request.url()).pathname.includes('/integration-operations') && new URL(request.url()).searchParams.get(key) === value);
+        await options.getByRole('option', { name: option, exact: true }).click(); await requested;
+        assert.equal(await journal.getByLabel(label, { exact: true }).inputValue(), value);
+      }
+      await journal.locator('.supplier-journal-entry').first().waitFor();
+      await journal.locator('.supplier-journal-entry summary').first().click();
+      await journal.getByRole('heading', { name: 'Ответ API', exact: true }).waitFor();
+      await page.screenshot({ animations: 'disabled', path: `${destination}/supplier-journal-${theme}-filtered.png` });
+      await journal.locator('.supplier-journal-entry summary').first().click();
+      await button(page, 'Сбросить фильтры').click();
+      await journal.locator('.supplier-journal-entry').first().waitFor();
+      assert.equal(await journal.getByLabel('Операция', { exact: true }).inputValue(), '');
+    }
+    assert.equal(fixture.requests.some(item => item.path.endsWith('/check-connection')), false);
+  },
   async peopleSelection({ page, nav, fixture, destination }) {
     await nav('Заказы'); await page.locator('.orders-registry tbody tr').first().locator('td').nth(1).click(); await button(page, /^Пассажиры/).first().click();
     await button(page, 'Добавить участника').click(); const picker = page.locator('.people-picker-drawer'); await picker.waitFor();
