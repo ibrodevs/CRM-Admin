@@ -55,11 +55,12 @@ function ToastItem({ t, onClose, onNav, paused: parentPaused = false, onAction }
       <div className="toast-body">
         <div className="toast-item-head">
           {t.title && <div className="toast-title">{t.title}</div>}
+          {!t.title && <div className="toast-msg">{t.msg}</div>}
           {t.createdAt && <time dateTime={new Date(t.createdAt).toISOString()}>{new Date(t.createdAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</time>}
         </div>
         {t.context?.length > 0 && <div className="toast-context">{t.context.map((line, index) => <div key={index}>{line}</div>)}</div>}
         {countdown && <div className={'toast-deadline' + (countdown.overdue ? ' is-overdue' : '')} role="timer" aria-label={countdown.overdue ? 'Срок просрочен' : t.deadlineLabel || 'До срока'}><Icon name="clock" /><span>{countdown.overdue ? 'Просрочено на' : t.deadlineLabel || 'До срока'} <strong>{countdown.text}</strong><small>Срок: {new Date(t.deadlineAt).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</small></span></div>}
-        <div className="toast-msg">{t.msg}</div>
+        {t.title && <div className="toast-msg">{t.msg}</div>}
         <div className="toast-item-foot">
           <span className="toast-urgency">{urgency}</span>
           {t.action && <button type="button" className="toast-link" title={t.action.label || 'Перейти'} onClick={act}>{t.action.label || 'Перейти'}</button>}

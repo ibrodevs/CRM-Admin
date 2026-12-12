@@ -237,7 +237,8 @@
     "number": 23,
     "title": "Перенос фильтров уведомлений",
     "browser": [
-      "navigation"
+      "navigation",
+      "notificationAlignment"
     ],
     "contracts": [
       "client-requirements-notifications.test.mjs"
@@ -295,7 +296,8 @@
     "title": "Общий каркас, меню и дашборд",
     "browser": [
       "navigation",
-      "compactSelectors"
+      "compactSelectors",
+      "notificationAlignment"
     ],
     "contracts": [
       "registry-workspace.test.mjs",
@@ -331,7 +333,8 @@
     "browser": [
       "navigation",
       "financeFailure",
-      "supplierJournalSelects"
+      "supplierJournalSelects",
+      "notificationAlignment"
     ],
     "contracts": [
       "final-corrections.test.mjs"

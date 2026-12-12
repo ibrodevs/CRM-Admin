@@ -1,4 +1,22 @@
 /* Shared work surfaces and controls, scoped to CRM workspaces. */
+/* Notification overlays share one baseline for filters, search and activity. */
+.notifications-center.is-compact .registry-controls{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.notifications-center.is-compact .registry-navigation-row{display:contents}
+.notifications-center.is-compact .registry-navigation-row>.workspace-search-controls{display:none}
+.notifications-center.is-compact .registry-navigation-row>.workspace-search-query{order:2;flex:0 1 260px;width:260px;max-width:100%;margin-left:auto}
+.notifications-center.is-compact .registry-navigation-row .search{height:48px}
+.notifications-center.is-compact .registry-toolbar-filters{order:1;flex:1 1 920px;margin:0;min-width:0}
+.notifications-center.is-compact .notification-toolbar-filters{gap:8px;width:100%}
+.notifications-center.is-compact .notification-toolbar-filters>.tabs{gap:8px}
+.notifications-center.is-compact .notification-toolbar-filters>.tabs>.tab{height:48px;min-height:48px;padding:0 14px;border-radius:10px;font-size:14px;line-height:20px}
+.notification-center-drawer .notification-drawer-actions{justify-content:flex-start;gap:8px;margin-bottom:16px}
+.notification-center-drawer .notification-drawer-actions>.btn:nth-child(3){margin-left:0}
+.notification-activity-list .toast-item-head{align-items:flex-start;min-height:24px;margin-bottom:0}
+.notification-activity-list .toast-item-head>.toast-msg{flex:1;min-width:0}
+.notification-activity-list .toast-item-head time{padding:0;line-height:20px}
+.notification-activity-list .toast-ic{height:24px}
+@container(max-width:1200px){.notifications-center.is-compact .registry-navigation-row>.workspace-search-query{order:0;flex-basis:100%;width:100%;margin:0}.notifications-center.is-compact .registry-toolbar-filters{flex-basis:100%}}
+@container(max-width:600px){.notifications-center.is-compact .notification-toolbar-filters>.tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}.notifications-center.is-compact .notification-toolbar-filters>.tabs>.tab{width:100%;padding:0 8px;font-size:12px}.notifications-center.is-compact .notification-filter{flex:1 1 120px}.notification-center-drawer .notification-drawer-actions{display:flex;flex-wrap:wrap}.notification-center-drawer .notification-drawer-actions>.btn{width:auto;flex:1 1 140px;min-height:40px;white-space:normal}}
 .registry-workspace{min-width:0;border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:16px;margin:0 0 20px;container-type:inline-size}
 .registry-workspace .registry-workspace{border:0;padding:0;margin:0;container-type:normal}
 .registry-workspace-body{min-width:0}

@@ -11,6 +11,45 @@ const noOverflow = async page => assert.ok(await page.evaluate(() => document.do
 const closeTop = page => page.keyboard.press('Escape');
 
 export const scenarios = {
+  async notificationAlignment({ page, destination }) {
+    await page.locator('.gtop-notifications').click();
+    const drawer = page.getByRole('dialog', { name: 'Уведомления', exact: true }); await drawer.waitFor();
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+      for (const width of [1680, 1440, 1024, 390, 375]) {
+        await page.setViewportSize({ width, height: 1000 });
+        const controls = drawer.locator('.notification-toolbar-filters');
+        const sizes = await controls.locator('button').evaluateAll(nodes => nodes.filter(n => n.getClientRects().length).map(n => ({ text: n.textContent, height: n.getBoundingClientRect().height })));
+        assert.ok(sizes.length >= 6);
+        assert.ok(sizes.every(n => Math.abs(n.height - 48) < 1), `Notification filters must share a 48px baseline: ${JSON.stringify(sizes)}`);
+        const actions = drawer.locator('.notification-drawer-actions');
+        if (width >= 1024) {
+          const centers = await actions.locator('button').evaluateAll(ns => ns.map(n => {const r=n.getBoundingClientRect(); return r.y+r.height/2;}));
+          assert.ok(Math.max(...centers)-Math.min(...centers)<1, 'Notification actions must align in one row');
+        }
+        if (width === 1680) {
+          const search = await drawer.getByPlaceholder('Поиск уведомлений').boundingBox();
+          const filters = await controls.boundingBox();
+          assert.ok(Math.abs(search.y+search.height/2-(filters.y+filters.height/2))<1, 'Wide notification search and filters must share a row');
+        }
+        assert.ok(await drawer.evaluate(n => n.scrollWidth <= n.clientWidth+1));
+        await page.screenshot({ path: `${destination}/notifications-aligned-${theme}-${width}.png`, animations: 'disabled' });
+      }
+    }
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await drawer.getByRole('button', { name: 'Прочитать все', exact: true }).click();
+    await drawer.getByRole('tab', { name: /^Результаты действий/ }).click();
+    const event = drawer.locator('.notification-activity-list .toast').filter({ hasText: 'Все отмечены прочитанными' });
+    await event.waitFor();
+    for (const width of [1440, 375]) {
+      await page.setViewportSize({ width, height: 1000 });
+      const geometry = await event.evaluate(n => ['.toast-ic','.toast-msg','time','.toast-dismiss'].map(selector => { const r=n.querySelector(selector).getBoundingClientRect(); return {selector,top:r.top,center:r.top+r.height/2}; }));
+      assert.ok(Math.max(...geometry.map(r=>r.top))-Math.min(...geometry.map(r=>r.top))<3, `Activity icon, message, time and dismiss must share the first line: ${JSON.stringify(geometry)}`);
+      await page.screenshot({ path: `${destination}/notification-activity-aligned-${width}.png`, animations: 'disabled' });
+    }
+    await event.getByRole('button', { name: 'Скрыть уведомление', exact: true }).click();
+    await event.waitFor({ state: 'detached' });
+  },
   async navigation({ page, nav, destination }) {
     for (const label of ['Работа', 'Сегодня', 'Продажи', 'Операторы', 'Черновики']) { await button(page, label).click(); await noOverflow(page); }
     const drafts = page.locator('.draft-registry-table');

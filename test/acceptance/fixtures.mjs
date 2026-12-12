@@ -61,6 +61,7 @@ export async function installFixtures(context, baseURL) {
     const method = request.method(); state.requests.push({ path, method, body: request.postData() });
     const fulfill = (json, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(json) });
     if (path === '/api/session' && method === 'GET') return fulfill({ user });
+    if (path === 'notifications/read-all' && method === 'POST') return fulfill({ updated: 1 });
     if (path.startsWith('workspace-settings/') && method === 'GET') return fulfill({ value: {} });
     if (path === 'events' && method === 'GET') return fulfill({ events: [], cursor: '' });
     if (path === 'work-drafts' && method === 'GET') return fulfill(list(state.drafts));
