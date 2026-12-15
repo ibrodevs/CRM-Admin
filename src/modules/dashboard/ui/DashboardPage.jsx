@@ -49,6 +49,7 @@ import { dashToneColor } from './DashboardCard.jsx';
 import { addDays, buildAgenda, dailySeries, formatPercent, isoDayKey, isoDayRange, percentChange, percentTone, sameDay } from '../model/dashboard-metrics.js';
 import { formatMoney, getDefaultCurrency, resolveCurrency } from '../../../shared/lib/money.js';
 import { freeBookingAmount, freeBookingOfferId, freeBookingServiceBody, freeBookingTotals } from '../model/free-booking.js';
+import { dashboardAccess } from '../model/workspace-access.js';
 import { RU_DATE_TIME } from '../../../shared/lib/datetime.js';
 
 
@@ -642,7 +643,8 @@ function DashboardPage({ role, user, orders = [], orderServices = [], clients = 
   const [incidentRows, setIncidentRows] = useState(incidents);
   const [, tick] = useState(0);
 
-  const isMgr = role === 'Админ' || role === 'Менеджер' || role === 'Руководитель';
+  const access = dashboardAccess(user);
+  const isMgr = access.team;
   const backendMode = !ENABLE_DEMO_BUSINESS_DATA;
   const [tab, setTab] = useState('attention');
   const [agendaDay, setAgendaDay] = useState(() => new Date());
@@ -659,6 +661,9 @@ function DashboardPage({ role, user, orders = [], orderServices = [], clients = 
   }, []);
 
   useEffect(() => { setIncidentRows(incidents); }, [incidents]);
+  useEffect(() => {
+    if ((workspaceTab === 'analytics' && !access.finance) || (workspaceTab === 'operators' && !access.team)) setWorkspaceTab('work');
+  }, [access.finance, access.team, workspaceTab]);
 
   const money = (n) => formatMoney(n);
   const liveProposals = proposals.map((item) => toLegacyProposal(item, orders));
@@ -840,8 +845,9 @@ function DashboardPage({ role, user, orders = [], orderServices = [], clients = 
     if (!failed) return null;
     return failed.status === 'forbidden' ? 'Нет доступа к этим данным' : messageForApiError(failed.error);
   };
-  const workLoading = blockLoading('slaQueue', 'proposals', 'returns', 'integrationIncidents');
-  const workError = blockError('slaQueue', 'proposals', 'returns', 'integrationIncidents');
+  const workResources = ['slaQueue', ...(user?.is_superuser || user?.permissions?.includes('offers.view') ? ['proposals'] : []), 'returns', ...(access.integrations ? ['integrationIncidents'] : [])];
+  const workLoading = blockLoading(...workResources);
+  const workError = blockError(...workResources);
   const agendaLoading = blockLoading('calendar');
   const agendaError = blockError('calendar');
   const salesLoading = blockLoading('orderServices');
@@ -862,8 +868,8 @@ function DashboardPage({ role, user, orders = [], orderServices = [], clients = 
         <div className="topbar-spacer" />
         <SearchBox value={search} onChange={setSearch} placeholder="Поиск" style={{ width: 220 }} />
         <Button variant="secondary" icon="calendar" onClick={() => onNavigate('calendar')}>Календарь поездок</Button>
-        <Button variant="secondary" icon="search" onClick={() => { setSearchMounted(true); setSearchOpen(true); }}>Поиск услуг</Button>
-        <Button variant="primary" icon="plus" onClick={onAddOrder}>Добавить заказ</Button>
+        {(user?.is_superuser || user?.permissions?.includes('services.search')) && <Button variant="secondary" icon="search" onClick={() => { setSearchMounted(true); setSearchOpen(true); }}>Поиск услуг</Button>}
+        {(user?.is_superuser || user?.permissions?.includes('orders.create')) && <Button variant="primary" icon="plus" onClick={onAddOrder}>Добавить заказ</Button>}
       </Topbar>
 
       {searchMounted && <DetailedSearchPanel open={searchOpen} onClose={() => setSearchOpen(false)} onOpenOrder={onOpenOrder} onCreateOrder={onCreateOrder} onNavigate={onNavigate} clients={clients} companies={companies} orders={orders} />}
@@ -871,7 +877,7 @@ function DashboardPage({ role, user, orders = [], orderServices = [], clients = 
       <div className="dsh scroll">
         <SectionInfo section="dashboard" />
         <section className="dashboard-workspace" aria-label="Рабочая область дашборда">
-        <Tabs value={workspaceTab} onChange={setWorkspaceTab} tabs={[{key:'work',label:'Работа'},{key:'today',label:'Сегодня'},{key:'analytics',label:'Продажи'},{key:'operators',label:'Операторы'},{key:'drafts',label:'Черновики'}]} />
+        <Tabs value={workspaceTab} onChange={setWorkspaceTab} tabs={[{key:'work',label:'Работа'},{key:'today',label:'Сегодня'},...(access.finance ? [{key:'analytics',label:'Продажи'}] : []),...(access.team ? [{key:'operators',label:'Операторы'}] : []),{key:'drafts',label:'Черновики'}]} />
         <div hidden={workspaceTab !== 'drafts'}><UnifiedDraftRegistry onOpen={onOpenDraft} expanded /></div>
         <div hidden={workspaceTab !== 'work'}>
         {shift && (
@@ -888,7 +894,7 @@ function DashboardPage({ role, user, orders = [], orderServices = [], clients = 
           </div>
         )}
 
-        <DashboardKpiGrid items={kpiItems} />
+        <DashboardKpiGrid items={kpiItems.filter(item => (access.finance || !['sales', 'profit', 'overdue'].includes(item.key)) && (item.key !== 'earn' || user?.roles?.includes('operator')))} />
 
         <div className="dsh-main section-workspace">
           <WorkCenter
@@ -909,22 +915,22 @@ function DashboardPage({ role, user, orders = [], orderServices = [], clients = 
           />
         </div>
 
-        <div className="dsh-analytics section-workspace" hidden={workspaceTab !== 'analytics'}>
+        {access.finance && <div className="dsh-analytics section-workspace" hidden={workspaceTab !== 'analytics'}>
           <SalesChart
             orders={orders} onOpenOrder={onOpenOrder} rows={orderServices} getValue={serviceSales} now={today} format={money}
             loading={salesLoading} error={salesError} onRetry={onReload}
             onOpenAll={() => onNavigate('finance')}
           />
-        </div>
-        <div className="dsh-analytics" hidden={workspaceTab !== 'operators'}>
+        </div>}
+        {access.team && <div className="dsh-analytics" hidden={workspaceTab !== 'operators'}>
           <OperatorsPerformance
             rows={operatorCards} loading={operatorsLoading} error={operatorsError} onRetry={onReload}
             onOpenAll={() => onNavigate('settings')}
           />
-        </div>
+        </div>}
 
         </section>
-        {supErrTotal > 0 && (
+        {access.integrations && supErrTotal > 0 && (
           <button type="button" className="dsh-api-alert" onClick={() => setErrDrawer('')}>
             <Icon name="api" />
             <span>Ошибки поставщиков (API): <b>{supErrTotal}</b></span>

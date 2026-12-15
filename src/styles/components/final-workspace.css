@@ -186,3 +186,8 @@ table.receipt-registry-table .rec-import-actions .btn{flex:0 1 auto;white-space:
 .registry-navigation-row .registry-view-tabs{height:auto;min-height:48px;flex-wrap:wrap;max-width:100%}
 .registry-navigation-row .registry-view-tabs .seg-btn{min-height:40px}
 .receipt-registry-table .rec-import-details>span:first-child{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+
+/* Multi-order trip details keep navigation on one scrollable row. */
+.trip-detail-tabs{min-width:0;overflow:hidden}
+.trip-detail-tabs>.tabs{flex-wrap:nowrap;overflow-x:auto;max-width:100%;margin:0}
+.trip-detail-tabs>.tabs>.tab{flex:0 0 auto;white-space:nowrap}

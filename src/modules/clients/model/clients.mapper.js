@@ -12,7 +12,7 @@ function toUiClient(profile) {
     status: { active: 'Активный', vip: 'VIP', inactive: 'Неактивный', new: 'Новый' }[profile.status] || profile.status,
     phone: person.phone || '—', phone2: person.secondary_phone || '', email: person.email || '—', city: person.city || '—',
     doc: '—', dob: person.birth_date || '—', citizenship: person.citizenship || '', company: '—',
-    since: created ? created.toLocaleDateString('ru-RU') : '—', orders: profile.metrics?.orders ?? 0, spent: profile.metrics?.spent || {}, debt: profile.metrics?.debt || {},
+    since: created ? created.toLocaleDateString('ru-RU') : '—', orders: profile.metrics?.orders ?? 0, spent: profile.metrics?.financial_access === false ? null : profile.metrics?.spent || {}, debt: profile.metrics?.financial_access === false ? null : profile.metrics?.debt || {},
     source: person,
   };
 }

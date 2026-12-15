@@ -26,6 +26,7 @@ import { SessionRecovery } from '../shared/auth/SessionRecovery.jsx';
 
 import { threadUnread } from '../modules/chats/index.js';
 
+import { canAccessRoute } from '../shared/auth/route-access.js';
 import { AccessDenied, roleCanSee } from '../shared/auth/permissions.jsx';
 import { GlobalTopbar } from './shell/Topbar.jsx';
 
@@ -116,7 +117,7 @@ function App() {
   const unreadChat = workspace.chats.reduce((s, t) => s + threadUnread(t), 0);
   const unreadNotif = workspace.notifications.filter((n) => !n.read).length;
 
-  const blocked = route === 'audit' ? !(auth.user?.permissions || []).includes('audit.view') : route === 'settings' ? !(auth.user?.permissions || []).some((code) => ['users.manage', 'roles.manage', 'settings.manage', 'integrations.manage'].includes(code)) : !roleCanSee(role, route.split('/')[0]);
+  const blocked = !canAccessRoute(auth.user, route);
 
   const { addOrder, createOrderFromPicker, createReceiptOrder } = useOrderActions({ workspace, toast, openOrder });
 

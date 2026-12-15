@@ -60,6 +60,8 @@ function TaskEditor({ task, orders, users, onClose, onSaved, canEdit, onOpenOrde
         <Field label="Исполнитель"><Button variant="secondary" iconRight="chevRight" disabled={!canEdit || saving} onClick={() => setPicker('assignee')}>{form.assigneeName || 'Не назначен'}</Button>
           {form.assignee && canEdit && <Button variant="ghost" disabled={saving} onClick={() => { set('assignee', ''); set('assigneeName', ''); }}>Снять назначение</Button>}
         </Field>
+        <Field label="Соисполнители"><Button variant="secondary" iconRight="chevRight" disabled={!canEdit || saving} onClick={() => setPicker('coexecutor')}>Добавить соисполнителя</Button></Field>
+        {(form.coexecutors || []).map(id => <div className="kv-row" key={id}><span>{users.find(user => user.id === id)?.name || form.coexecutorNames.find(user => user.id === id)?.name || id}</span>{canEdit && <Button variant="ghost" disabled={saving} onClick={() => set('coexecutors', form.coexecutors.filter(value => value !== id))}>Убрать</Button>}</div>)}
         <Field label="Статус"><Select options={TASK_STATUSES} value={form.status} onChange={event => set('status', event.target.value)} disabled={!canEdit || saving} /></Field>
         <Field label="Приоритет"><Select options={TASK_PRIORITIES} value={form.priority} onChange={event => set('priority', event.target.value)} disabled={!canEdit || saving} /></Field>
         {canEdit ? <><DateField label="Срок выполнения" value={form.date} minDate={null} triggerProps={{ disabled: saving }} onChange={date => {
@@ -71,6 +73,7 @@ function TaskEditor({ task, orders, users, onClose, onSaved, canEdit, onOpenOrde
       </div>
     </Drawer>
     <EmployeePickerDrawer open={picker === 'assignee'} options={users} currentId={form.assignee} onClose={() => setPicker(null)} onPick={employee => { set('assignee', employee.id); set('assigneeName', employee.name); setPicker(null); }} />
+    <EmployeePickerDrawer open={picker === 'coexecutor'} title="Соисполнитель задачи" options={users.filter(user => !(form.coexecutors || []).includes(user.id) && user.id !== form.assignee)} onClose={() => setPicker(null)} onPick={employee => { set('coexecutors', [...(form.coexecutors || []), employee.id]); setPicker(null); }} />
     {picker === 'order' && <Drawer open title="Выберите заказ" onClose={() => setPicker(null)}>
       <SearchBox value={query} onChange={setQuery} placeholder="Номер или клиент" />
       <div style={{ display: 'grid', gap: 8, marginTop: 12 }}>{orders.filter(item => `${item.no || item.number} ${item.client || item.client_name || ''}`.toLocaleLowerCase('ru').includes(query.toLocaleLowerCase('ru'))).map(item => <Button key={item.id} variant="secondary" onClick={() => { set('order', item.id); setPicker(null); }}>№ {item.no || item.number} · {item.client || item.client_name}</Button>)}</div>

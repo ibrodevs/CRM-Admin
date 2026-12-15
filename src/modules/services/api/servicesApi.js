@@ -6,6 +6,7 @@ const hotelContentPath = ({ offerId, serviceId }) => serviceId
   : `service-offers/${offerId}/hotel-content/`;
 
 export const servicesApi = {
+  addBatchToOrder: (id, body, key) => create(`orders/${id}/services/batch/`, body, { idempotencyKey: key }),
   all: (params = {}, signal) => listAll('services/', params, signal),
   hotelRemarks: (offerId, signal) => get(`service-offers/${offerId}/hotel-remarks/`, signal),
   hotelContent: (ids, signal) => get(hotelContentPath(ids), signal),

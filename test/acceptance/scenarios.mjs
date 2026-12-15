@@ -1,9 +1,10 @@
+import { internalScenarios } from './internal-scenarios.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { PDFDocument } from 'pdf-lib';
 import { createDraftStore } from '../../src/shared/drafts/store.js';
 import { liveFlightOffer } from '../../src/modules/services/flights/live-flight-offer.js';
-import { flight } from './fixtures.mjs';
+import { flight, user } from './fixtures.mjs';
 
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const content = page => page.locator('.content');
@@ -11,6 +12,41 @@ const noOverflow = async page => assert.ok(await page.evaluate(() => document.do
 const closeTop = page => page.keyboard.press('Escape');
 
 export const scenarios = {
+  ...internalScenarios,
+  async shiftHandover({ page, fixture, destination }) {
+    fixture.sessionUser = { ...user, roles: ['operator'], is_superuser: false };
+    fixture.currentShift = { id: 'shift-handover-test', status: 'open', started_at: '2026-12-15T09:00:00Z', operations: [] };
+    fixture.shiftPreviewFailure = true;
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.getByRole('heading', { name: 'Мой рабочий день', exact: true }).waitFor();
+    assert.equal(await button(page, 'Продажи').count(), 0);
+    assert.equal(await button(page, 'Операторы').count(), 0);
+    await page.getByTitle('Смена открыта', { exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Закрыть смену', exact: true }).click();
+    const drawer = page.getByRole('dialog', { name: 'Закрытие смены', exact: true });
+    await drawer.getByText('Ошибка загрузки передачи', { exact: true }).waitFor();
+    assert.equal(await button(drawer, 'Закрыть смену').isDisabled(), true);
+    fixture.shiftPreviewFailure = false;
+    await button(drawer, 'Повторить загрузку').click();
+    await drawer.getByText('Незавершённые заказы', { exact: true }).waitFor();
+    assert.equal(await button(drawer, 'Закрыть смену').isDisabled(), true);
+    await drawer.getByLabel('Передать сотруднику', { exact: true }).selectOption('00000000-0000-4000-8000-000000000099');
+    assert.equal(await button(drawer, 'Закрыть смену').isDisabled(), true);
+    await drawer.getByLabel('Комментарий для передачи', { exact: true }).fill('Проверить выписку до срока');
+    fixture.shiftCloseFailure = true;
+    await button(drawer, 'Закрыть смену').click();
+    await drawer.getByText('Не удалось передать смену', { exact: true }).waitFor();
+    assert.equal(await drawer.getByLabel('Комментарий для передачи', { exact: true }).inputValue(), 'Проверить выписку до срока');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await noOverflow(page);
+    assert.ok(await drawer.evaluate(node => node.scrollWidth <= node.clientWidth + 1));
+    await page.screenshot({ path: `${destination}/shift-handover-390.png`, animations: 'disabled' });
+    fixture.shiftCloseFailure = false;
+    await button(drawer, 'Закрыть смену').click();
+    await drawer.waitFor({ state: 'detached' });
+    assert.deepEqual(fixture.closedShift, { handover_to: '00000000-0000-4000-8000-000000000099', handover_comment: 'Проверить выписку до срока' });
+    await page.getByTitle('Открыть смену', { exact: true }).waitFor();
+  },
   async notificationAlignment({ page, destination }) {
     await page.locator('.gtop-notifications').click();
     const drawer = page.getByRole('dialog', { name: 'Уведомления', exact: true }); await drawer.waitFor();
@@ -28,9 +64,13 @@ export const scenarios = {
           assert.ok(Math.max(...centers)-Math.min(...centers)<1, 'Notification actions must align in one row');
         }
         if (width === 1680) {
-          const search = await drawer.getByPlaceholder('Поиск уведомлений').boundingBox();
-          const filters = await controls.boundingBox();
-          assert.ok(Math.abs(search.y+search.height/2-(filters.y+filters.height/2))<1, 'Wide notification search and filters must share a row');
+          // Read both rectangles in the same frame: the drawer can still be
+          // moving during its opening transition after the viewport resize.
+          const centers = await drawer.evaluate(node => ['input[placeholder="Поиск уведомлений"]', '.notification-toolbar-filters'].map(selector => {
+            const rect = node.querySelector(selector).getBoundingClientRect();
+            return rect.y + rect.height / 2;
+          }));
+          assert.ok(Math.abs(centers[0] - centers[1]) < 1, `Wide notification search and filters must share a row: ${JSON.stringify(centers)}`);
         }
         assert.ok(await drawer.evaluate(n => n.scrollWidth <= n.clientWidth+1));
         await page.screenshot({ path: `${destination}/notifications-aligned-${theme}-${width}.png`, animations: 'disabled', timeout: 45000 });

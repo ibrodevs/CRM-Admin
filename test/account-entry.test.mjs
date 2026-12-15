@@ -4,6 +4,7 @@ import { createRequire, Module } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import React from 'react';
+import { canAccessRoute } from '../src/shared/auth/route-access.js';
 const require = createRequire(import.meta.url);
 const babel = require('next/dist/compiled/babel/core');
 function harness() {
@@ -11,6 +12,7 @@ function harness() {
   const filename = fileURLToPath(new URL('../src/application/shell/Sidebar.jsx', import.meta.url));
   const mod = new Module(filename);
   mod.require = (id) => {
+    if (id.endsWith('route-access.js')) return { canAccessRoute };
     if (id === 'react') return { ...React, useEffect() {}, useRef: () => ({ current: null }), useState(initial) { const i = cursor++; if (!(i in values)) values[i] = typeof initial === 'function' ? initial() : initial; return [values[i], (v) => { values[i] = typeof v === 'function' ? v(values[i]) : v; }]; } };
     if (id.endsWith('icons/index.jsx')) return { Icon: 'Icon', BrandMark: 'Brand' };
     if (id.endsWith('Button.jsx')) return { Button: 'Button' };

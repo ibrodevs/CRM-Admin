@@ -297,12 +297,19 @@
     "browser": [
       "navigation",
       "compactSelectors",
-      "notificationAlignment"
+      "notificationAlignment",
+      "shiftHandover",
+      "internalTrips",
+      "internalAccounting",
+      "internalSupplier",
+      "internalComplexServices"
     ],
     "contracts": [
       "registry-workspace.test.mjs",
       "order-workspace.test.mjs",
-      "profile-settings.test.mjs"
+      "profile-settings.test.mjs",
+      "dashboard-access.test.mjs",
+      "route-access.test.mjs"
     ]
   },
   {

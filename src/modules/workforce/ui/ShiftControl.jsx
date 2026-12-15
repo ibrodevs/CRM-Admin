@@ -13,6 +13,8 @@ import { CURRENT_USER } from '../../../legacy/data/index.jsx';
 import { workforceApi } from '../api/workforceApi.js';
 import { resultsOf } from '../../../shared/api/client.js';
 import { canUseShiftControl } from '../model/shift-access.js';
+import { ShiftCloseDrawer } from './ShiftCloseDrawer.jsx';
+import { useWorkspace } from '../../../shared/workspace/context.jsx';
 
 
 
@@ -423,6 +425,7 @@ function ShiftControl({ role, onOpenOrder }) {
 }
 
 function OperatorShiftControl({ onOpenOrder }) {
+  const workspace = useWorkspace();
   const toast = useToast();
   const operator = CURRENT_USER.name;
   const [shift, setShift] = useState(null);
@@ -463,20 +466,12 @@ function OperatorShiftControl({ onOpenOrder }) {
       setBusy(false);
     }
   };
-  const confirmClose = async () => {
-    if (!shift?.serverId) { toast('Смена не найдена в backend', 'err'); return; }
-    setBusy(true);
-    try {
-      const saved = await workforceApi.closeShift(shift.serverId, {});
-      const s = toUiShift(saved) || { ...shift, closedAt: new Date() };
-      window.SHIFT_STATE = null; setShift(null); setPanel(null);
-      window.dispatchEvent(new CustomEvent('shift-change'));
-      toast('Смена закрыта · ' + shiftDuration(s.openedAt, s.closedAt), 'ok');
-    } catch (error) {
-      toast(error.message || 'Не удалось закрыть смену', 'err');
-    } finally {
-      setBusy(false);
-    }
+  const finishClose = (saved) => {
+    const closed = toUiShift(saved);
+    window.SHIFT_STATE = null; setShift(null); setPanel(null);
+    window.dispatchEvent(new CustomEvent('shift-change'));
+    workspace.reload();
+    toast('Смена закрыта' + (closed ? ' · ' + shiftDuration(closed.openedAt, closed.closedAt) : ''), 'ok');
   };
 
   return (
@@ -504,8 +499,9 @@ function OperatorShiftControl({ onOpenOrder }) {
 
       {ReactDOM.createPortal(
         <>
-          <ShiftReportDrawer open={panel === 'report' || panel === 'close'} closing={panel === 'close'}
-            operator={operator} shift={shift} onClose={() => setPanel(null)} onConfirmClose={confirmClose} onOpenOrder={onOpenOrder} />
+          <ShiftReportDrawer open={panel === 'report'}
+            operator={operator} shift={shift} onClose={() => setPanel(null)} onOpenOrder={onOpenOrder} />
+          <ShiftCloseDrawer open={panel === 'close'} shiftId={shift?.serverId} onClose={() => setPanel(null)} onClosed={finishClose} />
           <FeesReportDrawer open={panel === 'fees'} operator={operator} shift={shift} onClose={() => setPanel(null)} />
         </>,
         document.body

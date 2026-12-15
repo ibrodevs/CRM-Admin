@@ -38,6 +38,7 @@ function toUiThread(thread) {
   return {
     ...thread,
     orderId: thread.order,
+    responsibleOperator: thread.assignee_name || '',
     order: thread.order_number || thread.order,
     name: threadTitle(thread.title, thread.order_number),
     unread: thread.unread_count || 0,

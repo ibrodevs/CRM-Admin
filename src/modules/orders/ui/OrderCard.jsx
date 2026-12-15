@@ -1,3 +1,5 @@
+import { ComplexServicesDrawer } from './ComplexServicesDrawer.jsx';
+import { useAuth } from '../../../shared/auth/auth-context.jsx';
 import { Breadcrumbs } from '../../../shared/ui/Breadcrumbs.jsx';
 import { useContext } from 'react';
 import { WorkspaceContext } from '../../../shared/workspace/context.jsx';
@@ -2603,6 +2605,8 @@ function orderSection(key) {
 
 function OrderCard({ order, company, clients = [], onBack, initTab, initSvc, initSvcSearch, fresh, onOpenChat, onOrderUpdated, onOpenRoute }) {
   const toast = useToast();
+  const { user: currentAccessUser } = useAuth();
+  const [complexOpen, setComplexOpen] = useState(false);
   const [loadError, setLoadError] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [tab, setTab] = useDraftState('OrderCard', "tab", initTab === 'edit' ? 'main' : orderSection(initTab) || 'main');
@@ -3329,6 +3333,7 @@ function OrderCard({ order, company, clients = [], onBack, initTab, initSvc, ini
   };
   return (
     <div className="fade-in">
+      {complexOpen && <ComplexServicesDrawer orderId={orderId} version={orderVersion} participants={participants} suppliers={workspace?.suppliers || []} users={workspace?.users || []} onClose={() => setComplexOpen(false)} onSaved={() => { setComplexOpen(false); refreshOrderSnapshot(); }} />}
       <Topbar title="Карточка заказа">
         <div className="topbar-spacer" />
         <button type="button" className="btn btn-ghost btn-icon" title="Закрыть карточку" aria-label="Закрыть карточку" onClick={onBack}><Icon name="x" /></button>
@@ -3344,6 +3349,7 @@ function OrderCard({ order, company, clients = [], onBack, initTab, initSvc, ini
                 <div className="oc-id"><h2>Заказ № {order.no}</h2></div>
                 <div className="oc-order-status"><span className="oc-meta-label">Статус заказа</span><StatusControl status={status} allowedTransitions={allowedTransitions} onChange={changeOrderStatus} /></div>
                 <div className="oc-heading-actions">
+                  {(currentAccessUser?.is_superuser || currentAccessUser?.permissions?.includes('orders.change')) && <Button variant="secondary" size="sm" icon="plus" onClick={() => setComplexOpen(true)}>Комплекс услуг</Button>}
                   {onOpenRoute && <Button variant="secondary" size="sm" icon="route" onClick={() => onOpenRoute(order.id)}>Карточка маршрута</Button>}
                   <Button variant="secondary" size="sm" icon="chat" onClick={handleOpenChat}>
                     Чат{chatUnread > 0 && <span className="pill pill-red" style={{ marginLeft: 6 }}>{chatUnread}</span>}

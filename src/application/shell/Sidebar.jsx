@@ -4,6 +4,7 @@ import { Avatar } from '../../shared/ui/Avatar.jsx';
 import { Button } from '../../shared/ui/Button.jsx';
 import { Drawer } from '../../shared/ui/Overlays.jsx';
 import { ORDER_OPS_SECTIONS, SERVICE_KEYS } from '../../shared/constants/navigation.js';
+import { canAccessRoute } from '../../shared/auth/route-access.js';
 import { NAV_ITEMS } from '../routing/navigation.js';
 
 function NavGroup({ item, active, onNavigate, collapsed }) {
@@ -42,7 +43,7 @@ function NavGroup({ item, active, onNavigate, collapsed }) {
 function Sidebar({ route, onNavigate, onLogout, role, user, collapsed, counts = {} }) {
   const active = route.startsWith('itinerary/') ? 'orders' : route.split('/')[0];
 
-  const can = (k) => k === 'audit' ? (user?.permissions || []).includes('audit.view') : k === 'settings' ? (user?.permissions || []).some((code) => ['users.manage', 'roles.manage', 'settings.manage', 'integrations.manage'].includes(code)) : (typeof window.roleCanSee === 'function' ? window.roleCanSee(role, k) : true);
+  const can = key => canAccessRoute(user, key);
   const items = NAV_ITEMS.map((it) => {
     if (it.group) { const children = it.children.filter((c) => can(c.key)); return children.length ? { ...it, children } : null; }
     return can(it.key) ? it : null;

@@ -1,3 +1,4 @@
+import { ThreadTransferDrawer } from './ThreadTransferDrawer.jsx';
 import { UnifiedBindPicker } from '../../clients/index.js';
 import { enrichChatThread, chatUnread, mergeChatMessages, chatRegistryContext, chatActivityLabel } from '../model/chat-registry.js';
 import { useDraftState } from '../../../shared/drafts/Drafts.jsx';
@@ -520,6 +521,7 @@ function chatFileSize(bytes) {
 
 function ChatThread({ thread, currentUserId, embedded, onOpenOrder, onOpenService, initChannel, recipients, onSwitchThread, onChooseRecipient, onThreadResolved, orders = [], services = [], users = [], onOpenTask, onOpenHistory }) {
   const toast = useToast();
+  const [transferOpen, setTransferOpen] = useState(false);
   const [sub, setSub] = useState('message');
   const [msgs, setMsgs] = useState(thread.messages || []);
   const [intl, setIntl] = useState(thread.internal || []);
@@ -702,6 +704,7 @@ function ChatThread({ thread, currentUserId, embedded, onOpenOrder, onOpenServic
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
 
+      {transferOpen && <ThreadTransferDrawer threadId={resolvedThreadId || thread.id} users={users} onClose={() => setTransferOpen(false)} onTransferred={saved => { setTransferOpen(false); const mapped = toUiThread(saved); onThreadResolved?.({ ...thread, ...mapped }); thread.responsibleOperator = mapped.responsibleOperator; setMessageRetry(n => n + 1); }} />}
       {embedded ? (
         <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--line)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
@@ -719,6 +722,7 @@ function ChatThread({ thread, currentUserId, embedded, onOpenOrder, onOpenServic
             <ActionMenu trigger={<button type="button" className="icon-btn" aria-label="Действия с чатом"><Icon name="more" /></button>}
               items={[
                 { icon: 'mail', label: 'Отправить email', onClick: queueEmail },
+                { icon: 'users', label: 'Передать диалог', onClick: () => setTransferOpen(true) },
                 { icon: 'clock', label: 'История изменений', onClick: handleOpenHistory },
               ]} />
           </div>
@@ -739,6 +743,7 @@ function ChatThread({ thread, currentUserId, embedded, onOpenOrder, onOpenServic
               items={[
                 { icon: 'orders', label: 'Открыть карточку заказа', onClick: () => onOpenOrder && onOpenOrder(thread) },
                 { icon: 'mail', label: 'Отправить email', onClick: queueEmail },
+                { icon: 'users', label: 'Передать диалог', onClick: () => setTransferOpen(true) },
                 { icon: 'clock', label: 'История изменений', onClick: handleOpenHistory },
               ]} />
           </div>

@@ -23,7 +23,7 @@ const list = results => ({ results, count: results.length, next: null, previous:
 export async function installFixtures(context, baseURL) {
   const pdf = await PDFDocument.create(); pdf.addPage([595.28, 841.89]);
   const pdfBytes = Buffer.from(await pdf.save());
-  const state = { unknown: [], requests: [], savedFilters: [], drafts: [{ id: 'draft-layout-test', key: 'layout-test', source: 'local', category: 'services', title: 'Тестовый черновик подбора услуг', client: 'Тестовый клиент', order_number: 'ORD-TEST-001', responsible_name: 'Тест Оператор', stage: 'form', created_at: '2026-12-11T09:00:00Z', updated_at: '2026-12-11T10:00:00Z', navigation: { scope: 'layout-test' }, records: [], version: 1 }], financeFailure: false, pdfFailure: false };
+  const state = { trips: [], accountingRecords: [], accountingPreviewFailure: false, batchFailure: false, batchBody: null, accountingBody: null, sessionUser: user, currentShift: null, shiftPreviewFailure: false, shiftCloseFailure: false, closedShift: null, unknown: [], requests: [], savedFilters: [], drafts: [{ id: 'draft-layout-test', key: 'layout-test', source: 'local', category: 'services', title: 'Тестовый черновик подбора услуг', client: 'Тестовый клиент', order_number: 'ORD-TEST-001', responsible_name: 'Тест Оператор', stage: 'form', created_at: '2026-12-11T09:00:00Z', updated_at: '2026-12-11T10:00:00Z', navigation: { scope: 'layout-test' }, records: [], version: 1 }], financeFailure: false, pdfFailure: false };
   const emptyLists = ['chat/threads', 'proposals', 'after-sales', 'services', 'finance/transactions', 'integration-incidents', 'integration-operations', 'sla/queue', 'motivation/accruals', 'work-drafts', 'tasks', 'integration-providers', 'supplier-search-priorities'];
   const payloads = {
     orders: list([order]), persons: list([person, secondPerson]), clients: list([person, secondPerson]), companies: list([company]), suppliers: list([supplier]), documents: list([document, missingPriceDocument, zeroPriceDocument]), 'user-directory': list([{ ...user, full_name: 'Тест Оператор', email: 'test@example.invalid', status: 'active' }]),
@@ -60,7 +60,44 @@ export async function installFixtures(context, baseURL) {
     const path = url.pathname.replace(/^\/api\/backend\//, '').replace(/\/$/, '');
     const method = request.method(); state.requests.push({ path, method, body: request.postData() });
     const fulfill = (json, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(json) });
-    if (path === '/api/session' && method === 'GET') return fulfill({ user });
+    if (path === '/api/session' && method === 'GET') return fulfill({ user: state.sessionUser });
+    if (path === 'travel-trips' && method === 'GET') return fulfill(list(state.trips));
+    if (path === 'travel-trips' && method === 'POST') {
+      const body = request.postDataJSON();
+      const item = { ...body, id: 'trip-internal-test', version: 1, client_name: person.name, orders_count: body.orders.length, services_count: 1, totals_by_currency: { RUB: '1500.00' }, orders: body.orders.map(id => ({ id, number: order.number, status: 'in_progress' })), services: [{ id: 'service-trip', title: 'Тестовая поездка ЖД', kind: 'rail', order: ids.order, status: 'booked', currency: 'RUB', client_total: '1500.00' }], participants: [], documents: [], tasks: [], finance: null };
+      state.trips.push(item); return fulfill(item, 201);
+    }
+    if (path === 'travel-trips/trip-internal-test' && method === 'GET') return fulfill(state.trips[0]);
+    if (path === 'travel-trips/trip-internal-test/history' && method === 'GET') return fulfill(list([{ id: 'trip-event', action: 'trip.created', actor: 'Тест Оператор', occurred_at: '2026-12-15T10:00:00Z' }]));
+    if (path === 'accounting/documents' && method === 'GET') return fulfill(list(state.accountingRecords));
+    if (path === 'accounting/preview' && method === 'POST') {
+      if (state.accountingPreviewFailure) return fulfill({ error: { message: 'Ошибка расчёта документа' } }, 503);
+      return fulfill({ ...request.postDataJSON(), fingerprint: 'a'.repeat(64), total: '1500.00', paid: '0.00', outstanding: '1500.00', due_date: '2026-12-29', lines: [{ obligation: 'obligation-test', order_number: order.number, description: 'Проезд Москва — Казань', service_amount: '1300.00', service_fee: '200.00', amount: '1500.00' }] });
+    }
+    if (path === 'accounting/documents' && method === 'POST') {
+      state.accountingBody = request.postDataJSON();
+      const record = { id: 'accounting-test', number: 'INVOICE-2026-000001', kind: 'invoice', counterparty_name: company.short_name, issue_date: '2026-12-15', due_date: '2026-12-29', currency: 'RUB', total: '1500.00', status: 'issued', version: 1 };
+      state.accountingRecords.push(record); return fulfill(record, 201);
+    }
+    if (path === 'accounting/documents/accounting-test/file' && method === 'GET') return route.fulfill({ contentType: 'application/pdf', headers: { 'Content-Disposition': 'attachment; filename="INVOICE-2026-000001.pdf"' }, body: pdfBytes });
+    if (path === `suppliers/${ids.supplier}/workspace` && method === 'GET') return fulfill({ id: ids.supplier, services_count: 1, finance: { RUB: { accrued: '1000.00', paid: '300.00', debt: '700.00', overdue: '0.00' } }, services: [{ id: 'supplier-service', order: ids.order, order_number: order.number, title: 'Тестовая услуга поставщика', kind: 'hotel', status: 'issued', supplier_cost: '1000.00', currency: 'RUB' }], documents: [], history: [] });
+    if (path === `orders/${ids.order}/services/batch` && method === 'POST') {
+      state.batchBody = request.postDataJSON();
+      if (state.batchFailure) return fulfill({ error: { message: 'Ошибка сохранения комплекса' } }, 503);
+      return fulfill({ order_version: 2, services: state.batchBody.services }, 201);
+    }
+    if (path === 'shifts/current' && method === 'GET') return fulfill({ shift: state.currentShift });
+    if (path === 'shifts/shift-handover-test/preview-close' && method === 'POST') {
+      if (state.shiftPreviewFailure) return fulfill({ error: { message: 'Ошибка загрузки передачи' } }, 503);
+      return fulfill({ report: { pending: { counts: { orders: 1, tasks: 2, services: 1, sla: 1 }, services: [{ id: 'pending-service', title: 'ЖД Москва — Казань', deadline: '2027-12-18T12:00:00Z' }] } }, handover_candidates: [{ id: '00000000-0000-4000-8000-000000000099', name: 'Следующий оператор' }] });
+    }
+    if (path === 'shifts/shift-handover-test/close' && method === 'POST') {
+      if (state.shiftCloseFailure) return fulfill({ error: { message: 'Не удалось передать смену' } }, 503);
+      state.closedShift = request.postDataJSON();
+      const closed = { ...state.currentShift, ended_at: '2026-12-15T12:00:00Z', status: 'closed' };
+      state.currentShift = null;
+      return fulfill(closed);
+    }
     if (path === 'notifications/read-all' && method === 'POST') return fulfill({ updated: 1 });
     if (path.startsWith('workspace-settings/') && method === 'GET') return fulfill({ value: {} });
     if (path === 'events' && method === 'GET') return fulfill({ events: [], cursor: '' });

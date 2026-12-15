@@ -141,6 +141,8 @@ const financeCounterpartyRow = (obligation) => {
   return {
     id: obligation.id,
     type: supplier ? 'supplier' : 'client',
+    counterpartyType: supplier ? 'supplier' : obligation.client_company ? 'company' : 'person',
+    counterpartyId: supplier ? obligation.supplier : obligation.client_company || obligation.client_person,
     name,
     legal: name,
     scheme: supplier ? 'Постоплата' : 'По договору',
@@ -167,7 +169,7 @@ const financeCounterpartyRows = (obligations = []) => {
   const grouped = new Map();
   obligations.filter((item) => ['client_receivable', 'supplier_payable'].includes(item.direction)).forEach((obligation) => {
     const row = financeCounterpartyRow(obligation);
-    const key = `${row.type}|${row.name}|${row.currency}`;
+    const key = `${row.type}|${row.counterpartyId || row.name}|${row.currency}`;
     const current = grouped.get(key);
     if (!current) {
       grouped.set(key, row);
@@ -764,7 +766,7 @@ function reconOperations(cp) {
   const ops = [];
   // Дебет — начисления по документам-обязательствам
   (cp.obligations || []).forEach((o) => ops.push({
-    date: reconParseDate(o.since), dateLabel: o.since, basis: o.doc, order: o.order,
+    id: o.id, date: reconParseDate(o.since), dateLabel: o.since, basis: o.doc, order: o.order,
     kind: o.kind ? reconServiceKindLabel(o.kind) : reconKindOf(o.doc), resp: null, debit: o.sum, credit: o.paid, dir: 'obligation',
   }));
   return ops.sort((a, b) => (a.date ? a.date.getTime() : 0) - (b.date ? b.date.getTime() : 0));
@@ -809,6 +811,8 @@ function ReconActContent({ cp, meta }) {
       const result = await financeApi.createDocument({
         kind,
         payload: {
+          counterparty_type: cp.counterpartyType, counterparty_id: cp.counterpartyId, currency: cp.currency,
+          obligations: rows.map(row => row.id),
           counterpart: cp.name, period: paramLine, debit, credit, balance,
           rows: rows.map((row) => ({ date: row.dateLabel, basis: row.basis, order: row.order, kind: row.kind, debit: row.debit, credit: row.credit })),
         },
@@ -958,7 +962,7 @@ function FinCounterpartyDrawer({ cp, meta, onClose }) {
     try {
       const result = await financeApi.createDocument({
         kind,
-        payload: { counterpart: cp.name, debit, credit, balance: debit - credit, rows },
+        payload: { counterparty_type: cp.counterpartyType, counterparty_id: cp.counterpartyId, currency: cp.currency, obligations: cp.obligations.map(item => item.id), counterpart: cp.name, debit, credit, balance: debit - credit, rows },
       });
       if (result instanceof Blob) {
         saveFinanceBlob(result, financeDocumentFilename(kind, cp.name));
@@ -976,8 +980,8 @@ function FinCounterpartyDrawer({ cp, meta, onClose }) {
     <Drawer open={!!cp} onClose={onClose} title={cp.name} sub={(cp.type === 'client' ? 'Клиент' : 'Поставщик') + ' · ' + cp.currency} width="min(900px,96vw)"
       footer={<div style={{ display: 'flex', gap: 8, width: '100%', flexWrap: 'wrap' }}>
         <Button variant="secondary" size="sm" icon="download" onClick={() => setReconOpen(true)} style={{ flex: 1 }}>Акт сверки</Button>
-        <Button variant="secondary" size="sm" icon="download" onClick={() => exportDocument('invoice')} style={{ flex: 1 }}>Счёт</Button>
-        <Button variant="secondary" size="sm" icon="download" onClick={() => exportDocument('upd')} style={{ flex: 1 }}>УПД</Button>
+        {cp.type === 'client' && <><Button variant="secondary" size="sm" icon="download" onClick={() => exportDocument('invoice')} style={{ flex: 1 }}>Счёт</Button>
+        <Button variant="secondary" size="sm" icon="download" onClick={() => exportDocument('act')} style={{ flex: 1 }}>Акт</Button></>}
         <Button size="sm" icon="send" onClick={() => exportDocument('accounting_export')} style={{ flex: 1.4 }}>В бухгалтерию</Button>
       </div>}>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 10, marginBottom: 14 }}>

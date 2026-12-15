@@ -133,7 +133,7 @@ export function WorkspaceProvider({ children }) {
     next.chats = resultsOf(raw.chats).map(toUiThread);
     next.chats = next.chats.map((thread) => {
       const order = next.orders.find((item) => sameId(item.id, thread.orderId));
-      return { ...thread, order: order?.no || thread.orderId, client: order?.client || thread.name, responsibleOperator: order?.operator || '' };
+      return { ...thread, order: order?.no || thread.orderId, client: order?.client || thread.name, responsibleOperator: thread.assignee_name || order?.operator || '' };
     });
     next.proposals = resultsOf(raw.proposals).map((item) => toLegacyProposal(item, next.orders));
     next.documents = resultsOf(raw.documents).map((item) => toLegacyDocument(item, next.orders));

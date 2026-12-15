@@ -10,7 +10,7 @@ function toUiCompany(company) {
     addr: company.legal_address || '—', bank: company.bank_name || '—',
     account: company.bank_account_masked || '—', dir: company.director || '—',
     phone: company.phone || '—', email: company.email || '—', contract: company.metrics?.contracts?.join(', ') || '—', requiresESign: Boolean(company.requires_e_sign),
-    orders: company.metrics?.orders ?? 0, turnover: company.metrics?.spent || {}, contacts: company.metrics?.employees ?? 0,
+    orders: company.metrics?.orders ?? 0, turnover: company.metrics?.financial_access === false ? null : company.metrics?.spent || {}, contacts: company.metrics?.employees ?? 0,
   };
 }
 

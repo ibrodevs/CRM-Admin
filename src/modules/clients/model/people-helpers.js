@@ -9,6 +9,7 @@ import { convertMoney, formatMoney, getDefaultCurrency } from '../../../shared/l
  * каждую со своим символом.
  */
 function pUsd(n) {
+  if (n === null || n === undefined) return '—';
   if (n && typeof n === 'object') {
     const entries = Object.entries(n).filter(([, amount]) => Number(amount));
     if (!entries.length) return formatMoney(0);
@@ -26,6 +27,7 @@ function pUsd(n) {
   return formatMoney(n);
 }
 function sumCurrencies(rows, field) {
+  if (rows.length && rows.every(row => row[field] === null)) return null;
   const sums = {};
   for (const row of rows) for (const [currency, amount] of Object.entries(row[field] || {})) sums[currency] = (sums[currency] || 0) + Number(amount);
   return sums;

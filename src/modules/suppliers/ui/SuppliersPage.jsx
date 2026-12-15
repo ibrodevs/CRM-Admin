@@ -1,3 +1,5 @@
+import { useAuth } from '../../../shared/auth/auth-context.jsx';
+import { SupplierWorkspace } from './SupplierWorkspace.jsx';
 import { RegistryTable } from '../../../shared/ui/RegistryTable.jsx';
 import { RegistryWorkspace } from '../../../shared/drafts/RegistryWorkspace.jsx';
 import { Statistics, Statistic } from '../../../shared/ui/Statistics.jsx';
@@ -50,7 +52,7 @@ function useSupplierDocuments(s, ext) {
     const controller = new AbortController();
     documentsApi.all({}, controller.signal).then((payload) => {
       const grouped = SUP_DOC_KINDS.reduce((result, kind) => ({ ...result, [kind]: [] }), {});
-      resultsOf(payload).filter((doc) => String(doc.metadata?.supplier_id || '') === String(s.serverId || s.id)).forEach((doc) => {
+      resultsOf(payload).filter((doc) => String(doc.supplier || doc.metadata?.supplier_id || '') === String(s.serverId || s.id)).forEach((doc) => {
         const kind = doc.metadata?.supplier_document_kind || 'Прочие файлы';
         if (!grouped[kind]) grouped[kind] = [];
         grouped[kind].push({ name: doc.title, documentId: doc.id, kind });
@@ -616,6 +618,7 @@ function SearchPriorityModal({ open, onClose, suppliers = [] }) {
 }
 
 const SUP_TABS = [
+  { key: 'work', label: 'Работа с поставщиком', icon: 'briefcase' },
   { key: 'general', label: 'Общие данные', icon: 'user' },
   { key: 'legal', label: 'Реквизиты', icon: 'bank' },
   { key: 'contacts', label: 'Контакты', icon: 'contacts' },
@@ -721,7 +724,7 @@ function SupplierLegalEditor({ s, ext, onSaveSettings }) {
 }
 
 
-function SupplierTabBody({ s, ext, tab, isAirline, apiStatus, connectionResult, checkConn, setPreviewDoc, toast, onSaveSettings }) {
+function SupplierTabBody({ s, ext, tab, onNavigate, onOpenOrder, isAirline, apiStatus, connectionResult, checkConn, setPreviewDoc, toast, onSaveSettings }) {
   const [, forceDocs] = useState(0);
   const uploadDocument = async (kind, event) => {
     const file = event.target.files?.[0]; if (!file) return;
@@ -734,6 +737,7 @@ function SupplierTabBody({ s, ext, tab, isAirline, apiStatus, connectionResult, 
   };
   return (
     <>
+      {tab === 'work' && <SupplierWorkspace supplierId={s.serverId || s.id} onNavigate={onNavigate} onOpenOrder={onOpenOrder} />}
       {tab === 'general' && (
         <div className="kv">
           {[['Поставщик', s.name], ['Тип поставщика', ext.supType], ['Вид услуг', ext.kinds.join(', ')],
@@ -861,7 +865,9 @@ function SupplierTabBody({ s, ext, tab, isAirline, apiStatus, connectionResult, 
 
 
 
-function SupplierCard({ supplier, onBack, onOpenOrder, onOpenChat }) {
+function SupplierCard({ supplier, onBack, onOpenOrder, onOpenChat, onNavigate }) {
+  const { user: supplierAccessUser } = useAuth();
+  const supplierCan = code => supplierAccessUser?.is_superuser || supplierAccessUser?.permissions?.includes(code);
   const toast = useToast();
   const s = supplier;
   const ext = supExt(s);
@@ -888,7 +894,7 @@ function SupplierCard({ supplier, onBack, onOpenOrder, onOpenChat }) {
   };
   const isAirline = s.orgType === 'Авиакомпания';
   const isApiType = ext.supType !== 'Локальный';
-  const tabs = SUP_TABS.filter((t) => (!t.airlineOnly || isAirline) && (t.key !== 'api' || isApiType));
+  const tabs = SUP_TABS.filter((t) => (!t.airlineOnly || isAirline) && (t.key !== 'api' || isApiType) && (t.key !== 'finance' || supplierCan('finance.view')) && (t.key !== 'markups' || supplierCan('suppliers.manage_markup')) && (!['api-logs', 'api-errors'].includes(t.key) || supplierCan('integrations.manage')));
   const [tab, setTab] = useState('general');
   const [apiStatus, setApiStatus] = useState(null);
   const [connectionResult, setConnectionResult] = useState(null);
@@ -996,7 +1002,7 @@ function SupplierCard({ supplier, onBack, onOpenOrder, onOpenChat }) {
         </div> : <EmptyState icon="contacts" title="Контактные лица не указаны" sub="Добавьте контакт и каналы связи в карточке поставщика" />}
       </>) : (
         <div className="card card-pad">
-          <SupplierTabBody s={s} ext={ext} tab={tab} isAirline={isAirline} apiStatus={apiStatus}
+          <SupplierTabBody s={s} ext={ext} tab={tab} onNavigate={onNavigate} onOpenOrder={onOpenOrder} isAirline={isAirline} apiStatus={apiStatus}
             connectionResult={connectionResult} checkConn={checkConn} setPreviewDoc={setPreviewDoc} toast={toast} onSaveSettings={saveSettings} />
         </div>
       )}
@@ -1493,7 +1499,7 @@ function SupplierAddDrawer({ open, onClose, onCreated }) {
   );
 }
 
-function SuppliersPage({ intent, onConsume, suppliers, addSupplier, onNavigate, onOpenChat }) {
+function SuppliersPage({ intent, onConsume, suppliers, addSupplier, onNavigate, onOpenChat, onOpenOrder }) {
   const toast = useToast();
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -1511,7 +1517,7 @@ function SuppliersPage({ intent, onConsume, suppliers, addSupplier, onNavigate, 
     <div className="fade-in">
       <Topbar title="Карточка поставщика" />
       <div className="content">
-        <SectionInfo section="suppliers" /><SupplierCard supplier={active} onBack={() => setActive(null)} onOpenChat={onOpenChat || (() => onNavigate && onNavigate('chats'))} />
+        <SectionInfo section="suppliers" /><SupplierCard supplier={active} onBack={() => setActive(null)} onNavigate={onNavigate} onOpenOrder={onOpenOrder} onOpenChat={onOpenChat || (() => onNavigate && onNavigate('chats'))} />
 
       </div>
     </div>

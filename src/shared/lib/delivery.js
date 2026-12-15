@@ -66,9 +66,9 @@ export function deliverySummary(responses, { subject = 'Документы' } = 
 // `accounting_export` теперь отдаёт настоящий XLSX, а не ответ-заглушку, —
 // значит и сохранять его надо под своим расширением, а не под .txt.
 const FINANCE_DOCUMENT_FILE = {
-  reconciliation: { label: 'Акт-сверки', ext: 'txt' },
-  invoice: { label: 'Счёт', ext: 'txt' },
-  upd: { label: 'УПД', ext: 'txt' },
+  reconciliation: { label: 'Акт-сверки', ext: 'pdf' },
+  invoice: { label: 'Счёт', ext: 'pdf' },
+  act: { label: 'Акт', ext: 'pdf' },
   accounting_export: { label: 'Выгрузка-в-бухгалтерию', ext: 'xlsx' },
 };
 

@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+const button = (page, name) => page.getByRole('button', { name, exact: true });
+const noOverflow = async page => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+export const internalScenarios = {
+  async internalTrips({ page, nav, fixture, destination }) {
+    await nav('Поездки'); await button(page, 'Создать поездку').click();
+    const drawer = page.getByRole('dialog', { name: 'Новая поездка', exact: true });
+    await drawer.getByLabel('Название поездки', { exact: true }).fill('Командировка в Казань');
+    await drawer.getByRole('button', { name: 'Заказы поездки', exact: true }).click();
+    const picker = page.getByRole('dialog', { name: 'Заказы поездки', exact: true });
+    await picker.getByRole('checkbox', { name: 'Заказ ORD-TEST-001', exact: true }).check();
+    await button(picker, 'Применить').click(); await button(drawer, 'Сохранить поездку').click();
+    await page.getByRole('heading', { name: 'Карточка поездки', exact: true }).waitFor();
+    await page.getByRole('heading', { name: 'Командировка в Казань', exact: true }).waitFor();
+    assert.equal(fixture.trips[0].orders_count, 1);
+    await page.getByRole('button', { name: /^Хронология/ }).click(); await page.getByText('Тестовая поездка ЖД', { exact: true }).waitFor();
+    await page.setViewportSize({ width: 390, height: 844 }); await noOverflow(page);
+    const tabTops = await page.locator('.trip-detail-tabs .tab').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top));
+    assert.ok(Math.max(...tabTops) - Math.min(...tabTops) < 1, 'Trip detail tabs stay on one horizontally scrollable row');
+    await page.screenshot({ path: `${destination}/internal-trip-390.png`, animations: 'disabled' });
+    await button(page, 'История').click(); await page.getByText(/trip.created/).waitFor();
+  },
+  async internalAccounting({ page, nav, fixture, destination }) {
+    await nav('Бухгалтерия'); await button(page, 'Сформировать документ').click(); await button(page, 'Контрагент').click();
+    const picker = page.getByRole('dialog', { name: 'Контрагент для бухгалтерии', exact: true });
+    await picker.getByRole('button', { name: /Тестовая организация.*Компания/ }).click();
+    fixture.accountingPreviewFailure = true; await button(page, 'Проверить операции').click();
+    await page.getByText('Ошибка расчёта документа', { exact: true }).waitFor();
+    fixture.accountingPreviewFailure = false; await button(page, 'Проверить операции').click();
+    await page.getByText('Проезд Москва — Казань', { exact: true }).waitFor();
+    const wait = page.waitForEvent('download'); await button(page, 'Сформировать и скачать PDF').click();
+    const download = await wait; assert.equal(download.suggestedFilename(), 'INVOICE-2026-000001.pdf');
+    assert.equal(fixture.accountingBody.counterparty_type, 'company'); assert.equal(fixture.accountingBody.preview_fingerprint, 'a'.repeat(64));
+    await page.getByText('INVOICE-2026-000001', { exact: true }).waitFor();
+    await page.screenshot({ path: `${destination}/internal-accounting.png`, animations: 'disabled' });
+  },
+  async internalSupplier({ page, nav }) {
+    await nav('Поставщики'); await page.getByText('Тестовый API поставщик', { exact: true }).first().click();
+    await button(page, 'Работа с поставщиком').click(); await page.getByText('Тестовая услуга поставщика', { exact: true }).waitFor();
+    await page.getByRole('heading', { name: 'Взаиморасчёты', exact: true }).waitFor();
+    await button(page, 'Правила, реестр и акт сверки').click(); await page.getByRole('heading', { name: 'Бухгалтерия', exact: true }).waitFor();
+  },
+  async internalComplexServices({ page, nav, fixture, destination }) {
+    await nav('Заказы'); await page.locator('.orders-registry tbody tr').first().locator('td').nth(1).click(); await button(page, 'Комплекс услуг').click();
+    const drawer = page.getByRole('dialog', { name: 'Комплекс услуг', exact: true });
+    await drawer.getByLabel('Название услуги', { exact: true }).fill('Перелёт группы'); await button(drawer, 'Добавить ещё услугу').click();
+    await drawer.getByLabel('Название услуги', { exact: true }).nth(1).fill('Отель подгруппы');
+    fixture.batchFailure = true; await button(drawer, 'Добавить комплекс услуг').click();
+    await page.getByText('Ошибка сохранения комплекса', { exact: true }).waitFor(); fixture.batchFailure = false;
+    await page.setViewportSize({ width: 390, height: 844 }); await noOverflow(page);
+    await page.screenshot({ path: `${destination}/internal-complex-390.png`, animations: 'disabled' });
+    await button(drawer, 'Добавить комплекс услуг').click(); await drawer.waitFor({ state: 'detached' });
+    assert.deepEqual(fixture.batchBody.services.map(row => row.title), ['Перелёт группы', 'Отель подгруппы']); assert.equal(fixture.batchBody.services[0].participants.length, 1);
+  },
+};

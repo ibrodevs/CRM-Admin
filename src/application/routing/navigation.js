@@ -3,6 +3,8 @@
 const NAV_ITEMS = [
   { key: 'dashboard', label: 'Дашборд', icon: 'home' },
   { key: 'orders', label: 'Заказы', icon: 'orders' },
+  { key: 'trips', label: 'Поездки', icon: 'route' },
+  { key: 'accounting', label: 'Бухгалтерия', icon: 'docs' },
   { key: 'tasks', label: 'Задачи', icon: 'clipboard' },
   { key: 'calendar', label: 'Календарь', icon: 'calendar' },
   { key: 'services', label: 'Подбор услуг', icon: 'route' },
