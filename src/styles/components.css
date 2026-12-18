@@ -32,6 +32,7 @@
 .chip-x{margin-left:2px;display:inline-flex;color:inherit;opacity:.7}
 .chip-x:hover{opacity:1}
 .tabs{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.accounting-content > .tabs{margin-bottom:16px}
 .tab{
   display:inline-flex;align-items:center;gap:9px;height:42px;padding:0 17px;border-radius:12px;
   background:#fff;border:1px solid var(--field-line);color:var(--body);font-weight:600;font-size:14.5px;

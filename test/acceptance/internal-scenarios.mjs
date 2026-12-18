@@ -21,7 +21,19 @@ export const internalScenarios = {
     await button(page, 'История').click(); await page.getByText(/trip.created/).waitFor();
   },
   async internalAccounting({ page, nav, fixture, destination }) {
-    await nav('Бухгалтерия'); await button(page, 'Сформировать документ').click(); await button(page, 'Контрагент').click();
+    await nav('Чаты');
+    assert.equal(await page.getByRole('tab', { name: 'Рабочий список', exact: true }).count(), 0, 'Chats do not have a registry work/drafts switch');
+    assert.equal(await page.getByRole('tab', { name: 'Черновики', exact: true }).count(), 0);
+    await nav('Бухгалтерия');
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 1000 });
+      const gap = await page.locator('.content > .tabs').evaluate(tabs => tabs.nextElementSibling.getBoundingClientRect().top - tabs.getBoundingClientRect().bottom);
+      assert.ok(gap >= 15, `Accounting documents are separated from tabs at ${width}px: ${gap}`);
+      await noOverflow(page);
+      await page.screenshot({ path: `${destination}/accounting-spacing-${width}.png`, animations: 'disabled' });
+    }
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await button(page, 'Сформировать документ').click(); await button(page, 'Контрагент').click();
     const picker = page.getByRole('dialog', { name: 'Контрагент для бухгалтерии', exact: true });
     await picker.getByRole('button', { name: /Тестовая организация.*Компания/ }).click();
     fixture.accountingPreviewFailure = true; await button(page, 'Проверить операции').click();
