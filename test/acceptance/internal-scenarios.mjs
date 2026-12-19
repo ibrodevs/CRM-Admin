@@ -50,8 +50,9 @@ export const internalScenarios = {
     await nav('Поставщики'); await page.getByText('Тестовый API поставщик', { exact: true }).first().click();
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 1000 });
-      const navigation = page.locator('.supplier-detail-navigation');
-      assert.ok(await navigation.evaluate(node => node.scrollWidth <= node.clientWidth + 1), 'Supplier navigation must wrap, not scroll');
+      const navigation = page.locator('.supplier-detail-navigation .tabs');
+      assert.ok(await navigation.evaluate(node => node.scrollWidth <= node.clientWidth + 1 && getComputedStyle(node).flexWrap === 'wrap'), 'Supplier tabs themselves must wrap, not scroll');
+      assert.ok(await navigation.evaluate(node => { const r = node.getBoundingClientRect(); return [...node.querySelectorAll('button')].every(button => { const b = button.getBoundingClientRect(); return b.left >= r.left - 1 && b.right <= r.right + 1; }); }), 'Every supplier tab must remain inside its navigation area');
       await noOverflow(page);
     }
     await page.setViewportSize({ width: 1440, height: 1000 });

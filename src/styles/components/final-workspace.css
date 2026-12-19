@@ -104,8 +104,8 @@
 .sidebar.collapsed .nav-badge{display:flex;position:absolute;top:1px;right:0;min-width:18px;height:18px;padding:0 4px;font-size:10px;pointer-events:none}
 .supplier-detail-workspace{padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
 .supplier-detail-workspace>.supplier-detail-header{background:var(--surface-2);padding:16px;margin-bottom:16px!important}
-.supplier-detail-workspace .tabs{overflow-x:auto;flex-wrap:nowrap;gap:6px}
-.supplier-detail-workspace .tab{flex-shrink:0;white-space:nowrap}
+.supplier-detail-workspace .tabs{overflow:visible;flex-wrap:wrap;gap:8px;min-width:0}
+.supplier-detail-workspace .tab{flex:0 1 auto;max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere}
 .supplier-detail-workspace .grid-2{gap:16px}
 .supplier-detail-workspace .kv-row{gap:16px;align-items:start}
 .supplier-detail-workspace .kv-row .v{overflow-wrap:anywhere;min-width:0;text-align:right}
