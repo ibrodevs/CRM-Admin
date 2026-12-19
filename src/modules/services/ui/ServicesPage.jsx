@@ -1935,7 +1935,7 @@ function ServiceFlow({ routeKey, searchIntent, onConsumeSearch }) {
                     ? offers.map((o) => cfg.kind === 'ЖД'
                         ? <RailOfferCard key={o.id} o={o} onSelect={(x) => { setItem(x); setView('card'); }} />
                         : <SvcOfferCard key={o.id} o={o} kind={cfg.kind} onSelect={(x) => { setItem(x); setView('card'); }} />)
-                    : <EmptyState icon={k.icon} title="Нет вариантов по фильтрам" sub="Смягчите условия фильтрации слева" />}
+                    : <EmptyState icon={k.icon} title="Варианты не найдены" sub="Проверьте маршрут и даты. Если фильтры заданы, попробуйте изменить их." />}
               </div>
             </div>
           </div>
@@ -2040,7 +2040,7 @@ function FreeBookingServiceAddFlow({ routeKey, onAdd, currency, paxCount = 1, se
                 ? [0, 1, 2].map((i) => (<div key={i} className="off-card" style={{ marginBottom: 14 }}><div className="off-main"><div className="sk" style={{ height: 44, width: '55%' }} /><div className="sk" style={{ height: 26, width: '85%' }} /></div><div className="off-side"><div className="sk" style={{ height: 56 }} /></div></div>))
                 : offers.length
                   ? offers.map((o) => <SvcOfferCard key={o.id} o={o} kind={cfg.kind} selectLabel={selectionMode === 'proposal' ? 'Добавить в КП' : 'В подборку'} onSelect={(x) => onAdd(x, cfg.kind)} />)
-                  : <EmptyState icon={SERVICE_KIND[cfg.kind].icon} title="Нет вариантов по фильтрам" sub="Смягчите условия фильтрации слева" />}
+                  : <EmptyState icon={SERVICE_KIND[cfg.kind].icon} title="Варианты не найдены" sub="Проверьте маршрут и даты. Если фильтры заданы, попробуйте изменить их." />}
             </div>
           </div>
         </>
@@ -2236,7 +2236,7 @@ function ServiceAddFlow({ routeKey, onAdd, currency, paxCount = 1 }) {
                 ? [0, 1, 2].map((i) => (<div key={i} className="off-card" style={{ marginBottom: 14 }}><div className="off-main"><div className="sk" style={{ height: 44, width: '55%' }} /><div className="sk" style={{ height: 26, width: '85%' }} /></div><div className="off-side"><div className="sk" style={{ height: 56 }} /></div></div>))
                 : offers.length
                   ? offers.map((o) => <SvcOfferCard key={o.id} o={o} kind={cfg.kind} onSelect={(x) => onAdd(x, cfg.kind)} />)
-                  : <EmptyState icon={SERVICE_KIND[cfg.kind].icon} title="Нет вариантов по фильтрам" sub="Смягчите условия фильтрации слева" />}
+                  : <EmptyState icon={SERVICE_KIND[cfg.kind].icon} title="Варианты не найдены" sub="Проверьте маршрут и даты. Если фильтры заданы, попробуйте изменить их." />}
             </div>
           </div>
         </>
@@ -2850,7 +2850,7 @@ function FreeBookingRailFlow({ currency, onAdd, selectionMode = 'booking' }) {
         <FreeBookingRailFilters flt={flt} setFlt={setFlt} bounds={bounds} offers={offersAll} />
         <div style={{ minWidth: 0 }}>
           {offers.length ? offers.map((o) => <FreeBookingRailOfferCard key={o.id} o={o} onSelect={setSeatOffer} />)
-            : <EmptyState icon="train" title="Нет поездов по фильтрам" sub="Смягчите условия фильтрации слева" />}
+            : <EmptyState icon="train" title="Поезда не найдены" sub="Проверьте станции, дату и доступность поставщика." />}
         </div>
       </div>
 
@@ -2966,7 +2966,7 @@ function RailAddFlow({ participants = [], groups, onAdd }) {
         <RailFilters flt={flt} setFlt={setFlt} bounds={bounds} offers={offersAll} />
         <div style={{ minWidth: 0 }}>
           {offers.length ? offers.map((o) => <RailOfferCard key={o.id} o={o} onSelect={setSeatOffer} />)
-            : <EmptyState icon="train" title="Нет поездов по фильтрам" sub="Смягчите условия фильтрации слева" />}
+            : <EmptyState icon="train" title="Поезда не найдены" sub="Проверьте станции, дату и доступность поставщика." />}
         </div>
       </div>
 
@@ -3176,7 +3176,7 @@ const SERVICES_HUB = [
   { key: 'buses', icon: 'bus', title: 'Автобусы', desc: 'Автобусные и маршрутные перевозки.' },
   { key: 'aero', img: 'assets/Express-blue-logo.png', title: 'Аэроэкспресс', desc: 'Билеты и абонементы Аэроэкспресс, аэропорт ⇄ город.' },
   { key: 'lounge', icon: 'lounge', title: 'Бизнес-залы', desc: 'VIP-залы ожидания в аэропортах, доступ по гостям.' },
-  { key: 'tours', icon: 'users', title: 'Туры и группы', desc: 'Групповые поездки и туристические пакеты.' },
+  { key: 'tours', icon: 'users', title: 'Туры и группы · вручную', desc: 'Ручное добавление услуги. Автоматический поиск туров не подключён.' },
 ];
 
 const FLIGHTS_HUB_FIELDS = [

@@ -22,7 +22,7 @@ test('four adults receive distinct real individual quotes and CRM assignments wi
  const hookModule=new Module(import.meta.filename);
  hookModule.require=n=>n==='react'?{useState,useRef,useEffect}:n.includes('../api.js')?{servicesApi:bindings.servicesApi}:n.includes('flight-fare-loader')?{createFlightFareLoader}:require(n);
  hookModule._compile(babel.transformSync(readFileSync(new URL('../src/modules/services/flights/useFlightFareData.jsx',import.meta.url),'utf8'),{filename:'useFlightFareData.jsx',presets:['next/babel'],configFile:false,babelrc:false,envName:'test'}).code,import.meta.filename);
- bindings.useFlightFareData=hookModule.exports.useFlightFareData;
+ bindings.useFlightFareData=(...args)=>{const result=hookModule.exports.useFlightFareData(...args);return {...result,records:{'offer-0':{status:'loaded',offer:raw[0]},...result.records}};};
  const source=readFileSync(new URL('../src/modules/services/flights/PassengerFaresPanel.jsx',import.meta.url),'utf8'),ast=babel.parseSync(source,{filename:'PassengerFaresPanel.jsx',presets:['next/babel'],configFile:false,babelrc:false}),fn=ast.program.body.find(n=>n.type==='ExportNamedDeclaration'&&n.declaration?.id?.name==='PassengerFaresPanel').declaration;
  const m=new Module(import.meta.filename);m.require=n=>n==='bindings'?bindings:require(n);m._compile(babel.transformSync(`import {${Object.keys(bindings)}} from 'bindings';${source.slice(fn.start,fn.end)};export {PassengerFaresPanel};`,{filename:'Panel.jsx',presets:['next/babel'],configFile:false,babelrc:false,envName:'test'}).code,import.meta.filename);
  const params={trip:'ow',from:'SVO',to:'LED',depDate:new Date('2026-12-01T00:00:00'),pax:{adt:4,chd:0,infNoSeat:0,infSeat:0},cabin:'Эконом'};

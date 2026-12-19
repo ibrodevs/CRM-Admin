@@ -1998,7 +1998,7 @@ function AddServicePanel({ kind, setKind, aviaParams, setAviaParams, paxCount, p
       {kind === 'Авиа' && <AviaSearchPanel params={aviaParams} setParams={setAviaParams} paxCount={paxCount}
         participants={participants || []} isGroup={isGroup} onAdd={onAddAvia} onAddPerPax={onAddAviaPerPax} />}
 
-      {kind === 'Гостиница' && <HotelPicker orderId={orderId} currency={aviaParams?.currency} participants={participants} group={isGroup} onApply={(offer) => onAddOther(offer, 'Гостиница')} onCancel={() => {}} />}
+      {kind === 'Гостиница' && <HotelPicker orderId={orderId} initialSearch={{ guests: participants.length, destination: aviaParams?.to?.city || aviaParams?.to?.label || aviaParams?.to, start: orderDateOnly(aviaParams?.depDate), end: orderDateOnly(aviaParams?.retDate) }} currency={aviaParams?.currency} participants={participants} group={isGroup} onApply={(offer) => onAddOther(offer, 'Гостиница')} onCancel={() => {}} />}
       {kind === 'ЖД' && <ServiceAddFlow routeKey="rail" currency={aviaParams?.currency} paxCount={participants?.length} onAdd={onAddOther} />}
       {kind === 'Аэроэкспресс' && <AeroAddFlow onAdd={onAddOther} />}
       {kind !== 'Авиа' && kind !== 'Гостиница' && kind !== 'ЖД' && kind !== 'Аэроэкспресс' && cat.routeKey && <ServiceAddFlow currency={aviaParams?.currency} paxCount={participants?.length} routeKey={cat.routeKey} onAdd={onAddOther} />}
@@ -2992,9 +2992,11 @@ function OrderCard({ order, company, clients = [], onBack, initTab, initSvc, ini
     const amount = Number(offer.cost || 0) + Number(offer.fee || 0);
     try {
       const participantIds = offer.participantIds || await resolveHotelParticipants(orderId, offer, ordersApi) || participants.map((p) => p.serverId || p.id).filter(Boolean);
+      const manualSupplier = offer.supplierId || (workspace?.suppliers || []).find(row => [row.name, row.id, row.serverId].includes(offer.supplier))?.serverId || (workspace?.suppliers || []).find(row => [row.name, row.id].includes(offer.supplier))?.id;
+      if (!offer._backendOfferId && offer.supplier && offer.supplier !== '—' && !manualSupplier) throw new Error('Выберите существующего поставщика из справочника или сначала добавьте его в разделе «Поставщики»');
       const body = offer._backendOfferId
         ? { offer_id: offer._backendOfferId, participants: participantIds }
-        : { kind: kindCode, title: offer.title || kind, ...(offer.supplierId ? { supplier: offer.supplierId } : {}), currency: resolveCurrency(offer.currency, cardOrder.base_currency, cardOrder.currency), supplier_cost: Number(offer.cost || 0), agency_fee: Number(offer.fee || 0), client_total: amount, participants: participantIds };
+        : { kind: kindCode, title: offer.title || kind, ...(manualSupplier ? { supplier: manualSupplier } : {}), ...(offer.starts_at ? { starts_at: offer.starts_at } : {}), currency: resolveCurrency(offer.currency, cardOrder.base_currency, cardOrder.currency), supplier_cost: Number(offer.cost || 0), agency_fee: Number(offer.fee || 0), client_total: amount, participants: participantIds };
       Object.assign(body, hotelBookingOptions(offer, participantIds));
       const created = await servicesApi.addToOrder(orderId, body);
       await refreshOrderSnapshot();

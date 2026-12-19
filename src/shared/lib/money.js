@@ -43,7 +43,7 @@ export function currencySymbol(currency) {
 
 /** Сумма с символом валюты: 1 720 ₽. */
 export function formatMoney(amount, currency) {
-  return Math.round(Number(amount) || 0).toLocaleString('ru-RU') + ' ' + currencySymbol(currency);
+  return (Number(amount) || 0).toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + ' ' + currencySymbol(currency);
 }
 
 // Историческое имя формата: сохранено, чтобы не переписывать все вызовы разом.

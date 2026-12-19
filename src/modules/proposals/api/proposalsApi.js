@@ -5,7 +5,7 @@ import { list, get, create, patch, remove } from '../../../shared/api/operations
 
 export const proposalsApi = {
   list: proposalListApi.proposals,
-  create: (body) => create('proposals/', body),
+  create: async (body) => { const result = await create('proposals/', body); if (typeof window !== 'undefined') window.dispatchEvent(new Event('proposals-changed')); return result; },
   detail: (id, signal) => get(`proposals/${id}/`, signal),
   replaceDraft: (id, body) => apiRequest(apiPath(`proposals/${id}/draft/`), { method: 'PUT', body }),
   versions: (id, signal) => get(`proposals/${id}/versions/`, signal),

@@ -175,6 +175,13 @@ export function WorkspaceProvider({ children }) {
     reload(controller.signal);
     return () => controller.abort();
   }, [status, locked, reload]);
+  useEffect(() => {
+    const controller = new AbortController();
+    const refresh = () => { if (status === 'authenticated') reload(controller.signal); };
+    window.addEventListener('proposals-changed', refresh);
+    return () => { controller.abort(); window.removeEventListener('proposals-changed', refresh); };
+  }, [status, reload]);
+
 
   // UI-only updates remain available for temporary presentation state. Business
   // mutations must use the backend-first methods below.

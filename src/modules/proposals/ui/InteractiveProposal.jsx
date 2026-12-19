@@ -33,7 +33,7 @@ function newOption(kind = 'avia') {
   return { id: uid('o'), kind, title: '', description: '', price: '', availability: 'unknown', requires: [], excludes: [] };
 }
 
-export function InteractiveProposal({ proposalId, onClose, onChanged, orders = [], OrderPicker, ServicePicker }) {
+export function InteractiveProposal({ proposalId, onClose, onChanged, orders = [], OrderPicker, ServicePicker, initialPreview = false }) {
   const [backup, setBackup] = useDraftState(`proposal-workspace/${proposalId}`, 'form', null);
   const backupControl = useDraftControls(`proposal-workspace/${proposalId}`);
   const backupRef = useRef(backup);
@@ -41,7 +41,7 @@ export function InteractiveProposal({ proposalId, onClose, onChanged, orders = [
   const [workspace, setWorkspace] = useState(null);
   const [draft, setDraft] = useState(null);
   const [tab, setTab] = useState('builder');
-  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(initialPreview);
   const [autoSearchOpen, setAutoSearchOpen] = useState(false);
   const [searchMode,setSearchMode] = useState('manual');
   const [removeKind,setRemoveKind] = useState(null);

@@ -100,7 +100,8 @@ function guessPaxSex(name) {
   return 'M';
 }
 function fmtPaxSex(sex, style) {
-  const s = sex || 'M';
+  if (!sex) return '';
+  const s = sex;
   switch (style) {
     case 'MF': return s === 'F' ? 'F' : 'M';
     case 'WORD': return s === 'F' ? 'FEMALE' : 'MALE';
@@ -238,6 +239,7 @@ function validatePaxRow(p, tpl, requiredDoc) {
   if (need.has('nationality') && !p._nat) issues.push('Не заполнено гражданство');
   if (requiredDoc && !p._useDoc) issues.push('Нет требуемого документа: ' + requiredDoc);
   if (need.has('docType') && !(p._useDoc && p._useDoc.type)) issues.push('Не указан тип документа');
+  if (need.has('docNo') && !(p._useDoc && String(p._useDoc.no || '').trim())) issues.push('Не указан номер документа');
   if (need.has('docExpiry') && !(p._useDoc && p._useDoc.expiry)) issues.push('Отсутствует срок действия документа');
   const exp = paxParseDate(p._useDoc && p._useDoc.expiry);
   if (exp) { const dt = new Date(+exp.y, +exp.m - 1, +exp.d); if (dt < PAX_TODAY) issues.push('Документ просрочен'); }
@@ -411,7 +413,7 @@ function PaxUnifyPanel({ list, orderNo, autoBind, onClose, onApplyRoster }) {
 
   const tpl = allTpls.find((t) => t.id === tplId) || allTpls[0];
   const route = PAX_ROUTE_OPTS.find((r) => r.key === routeKey);
-  const requiredDoc = tpl.requiredDoc || route.doc;
+  const requiredDoc = route.doc || tpl.requiredDoc;
 
   let pax = preparePax(list, requiredDoc);
   if (tpl.sort === 'surname') pax = [...pax].sort((a, b) => paxNameParts(a.name).surname.localeCompare(paxNameParts(b.name).surname, 'ru'));
@@ -547,7 +549,7 @@ function PaxUnifyPanel({ list, orderNo, autoBind, onClose, onApplyRoster }) {
                 {issues.map((iss, j) => <Pill key={j} tone="amber">{iss}</Pill>)}
               </div>
             ))}
-            <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>После исправления в карточках пассажиров список пересоберётся автоматически. Выгрузка Excel доступна всегда, остальные форматы — после устранения ошибок в бою.</div>
+            <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>После исправления в карточках пассажиров список пересоберётся автоматически. Выгрузка Excel доступна всегда, остальные форматы — после исправления ошибок.</div>
           </div>
         )}
       </div>

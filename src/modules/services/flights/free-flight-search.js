@@ -24,6 +24,7 @@ export function validateFreeFlightSearch(params, today = new Date()) {
   if (params.trip === 'rt' && freeFlightDate(params.retDate) < freeFlightDate(params.depDate)) return 'Дата возвращения должна быть не раньше вылета';
   if (params.trip === 'mc' && segments.some((s, i) => i > 0 && freeFlightDate(s.date) < freeFlightDate(segments[i - 1].date))) return 'Даты перелётов должны идти по порядку';
   if (!(params.pax?.adt >= 1)) return 'Укажите хотя бы одного взрослого пассажира';
+  if (params.pax.infNoSeat > params.pax.adt) return 'На каждого младенца без места нужен отдельный взрослый сопровождающий. Добавьте взрослого или выберите младенцу место';
   return null;
 }
 export function freeFlightCriteria(params) {

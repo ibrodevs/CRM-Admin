@@ -21,11 +21,11 @@ export function PassengerFaresPanel({ offer, params, onClose, onAdd, selectionMo
   const [rosterOpen,setRosterOpen]=useState(false),[targets,setTargets]=useState([]);
   const [personSlot,setPersonSlot]=useState(null),[fareSlot,setFareSlot]=useState(null),[fareClass,setFareClass]=useState(null);
   const [inspected,setInspected]=useState(null),[rules,setRules]=useState(null),[rulesBusy,setRulesBusy]=useState(false),[rulesError,setRulesError]=useState('');
+  const individual = {...params,pax:{adt:1,chd:0,infNoSeat:0,infSeat:0,special:{},subsidized:{}}};
   const fareData=useFlightFareData(raw=>{const item={...liveFlightOffer(raw,individual),backendOffer:raw};setOffers(current=>current.map(old=>old.id===item.id?item:old));});
   const offers=storedOffers.map(item=>{const raw=fareData.records[item.id]?.offer;return raw?{...liveFlightOffer(raw,individual),backendOffer:raw}:item;});
   const version=useRef(0);
   const rulesVersion=useRef(0);
-  const individual = {...params,pax:{adt:1,chd:0,infNoSeat:0,infSeat:0,special:{},subsidized:{}}};
   const load = async()=>{
     const request=++version.current;setLoading(true);setError('');
     try { const raw=await searchFreeFlightOffers(individual,servicesApi,undefined,{shouldContinue:()=>version.current===request});

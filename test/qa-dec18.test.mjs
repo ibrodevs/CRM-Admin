@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {formatMoney} from '../src/shared/lib/money.js';
+import {validateFreeFlightSearch} from '../src/modules/services/flights/free-flight-search.js';
+const source=readFileSync(new URL('../src/modules/clients/ui/PassengerTools.jsx',import.meta.url),'utf8');
+const extract=name=>source.slice(source.indexOf(`function ${name}(`),source.indexOf('\n}',source.indexOf(`function ${name}(`))+2);
+const sex=Function(`${extract('fmtPaxSex')};return fmtPaxSex;`)();
+const validate=Function('paxParseDate','PAX_TODAY',`${extract('validatePaxRow')};return validatePaxRow;`)(()=>null,new Date());
+test('empty sex stays empty in every passenger export style',()=>{for(const style of ['RU','MF','WORD']){assert.equal(sex('',style),'');assert.ok(sex('F',style));}});
+test('required document number is rejected for both document-specific and corporate lists',()=>{for(const doc of [null,'Загранпаспорт'])assert.ok(validate({_useDoc:{type:'Загранпаспорт',no:''}}, {columns:[{key:'docNo',req:true}]},doc).some(x=>x.includes('номер')));});
+test('fare prices retain kopecks',()=>assert.match(formatMoney(632.81,'RUB'),/632,81/));
+test('one adult cannot search for two infants without seats',()=>assert.match(validateFreeFlightSearch({from:'SVO',to:'LED',depDate:'2027-01-28',trip:'ow',pax:{adt:1,infNoSeat:2}},new Date(2026,11,18)),/сопровождающий/));

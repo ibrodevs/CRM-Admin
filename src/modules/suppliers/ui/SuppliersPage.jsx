@@ -955,7 +955,7 @@ function SupplierCard({ supplier, onBack, onOpenOrder, onOpenChat, onNavigate })
       </div>
 
 
-      <div style={{ marginBottom: 18 }}>
+      <div className="supplier-detail-navigation" style={{ marginBottom: 18 }}>
         <Tabs tabs={tabs.map((t) => ({ key: t.key, label: t.key === 'general' ? 'Обзор' : t.label }))} value={tab} onChange={setTab} />
       </div>
 

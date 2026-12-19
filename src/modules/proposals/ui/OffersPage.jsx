@@ -537,7 +537,7 @@ function KPModule({ order, services, participants, onApprove }) {
     persistProposal(items, 'Вариант A');
   };
   const openEdit = (p) => { setActiveId(p.id); setActiveVar(p.docType === 'train' ? null : p.variants[0].id); setView('edit'); };
-  const openPreview = (p) => { setActiveId(p.id); setView('edit'); };
+  const openPreview = (p) => { setActiveId(p.id); setView('preview-workspace'); };
 
 
   const createFromTemplate = (tpl) => {
@@ -790,8 +790,8 @@ function KPModule({ order, services, participants, onApprove }) {
   const setAccField = (f, val) => patch(active.id, (p) => ({ ...p, accommodation: { ...p.accommodation, [f]: val } }));
 
 
-  if (view === 'edit' && active) {
-    return <InteractiveProposal ServicePicker={KpServicePicker} OrderPicker={OrderPickerDrawer} proposalId={active.serverId} orders={[order]} onClose={() => setView('list')} />;
+  if (['edit', 'preview-workspace'].includes(view) && active) {
+    return <InteractiveProposal ServicePicker={KpServicePicker} OrderPicker={OrderPickerDrawer} proposalId={active.serverId} initialPreview={view === 'preview-workspace'} orders={[order]} onClose={() => setView('list')} />;
   }
   if (view === 'legacy-edit' && active) {
     const isTrain = active.docType === 'train';

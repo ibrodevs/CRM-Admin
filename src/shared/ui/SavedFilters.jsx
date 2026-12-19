@@ -43,7 +43,7 @@ export function SavedFilters({ namespace, value, onApply }) {
     : create(path, { namespace, name: name.trim(), filters: value, scope, ...(scope === 'department' ? { department: Number(department) } : {}) }));
   const labels = { personal: 'Личный', department: 'Для отдела', tenant: 'Для организации' };
   return <>
-    <div className="saved-filters-bar"><Button variant="ghost" icon="filter" iconRight="chevRight" onClick={() => setOpen(true)}>Сохранённые фильтры</Button></div>
+    <div className="saved-filters-bar"><Button variant="secondary" className="saved-filters-trigger" icon="filter" iconRight="chevDown" onClick={() => setOpen(true)}>Сохранённые фильтры</Button></div>
     {open && <Drawer open title="Сохранённые фильтры" onClose={busy ? () => {} : () => setOpen(false)} footer={<Button onClick={save} disabled={!ready || busy || !name.trim() || (existing && !existing.can_manage) || (scope === 'department' && !department)}>Сохранить текущий фильтр</Button>}>
       <p className="hint">Сохраните текущие условия поиска под названием, затем нажмите на набор в списке, чтобы применить его к этому реестру. Личный набор доступен только вам, общий — выбранному отделу или организации.</p>
       {error && <div role="alert" className="card card-pad">{error}<Button variant="secondary" disabled={busy} onClick={() => setReload(x => x + 1)}>Обновить список</Button></div>}
