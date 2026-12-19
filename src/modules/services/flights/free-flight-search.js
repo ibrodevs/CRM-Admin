@@ -1,3 +1,4 @@
+import { flightIdentity } from '../search/offer-groups.js';
 import { dateWithinBounds } from '../../../shared/ui/date-range.js';
 import { flightLocationCode } from './airport-options.js';
 import { resolveCurrency } from '../../../shared/lib/money.js';
@@ -111,7 +112,7 @@ export function freeFlightFareOptions(selected, offers) {
   const provider = (offer) => offer.provider ?? offer.backendOffer?.provider ?? offer.provider_adapter;
   if (!selected.itinerary?.segments?.length) return [selected];
   const signature = route(selected);
-  const matching = offers.filter((offer) => route(offer) === signature && provider(offer) === provider(selected) && offer.currency === selected.currency);
+  const matching = offers.filter((offer) => route(offer) === signature && provider(offer) === provider(selected) && flightIdentity(offer) === flightIdentity(selected) && offer.currency === selected.currency);
   return [...new Map([selected, ...matching].map((offer) => [offer.id, offer])).values()];
 }
 export function freeFlightLocalPassengers(pax) {

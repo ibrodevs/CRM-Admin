@@ -1,3 +1,4 @@
+import { searchFailure } from '../search/search-failure.js';
 import { resultsOf } from '../../../shared/api/client.js';
 
 export function hotelSearchFailure(status) {
@@ -5,7 +6,7 @@ export function hotelSearchFailure(status) {
   if (codes.includes('TEST_HOTEL_REQUIRED')) return 'В тестовом режиме доступны только тестовые отели. Выберите Hilton Cologne или другой тестовый отель из подсказок.';
   if (codes.some(code => ['LOCATION_REQUIRED', 'SEARCH_CRITERIA_INVALID'].includes(code))) return 'Локация не найдена у поставщика. Выберите отель из подсказок или укажите его точное название.';
   if (codes.includes('TIMEOUT')) return 'Поставщик не успел вернуть результат. Повторите поиск позднее.';
-  return 'Поставщики не вернули варианты гостиниц. Проверьте параметры поиска.';
+  return searchFailure(status);
 }
 
 const pause = (signal, ms) => new Promise(resolve => {

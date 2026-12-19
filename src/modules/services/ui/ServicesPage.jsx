@@ -1,3 +1,4 @@
+import { searchFailure } from '../search/search-failure.js';
 import { RegistryTable } from '../../../shared/ui/RegistryTable.jsx';
 import { offerDates, offerDurationMinutes, compareOfferDuration } from '../search/offer-duration.js';
 import { RegistryWorkspace } from '../../../shared/drafts/RegistryWorkspace.jsx';
@@ -1726,7 +1727,7 @@ async function waitForBackendOffers(searchId) {
   for (let attempt = 0; attempt < 30; attempt += 1) {
     const session = await servicesApi.searchStatus(searchId);
     if (['completed', 'partial', 'failed', 'cancelled'].includes(session.status)) {
-      if (session.status === 'failed') throw new Error('Поставщики не вернули варианты');
+      if (session.status === 'failed') throw new Error(searchFailure(session));
       return resultsOf(await servicesApi.offers(searchId));
     }
     await new Promise((resolve) => setTimeout(resolve, 500));

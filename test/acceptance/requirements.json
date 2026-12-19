@@ -8,7 +8,8 @@
     ],
     "contracts": [
       "flight-fare-selector.test.mjs",
-      "passenger-fares-panel.test.mjs"
+      "passenger-fares-panel.test.mjs",
+      "qa-report-followup.test.mjs"
     ]
   },
   {
@@ -365,7 +366,8 @@
     ],
     "contracts": [
       "order-workspace.test.mjs",
-      "orders-workspace-views.test.mjs"
+      "orders-workspace-views.test.mjs",
+      "qa-dec18.test.mjs"
     ]
   }
 ]

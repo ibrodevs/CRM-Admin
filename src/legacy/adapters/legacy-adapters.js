@@ -242,6 +242,8 @@ export function toLegacyOrderService(item) {
     ...item,
     serverId: item.id,
     orderId: item.order,
+    supplier: item.supplier_name || item.supplier || '—',
+    supplierId: item.supplier,
     id: item.id,
     kind: serviceKind[item.kind] || item.kind,
     status: serviceStatus[item.status] || item.status,

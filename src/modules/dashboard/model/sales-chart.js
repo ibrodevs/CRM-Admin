@@ -1,4 +1,4 @@
-import { addDays, shortDayLabel } from './dashboard-metrics.js';
+import { addDays, shortDayLabel, isoDayKey } from './dashboard-metrics.js';
 
 export const SALES_PERIODS = [{ key: 'month', label: 'Этот месяц' }, { key: '7', label: '7 дней' }, { key: '14', label: '14 дней' }, { key: '30', label: '30 дней' }];
 export function chartDate(value) {
@@ -19,12 +19,12 @@ export function rangeDays({ start, end }) {
   // Calendar arithmetic: a daylight saving transition must not remove a day.
   return Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / 86400000) + 1;
 }
-export function salesPeriodRange(period = '7', now = new Date()) {
-  const end = chartDate(now);
+export function salesPeriodRange(period = '7', now = new Date(), timeZone) {
+  const end = chartDate(timeZone ? isoDayKey(now, timeZone) : now);
   const start = period === 'month' ? new Date(end.getFullYear(), end.getMonth(), 1) : addDays(end, 1 - Number(period));
   return { start: chartDayKey(start), end: chartDayKey(end) };
 }
-export function salesRangeSeries(rows, range, value = (row) => row.value) {
+export function salesRangeSeries(rows, range, value = (row) => row.value, timeZone) {
   const length = rangeDays(range);
   if (!length) return [];
   const start = chartDate(range.start);
@@ -33,7 +33,7 @@ export function salesRangeSeries(rows, range, value = (row) => row.value) {
     return [key, { key, label: shortDayLabel(key), value: 0, count: 0 }];
   }));
   for (const row of rows) {
-    const bucket = buckets.get(chartDayKey(row.created_at));
+    const bucket = buckets.get(timeZone ? isoDayKey(row.created_at, timeZone) : chartDayKey(row.created_at));
     const amount = Number(value(row));
     if (bucket && Number.isFinite(amount)) { bucket.value += amount; bucket.count++; }
   }
@@ -57,9 +57,9 @@ export function zoomSalesRange(range, direction, anchorRatio = 0.5, now = new Da
   return { start: chartDayKey(start), end: chartDayKey(end) };
 }
 
-export function salesDayStatistics(rows, day, getValue = (row) => row.value) {
+export function salesDayStatistics(rows, day, getValue = (row) => row.value, timeZone) {
   const key = chartDayKey(day);
-  const sales = key ? rows.filter((row) => chartDayKey(row.created_at) === key && Number.isFinite(Number(getValue(row)))) : [];
+  const sales = key ? rows.filter((row) => (timeZone ? isoDayKey(row.created_at, timeZone) : chartDayKey(row.created_at)) === key && Number.isFinite(Number(getValue(row)))) : [];
   const total = sales.reduce((sum, row) => sum + Number(getValue(row)), 0);
   const orderIds = [...new Set(sales.map((row) => row.orderId || row.order).filter(Boolean).map(String))];
   return { key, sales, total, count: sales.length, orderIds, average: sales.length ? total / sales.length : 0 };

@@ -1,3 +1,5 @@
+import { groupOffers, flightIdentity } from '../../services/index.js';
+import { auditActionLabel } from '../../../shared/lib/audit-labels.js';
 import { ComplexServicesDrawer } from './ComplexServicesDrawer.jsx';
 import { useAuth } from '../../../shared/auth/auth-context.jsx';
 import { Breadcrumbs } from '../../../shared/ui/Breadcrumbs.jsx';
@@ -1944,7 +1946,7 @@ function AviaSearchPanel({ params, setParams, participants = [], onAdd }) {
         {['Эконом', 'Бизнес', 'Первый'].map((value) => <option key={value}>{value}</option>)}
       </Select></Field>
     </div>
-    <Button disabled={loading} icon="search" onClick={runSearch}>{loading ? 'Поиск…' : `Найти для ${participants.length} пассажиров`}</Button>
+    <Button disabled={loading} icon="search" onClick={runSearch}>{loading ? 'Поиск…' : `Найти для ${participants.length} ${plural(participants.length, ['пассажира', 'пассажиров', 'пассажиров'])}`}</Button>
     <div style={{ marginTop: 20 }}>
       {offers.map((offer) => <div className="card card-pad" key={offer.id} style={{ marginBottom: 12 }}>
         <div className="kv-row"><span className="k">{offer.supplier}</span><b>{ocMoney(offer.fare + offer.fee, offer.currency)}</b></div>
@@ -1998,7 +2000,7 @@ function AddServicePanel({ kind, setKind, aviaParams, setAviaParams, paxCount, p
       {kind === 'Авиа' && <AviaSearchPanel params={aviaParams} setParams={setAviaParams} paxCount={paxCount}
         participants={participants || []} isGroup={isGroup} onAdd={onAddAvia} onAddPerPax={onAddAviaPerPax} />}
 
-      {kind === 'Гостиница' && <HotelPicker orderId={orderId} initialSearch={{ guests: participants.length, destination: aviaParams?.to?.city || aviaParams?.to?.label || aviaParams?.to, start: orderDateOnly(aviaParams?.depDate), end: orderDateOnly(aviaParams?.retDate) }} currency={aviaParams?.currency} participants={participants} group={isGroup} onApply={(offer) => onAddOther(offer, 'Гостиница')} onCancel={() => {}} />}
+      {kind === 'Гостиница' && <HotelPicker orderId={orderId} initialSearch={{ guests: participants.length, destination: aviaParams?.hotelDestination || AIRPORTS.find(airport => airport.code === aviaParams?.to)?.city || aviaParams?.to?.city || aviaParams?.to?.label || aviaParams?.to, start: orderDateOnly(aviaParams?.depDate), end: orderDateOnly(aviaParams?.retDate) }} currency={aviaParams?.currency} participants={participants} group={isGroup} onApply={(offer) => onAddOther(offer, 'Гостиница')} onCancel={() => {}} />}
       {kind === 'ЖД' && <ServiceAddFlow routeKey="rail" currency={aviaParams?.currency} paxCount={participants?.length} onAdd={onAddOther} />}
       {kind === 'Аэроэкспресс' && <AeroAddFlow onAdd={onAddOther} />}
       {kind !== 'Авиа' && kind !== 'Гостиница' && kind !== 'ЖД' && kind !== 'Аэроэкспресс' && cat.routeKey && <ServiceAddFlow currency={aviaParams?.currency} paxCount={participants?.length} routeKey={cat.routeKey} onAdd={onAddOther} />}
@@ -2156,7 +2158,9 @@ function FreeBookingFlightPanel({ params, setParams, onAdd, selectionMode = 'boo
   };
   const aviaBounds = aviaPriceBounds(liveOffers);
   const pool = liveOffers.filter((offer) => matchesFlightFilters(offer, flt, p)).sort((a, b) => a.fare + a.fee - b.fare - b.fee);
-  const listRows = pool.map((o) => ({ id: o.id, airline: o.airline, leg: o.out, flightNo: o.out.flightNo, supplier: o.supplier, price: o.fare + o.fee, currency: o.currency, roundtrip: (o.itinerary?.segments?.length || 0) > 1 && o.itinerary.segments.at(-1).destination === o.itinerary.segments[0].origin, view: () => setSelected(o) }));
+  const groupedFlights = groupOffers(pool, flightIdentity);
+  const groupedPool = groupedFlights.map(group => group.primary);
+  const listRows = groupedPool.map((o) => ({ id: o.id, airline: o.airline, leg: o.out, flightNo: o.out.flightNo, supplier: o.supplier, price: o.fare + o.fee, currency: o.currency, roundtrip: (o.itinerary?.segments?.length || 0) > 1 && o.itinerary.segments.at(-1).destination === o.itinerary.segments[0].origin, view: () => setSelected(o) }));
   return <div>
       {(p.trip === 'mc' ? segs.some((segment) => !segment.date) : !p.depDate || (p.trip === 'rt' && !p.retDate)) && <InfoNotice icon="calendar" role="status" dismissible>{p.trip === 'mc' ? 'Выберите дату вылета для каждого сегмента маршрута.' : p.trip === 'rt' ? 'Выберите даты вылета и возвращения.' : 'Выберите дату вылета.'}</InfoNotice>}
       <div className="trip-toggle" style={{ marginBottom: 14 }}>
@@ -2223,7 +2227,7 @@ function FreeBookingFlightPanel({ params, setParams, onAdd, selectionMode = 'boo
       </InfoNotice>}
       <div className="free-booking-results-toolbar" style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '0 0 14px' }}>
         <div style={{ flex: 1 }} />
-        <span style={{ color: 'var(--muted)', fontSize: 13 }}>{loading ? `Найдено ${pool.length} · поиск продолжается…` : `Найдено ${pool.length}`}</span>
+        <span style={{ color: 'var(--muted)', fontSize: 13 }}>{loading ? `Рейсов: ${groupedPool.length} · предложений: ${pool.length} · поиск продолжается…` : `Рейсов: ${groupedPool.length} · предложений: ${pool.length}`}</span>
         {reusedSearch && !loading && <span style={{ color: 'var(--muted)', fontSize: 12 }}>Недавний поиск</span>}
         {searched && !loading && <Button variant="secondary" size="sm" onClick={() => runSearch(undefined, null, true)}>Обновить</Button>}
         <div className="avia-view-toggle">
@@ -2239,7 +2243,7 @@ function FreeBookingFlightPanel({ params, setParams, onAdd, selectionMode = 'boo
           {loading && <div className="card card-pad"><div className="sk" style={{ height: 90 }} /></div>}
           {!loading && !pool.length && <EmptyState icon="plane" title={searched ? 'Предложения не найдены' : 'Варианты ещё не загружены'} sub={searched ? (liveOffers.length ? 'Измените или сбросьте фильтры — они скрыли найденные рейсы.' : 'Поставщик не предложил перелётов по этому маршруту и датам. Попробуйте другие даты или маршрут.') : 'Задайте маршрут и нажмите «Найти»'} />}
           {pool.length > 0 && (view === 'list' ? <AviaListTable rows={listRows.slice(0, visible)} onFlightFilter={(flightNo) => { setFlt(f => ({ ...f, flightNo })); setVisible(6); }} /> : <div className="ap-route-section">
-            {pool.slice(0, visible).map((offer) => {
+            {groupedPool.slice(0, visible).map((offer) => {
               const segments = offer.itinerary?.segments || [];
               const legs = offer.journeys?.length ? offer.journeys : [offer.out];
               return <div key={offer.id} className={'ap-route-card' + (legs.length > 1 ? (p.trip === 'rt' ? ' avia-rt-card' : ' chain') : '')}>
@@ -2248,7 +2252,7 @@ function FreeBookingFlightPanel({ params, setParams, onAdd, selectionMode = 'boo
               </div>;
             })}
           </div>)}
-          {visible < pool.length && <button className="svcf-more" onClick={() => setVisible((v) => v + 10)}>Показать ещё рейсы <Icon name="chevDown" /></button>}
+          {visible < groupedPool.length && <button className="svcf-more" onClick={() => setVisible((v) => v + 10)}>Показать ещё рейсы <Icon name="chevDown" /></button>}
         </div>
       </div>
 
@@ -2753,7 +2757,7 @@ function OrderCard({ order, company, clients = [], onBack, initTab, initSvc, ini
     setAviaParams((current) => ({ ...current,
       currency: liveOrder.base_currency || normalizedOrder.currency,
       trip: { round_trip: 'rt', multi_city: 'mc', one_way: 'ow' }[liveOrder.route?.kind] || 'ow',
-      from: points[0]?.location_code || '', to: points.at(-1)?.location_code || '',
+      from: points[0]?.location_code || '', to: points.at(-1)?.location_code || '', hotelDestination: points.at(-1)?.location_name || '',
       depDate: points[0]?.local_datetime || liveOrder.planned_start || null,
       retDate: liveOrder.planned_end || null,
     }));
@@ -2772,7 +2776,7 @@ function OrderCard({ order, company, clients = [], onBack, initTab, initSvc, ini
       })));
     }
     if (historyPayload) {
-      setHistory(resultsOf(historyPayload).map((entry) => ({ t: new Date(entry.changed_at).toLocaleString('ru-RU', RU_DATE_TIME), text: entry.reason || `Статус: ${statusCatalog.find(s => s.code === entry.to_status)?.name || ORDER_STATUS_LABEL[entry.to_status] || entry.to_status}`, who: entry.changed_by_name || (entry.changed_by ? 'Пользователь' : 'Система') })));
+      setHistory(resultsOf(historyPayload).map((entry) => ({ t: new Date(entry.occurred_at || entry.changed_at).toLocaleString('ru-RU', RU_DATE_TIME), text: entry.action ? [auditActionLabel(entry.action), entry.resource_label, entry.reason].filter(Boolean).join(' · ') : entry.reason || `Статус: ${statusCatalog.find(s => s.code === entry.to_status)?.name || ORDER_STATUS_LABEL[entry.to_status] || entry.to_status}`, who: entry.actor_name || entry.changed_by_name || (entry.changed_by ? 'Пользователь' : 'Система') })));
     }
     setStatus(liveOrder.status_display || ORDER_STATUS_LABEL[liveOrder.status] || status);
     setStageIdx(orderStageIndexForStatus(liveOrder.status || liveOrder.status_display));
@@ -2796,7 +2800,7 @@ function OrderCard({ order, company, clients = [], onBack, initTab, initSvc, ini
     const [overview, taskPayload, historyPayload] = await Promise.all([
       ordersApi.overview(orderId),
       ordersApi.tasks(orderId, {}),
-      ordersApi.history(orderId, {}),
+      ordersApi.itineraryHistory(orderId, {}),
     ]);
     await refreshDocuments();
     return applyOrderSnapshot(overview, taskPayload, historyPayload);
@@ -2813,7 +2817,7 @@ function OrderCard({ order, company, clients = [], onBack, initTab, initSvc, ini
     Promise.all([
       ordersApi.overview(orderId, controller.signal),
       ordersApi.tasks(orderId, {}, controller.signal),
-      ordersApi.history(orderId, {}, controller.signal),
+      ordersApi.itineraryHistory(orderId, {}, controller.signal),
     ])
       .then(([overview, taskPayload, historyPayload]) => {
         applyOrderSnapshot(overview, taskPayload, historyPayload);

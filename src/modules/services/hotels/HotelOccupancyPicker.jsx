@@ -1,15 +1,16 @@
+import { plural } from '../../../shared/ui/plural.js';
 import { PassengerPickerField, PassengerCounterRow } from '../search/PassengerPickerField.jsx';
 import { Button } from '../../../shared/ui/Button.jsx';
 import { Field } from '../../../shared/ui/Field.jsx';
 import { Select } from '../../../shared/ui/Select.jsx';
 import { hotelOccupancy } from './search-criteria.js';
 
-const ageLabel = (age) => `${age} ${age === 1 ? 'год' : age >= 2 && age <= 4 ? 'года' : 'лет'}`;
+const ageLabel = (age) => `${age} ${plural(age, ['год','года','лет'])}`;
 
 export function HotelOccupancyPicker({ rooms, onChange }) {
   const occupancy = hotelOccupancy(rooms);
   const update = (index, patch) => onChange(rooms.map((room, i) => i === index ? { ...room, ...patch } : room));
-  return <PassengerPickerField label="" title="Номера и гости" summary={`${rooms.length} ${rooms.length === 1 ? 'номер' : rooms.length < 5 ? 'номера' : 'номеров'} · ${occupancy.guests} гостей`} total={occupancy.guests} doneDisabled={!occupancy.valid} className="hp-occupancy" triggerClassName="hp-guests-trigger">
+  return <PassengerPickerField label="" title="Номера и гости" summary={`${rooms.length} ${plural(rooms.length, ['номер','номера','номеров'])} · ${occupancy.guests} ${plural(occupancy.guests, ['гость','гостя','гостей'])}`} total={occupancy.guests} doneDisabled={!occupancy.valid} className="hp-occupancy" triggerClassName="hp-guests-trigger">
       <div className="hp-occupancy-rooms">{rooms.map((room, index) => <section className="hp-occupancy-room pcp-shell" key={index} aria-label={`Номер ${index + 1}`}>
         <div className="hp-occupancy-heading"><b>{index + 1} номер</b>{rooms.length > 1 && <Button variant="ghost" size="sm" aria-label={`Удалить номер ${index + 1}`} onClick={() => onChange(rooms.filter((_, i) => i !== index))}>Удалить</Button>}</div>
         <PassengerCounterRow label={`Взрослые · номер ${index + 1}`} description="От 18 лет" value={room.adults} min={1} max={9} onChange={(adults) => update(index, { adults })} />

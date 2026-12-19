@@ -1,3 +1,6 @@
+import { plural } from '../../../shared/ui/plural.js';
+import { groupOffers, hotelIdentity } from '../search/offer-groups.js';
+import { updatedHotelTerms } from './terms-change.js';
 import { Breadcrumbs } from '../../../shared/ui/Breadcrumbs.jsx';
 import { pollHotelSearch } from './search-results.js';
 import { SavedFilters } from '../../../shared/ui/SavedFilters.jsx';
@@ -139,7 +142,7 @@ function HotelResultCard({ h, onPick }) {
       <div className="hp-card-rate">
         {h.rating != null && <div className="hp-rate-pill"><b>{h.rating}</b><span>{h.ratingText}</span></div>}
         {h.reviews != null && <div className="hp-rate-reviews">{h.reviews} отзывов</div>}
-        <div className="hp-card-conds">
+        <div className="hp-card-conds"><small>Предварительные условия · уточняются при выборе</small>
           {h.freeCancel && <div className="hp-condition ok"><Icon name="check" /><div><b>Бесплатная отмена</b><small title={h.freeCancel}>до {hotelCancellationDeadline(h.freeCancel)}</small></div></div>}
           <div className="hp-condition"><Icon name="bank" /><div><b>{hotelPaymentDescription(h.payAtHotel)}</b></div></div>
         </div>
@@ -315,6 +318,7 @@ function HotelPicker({ participants, group = false, onApply, onCancel, currency,
     if (sort === 'rating') return b.rating - a.rating;
     return b.rating - a.rating;
   });
+  const hotelGroups = groupOffers(list, hotelIdentity);
   const resetFilters = () => { setStars({}); setDistSel({}); setFreeCancelOnly(false); setHotelQ(''); };
   const criteriaFor = (overrides = {}) => hotelSearchCriteria({ dest, destLocation, checkin: overrides.checkin ?? checkin, checkout: overrides.checkout ?? checkout,
     ...hotelStayTimes({ early_arrival_time: earlyArrivalTime, late_departure_time: lateDepartureTime }, overrides), occupancyRooms: overrides.occupancyRooms ?? occupancyRooms,
@@ -364,7 +368,7 @@ function HotelPicker({ participants, group = false, onApply, onCancel, currency,
       try {
         const offer = await loadHotelStayOffer(h, servicesApi.revalidate);
         if (version !== roomSearchVersion.current) return false;
-        h = hotelOfferToUi(offer);
+        h = updatedHotelTerms(h, hotelOfferToUi(offer));
         setLiveHotels((rows) => rows.map((row) => row.id === h.id ? h : row));
       } catch (error) {
         const message = error.message || 'Не удалось получить актуальные условия тарифа. Повторите выбор.';
@@ -503,7 +507,7 @@ function HotelPicker({ participants, group = false, onApply, onCancel, currency,
         return;
       }
     }
-    const sub = `${roomGroups.length} номеров · ${PAX.length} гостей · ${nights} ${nights === 1 ? 'ночь' : 'ночи'}`;
+    const sub = `${roomGroups.length} ${plural(roomGroups.length, ['номер','номера','номеров'])} · ${PAX.length} ${plural(PAX.length, ['гость','гостя','гостей'])} · ${nights} ${nights === 1 ? 'ночь' : 'ночи'}`;
     setAddingOffer(true); setGuestBookingError('');
     try {
       await onApply?.(buildOffer(sub));
@@ -541,10 +545,21 @@ function HotelPicker({ participants, group = false, onApply, onCancel, currency,
     return true;
   };
 
-  const guestsLabel = `${searchRooms} ${searchRooms === 0 ? 'номеров' : searchRooms === 1 ? 'номер' : 'номера'} для ${searchGuests} ${searchGuests === 1 ? 'гостя' : 'гостей'}`;
+  const guestsLabel = `${searchRooms} ${plural(searchRooms, ['номер','номера','номеров'])} для ${searchGuests} ${plural(searchGuests, ['гостя','гостей','гостей'])}`;
+  const [independentStay, setIndependentStay] = useState(false);
+  const contextMismatch = initialSearch && ((initialSearch.destination && dest !== initialSearch.destination) || (initialSearch.start && hotelDateOnly(checkin) !== initialSearch.start) || (initialSearch.end && hotelDateOnly(checkout) !== initialSearch.end) || (initialSearch.guests && searchGuests !== initialSearch.guests));
+  const applyTripContext = () => {
+    searchAbort.current?.abort(); searchRequest.current += 1; searchInFlight.current = false; setSearching(false);
+    setDest(initialSearch.destination || ''); setDestLocation(null);
+    setCheckin(initialSearch.start ? new Date(`${initialSearch.start}T12:00:00`) : null);
+    setCheckout(initialSearch.end ? new Date(`${initialSearch.end}T12:00:00`) : null);
+    if (participants?.length) setOccupancyRooms(hotelRoomsForPeople(participants, initialSearch.start));
+    setLiveHotels([]); setHasSearched(false); setActiveSearch(null); setSearchError('');
+  };
 
   return (
     <div className="fade-in hp-root">
+      {contextMismatch && !independentStay && <InfoNotice role="status"><span>Параметры размещения отличаются от поездки. Можно искать отдельный отель или применить город, даты и состав поездки.</span><Button variant="secondary" size="sm" onClick={applyTripContext}>Применить данные поездки</Button><Button variant="ghost" size="sm" onClick={() => setIndependentStay(true)}>Оставить отдельное размещение</Button></InfoNotice>}
 
       <div className="hp-searchbar">
         {searchError && dateError && <InfoNotice icon="calendar" tone={searchError ? 'error' : 'info'} role={searchError ? 'alert' : 'status'}>{dateError === 'Выберите даты заезда и выезда' ? 'Выберите даты заезда и выезда для поиска свободных номеров.' : dateError}</InfoNotice>}
@@ -601,7 +616,7 @@ function HotelPicker({ participants, group = false, onApply, onCancel, currency,
 
       <SavedFilters namespace="hotels-results" value={{ stars, distSel, hotelQ, sort }} onApply={saved => { setStars(saved.stars); setDistSel(saved.distSel); setHotelQ(saved.hotelQ); setSort(saved.sort); }} />
       <div className="hp-results-head">
-        <h3 className="hp-results-title">Результаты поиска <span>({list.length} вариантов)</span></h3>
+        <h3 className="hp-results-title">Результаты поиска <span>(отелей: {hotelGroups.length} · предложений: {list.length})</span></h3>
         <div className="hp-results-tools">
           <div className="hp-sort">
             <span>Сортировка:</span>
@@ -625,9 +640,10 @@ function HotelPicker({ participants, group = false, onApply, onCancel, currency,
           {!searching && canResumeSearch && <InfoNotice role="status"><span>{searchProgress || 'Поиск сохранён. Продолжите ожидание, чтобы получить актуальные номера.'}</span><Button variant="secondary" size="sm" onClick={() => runHotelSearch()}>Продолжить поиск</Button></InfoNotice>}
           {openingHotel && <InfoNotice role="status">Уточняем цену, штрафы и условия тарифа…</InfoNotice>}
           {searchError && <div className="hp-search-error" role="alert">{searchError}</div>}
-          {list.length ? list.map((h) => (
-            <HotelResultCard key={h.id} h={h} onPick={hotel => openHotel(hotel)} />
-          )) : !searching && !searchError && !canResumeSearch && <EmptyState icon="building" title={hasSearched ? 'Ничего не найдено' : 'Найдите отель'} sub={hasSearched ? 'Измените фильтры или параметры поиска' : 'Укажите отель и даты, затем нажмите «Найти»'} />}
+          {list.length ? hotelGroups.map(group => <section className="hotel-offer-group" key={group.key}>
+            <HotelResultCard h={group.primary} onPick={hotel => openHotel(hotel)} />
+            {group.variants.length > 1 && <div className="hotel-offer-alternatives"><strong>Варианты номеров и условий · {group.variants.length}</strong>{group.variants.map(h => <button type="button" key={h.id} onClick={() => openHotel(h)}><span>{h.rooms[0]?.name} · {h.itinerary?.meal_plan || 'Питание не указано'} · {h.supplier}<small>{h.cancellation || (h.freeCancel ? `Отмена до ${hotelCancellationDeadline(h.freeCancel)}` : 'Условия отмены не указаны')}</small></span><strong>{hpM(h.base,h.currency)}</strong></button>)}</div>}
+          </section>) : !searching && !searchError && !canResumeSearch && <EmptyState icon="building" title={hasSearched ? 'Ничего не найдено' : 'Найдите отель'} sub={hasSearched ? 'Измените фильтры или параметры поиска' : 'Укажите отель и даты, затем нажмите «Найти»'} />}
         </div>
       </div>
 
@@ -658,7 +674,7 @@ function HotelPicker({ participants, group = false, onApply, onCancel, currency,
           onContact={async () => {
             try {
               const result = await servicesApi.revalidate(activeHotel._backendOfferId);
-              const updated = hotelOfferToUi(result.offer);
+              const updated = updatedHotelTerms(activeHotel, hotelOfferToUi(result.offer));
               setActiveHotel(updated);
               setSelRoom(updated.rooms[0]);
               setSelTariff(updated.rooms[0].tariffs[0]);
@@ -750,7 +766,7 @@ function HotelPanelHead({ hotel, checkin, checkout, nights, guestsLabel, guests,
   const stayNights = editing ? hpNights(draft.checkin, draft.checkout) : nights;
   const stayTimes = hotelStayTimes(hotel.itinerary, editing ? draft : {});
   const nightsText = `${stayNights} ${stayNights % 10 === 1 && stayNights % 100 !== 11 ? 'ночь' : [2, 3, 4].includes(stayNights % 10) && ![12, 13, 14].includes(stayNights % 100) ? 'ночи' : 'ночей'}`;
-  const placement = guestCount != null ? `${roomCount} ${roomCount === 1 ? 'номер' : 'номеров'} · ${guestCount} гостей` : guestsLabel;
+  const placement = guestCount != null ? `${roomCount} ${plural(roomCount, ['номер','номера','номеров'])} · ${guestCount} ${plural(guestCount, ['гость','гостя','гостей'])}` : guestsLabel;
   return (
     <div className="hp-panel-head">
       <div className="hp-head-property">
@@ -797,6 +813,8 @@ function HotelPanelHead({ hotel, checkin, checkout, nights, guestsLabel, guests,
 
 function RoomPanel({ hotel, selRoom, selTariff, onPickRoom, checkin, checkout, guestsLabel, nights, onClose, onProceed, groupMode, onContact, occupancyRooms, onSearchStay, searching, searchError, unavailable }) {
   const [headerEditing, setHeaderEditing] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  useEffect(() => setTermsAccepted(false), [hotel.terms_checked_at]);
   return (
     <StackPanel workspace title="Выбор номера" width="min(1240px,96vw)" onClose={onClose}>
       <Breadcrumbs items={[{label:'Подбор услуг'}, {label:'Отели',onClick:onClose}, {label:'Выбор номера'}]} />
@@ -807,6 +825,8 @@ function RoomPanel({ hotel, selRoom, selTariff, onPickRoom, checkin, checkout, g
       {unavailable && <EmptyState icon="building" title="Нет номеров на выбранные даты и состав гостей" sub="Измените параметры в шапке или вернитесь к списку отелей" />}
       {!searching && !unavailable && <>
       {hotel.provider_adapter === 'hotelbook' && <HotelContent offerId={hotel._backendOfferId} />}
+      {hotel.terms_change && <section role="alert" className="hotel-terms-change"><h4>Поставщик обновил условия</h4><p>Ранее: {hotel.terms_change.before.cancellation}{hotel.terms_change.before.deadline && ` · до ${hotelCancellationDeadline(hotel.terms_change.before.deadline)}`} · {hpM(hotel.terms_change.before.amount,hotel.terms_change.before.currency)}</p><p>Сейчас: {hotel.terms_change.after.cancellation}{hotel.terms_change.after.deadline && ` · до ${hotelCancellationDeadline(hotel.terms_change.after.deadline)}`} · {hpM(hotel.terms_change.after.amount,hotel.terms_change.after.currency)}</p><label><input type="checkbox" checked={termsAccepted} onChange={event=>setTermsAccepted(event.target.checked)} />Подтверждаю актуальные условия</label></section>}
+      {hotel.terms_checked_at && <p className="hint">Проверено: {new Date(hotel.terms_checked_at).toLocaleString('ru-RU')}</p>}
       <div className="hp-room-grid">
 
         <div className="hp-room-col">
@@ -852,7 +872,7 @@ function RoomPanel({ hotel, selRoom, selTariff, onPickRoom, checkin, checkout, g
               <div className="hp-tariff-price">{hpM(t.price, t.currency)}<small>за период</small></div>
               {t.feats.map((f, i) => (<div key={i} className={'hp-tariff-feat ' + (f.ok ? 'ok' : 'no')}><Icon name={f.ok ? 'check' : 'x'} />{f.t}</div>))}
               <Button size="sm" style={{ width: '100%', marginTop: 10 }} variant={selTariff.id === t.id ? 'primary' : 'secondary'}
-                disabled={headerEditing} onClick={() => onProceed(t)}>{groupMode ? 'Выбрать и разместить' : 'Выбрать этот тариф'}</Button>
+                disabled={headerEditing || (!!hotel.terms_change && !termsAccepted)} onClick={() => onProceed(t)}>{groupMode ? 'Выбрать и разместить' : 'Выбрать этот тариф'}</Button>
             </div>
           ))}
           <div className="hp-room-footnote">Состав цены и правила показываются только в объёме, который передал поставщик.</div>
@@ -959,7 +979,7 @@ function PaxPlacementPanel({ orderId, selectionMode = 'booking', hotel, room, ta
             <div className="hp-sum-title">Итог размещения</div>
             <div className="hp-sum-row"><span>Номер</span><b>{room.name}</b></div>
             <div className="hp-sum-row"><span>Тип размещения</span><b>{fixedBeds ? room.beds : bedType === 'double' ? '1 двуспальная кровать' : '2 раздельные кровати'}</b></div>
-            <div className="hp-sum-row top"><span>Гости</span><b className="hp-sum-guests">{selectedPeople.map((p) => p.name).join(', ') || `${requestedGuests} ${requestedGuests === 1 ? 'гость' : 'гостей'} — выберите людей из CRM`}</b></div>
+            <div className="hp-sum-row top"><span>Гости</span><b className="hp-sum-guests">{selectedPeople.map((p) => p.name).join(', ') || `${requestedGuests} ${plural(requestedGuests, ['гость','гостя','гостей'])} — выберите людей из CRM`}</b></div>
             <div className="hp-sum-divider" />
             <div className="hp-sum-row"><span>Стоимость за период</span><b>{hpM(tariff.price, tariff.currency)}</b></div>
             <div className="hp-sum-row"><span>Количество ночей</span><b>{nights}</b></div>
@@ -1306,7 +1326,7 @@ function ConfirmPanel({ hotel, pax, roomGroups, catById, nights, checkin, checko
                   <div key={g.id} className="hp-confirm-room">
                     <span className="hp-cr-no">№{idx + 1}</span>
                     <span className="hp-cr-name">{cat.name}</span>
-                    <span className="hp-cr-guests">{g.members.length} {g.members.length === 1 ? 'гость' : 'гостя'}</span>
+                    <span className="hp-cr-guests">{g.members.length} {plural(g.members.length, ['гость','гостя','гостей'])}</span>
                     <span className="hp-cr-bed">{g.bed === 'double' ? '1 двуспальная кровать' : '2 раздельные кровати'}</span>
                   </div>
                 );

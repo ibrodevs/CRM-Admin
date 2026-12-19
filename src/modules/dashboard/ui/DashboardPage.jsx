@@ -649,6 +649,7 @@ function DashboardPage({ role, user, orders = [], orderServices = [], clients = 
   const [tab, setTab] = useState('attention');
   const [agendaDay, setAgendaDay] = useState(() => new Date());
   const today = new Date();
+  const timeZone = user?.timezone || 'UTC';
   const shiftSource = window.SHIFT_STATE || currentShift || null;
   const openedAt = shiftDate(shiftSource?.openedAt || shiftSource?.started_at);
   const shift = shiftSource && openedAt ? { ...shiftSource, openedAt } : null;
@@ -697,17 +698,17 @@ function DashboardPage({ role, user, orders = [], orderServices = [], clients = 
     const operatorServices = orderServices.filter((service) => operatorOrders.some((order) => String(order.id) === String(service.orderId || service.order)));
     const accruals = motivationAccruals.filter((item) => String(item.user) === String(operator.id) && !item.reversed_at);
     const breached = slaQueue.some((entry) => String(entry.assignee) === String(operator.id) && entry.breached);
-    const orderedIn = (days, from) => operatorOrders.filter((order) => isoDayRange(days, from).includes(isoDayKey(order.created_at))).length;
+    const orderedIn = (days, from) => operatorOrders.filter((order) => isoDayRange(days, from, timeZone).includes(isoDayKey(order.created_at, timeZone))).length;
     return { id: operator.id, name: operator.name, handled: slaQueue.filter((entry) => String(entry.assignee) === String(operator.id)).length, orders: operatorOrders.length, issued: operatorServices.filter((service) => service.status === 'Выписано' || service.status === 'issued').length, earn: accruals.reduce((sum, item) => sum + Number(item.amount || 0), 0), profit: operatorServices.reduce((sum, service) => sum + Number(service.calc?.total || service.client_total || 0) - Number(service.calc?.tariff || service.supplier_cost || 0), 0), sla: breached ? 'red' : 'ok', last7: orderedIn(7, today), prev7: orderedIn(7, addDays(today, -7)) };
   }) : OPERATORS_WORK;
 
 
-  const todayKey = new Date().toISOString().slice(0, 10);
-  const todayServices = backendMode ? orderServices.filter((service) => String(service.created_at || '').slice(0, 10) === todayKey) : [];
+  const todayKey = isoDayKey(today, timeZone);
+  const todayServices = backendMode ? orderServices.filter((service) => isoDayKey(service.created_at, timeZone) === todayKey) : [];
   const shOps = backendMode ? [] : (shift ? shift.ops : SHIFT_DEMO_OPS);
   const shT = backendMode ? {
     orders: new Set(todayServices.map((service) => service.orderId || service.order)).size,
-    earn: motivationAccruals.filter((item) => !item.reversed_at && String(item.created_at || '').slice(0, 10) === todayKey).reduce((sum, item) => sum + Number(item.amount || 0), 0),
+    earn: motivationAccruals.filter((item) => !item.reversed_at && isoDayKey(item.created_at, timeZone) === todayKey).reduce((sum, item) => sum + Number(item.amount || 0), 0),
     profit: todayServices.reduce((sum, service) => sum + Number(service.calc?.total || service.client_total || 0) - Number(service.calc?.tariff || service.supplier_cost || 0), 0),
   } : shiftTotals(shOps, motivationFor(user?.name || 'Оператор'));
   const issuedToday = backendMode ? todayServices.filter((service) => service.status === 'Выписано' || service.status === 'issued').length : shOps.filter((o) => o.type === 'Выписка').length;
@@ -798,9 +799,9 @@ function DashboardPage({ role, user, orders = [], orderServices = [], clients = 
 
 
   // ——— Аналитика: ряды строятся из уже загруженных услуг и заказов ———
-  const salesSeries = dailySeries(orderServices, { days: 7, now: today, key: (s) => s.created_at, value: serviceSales });
-  const profitSeries = dailySeries(orderServices, { days: 7, now: today, key: (s) => s.created_at, value: serviceProfit });
-  const ordersSeries = dailySeries(orders, { days: 7, now: today, key: (o) => o.created_at });
+  const salesSeries = dailySeries(orderServices, { days: 7, now: today, timeZone, key: (s) => s.created_at, value: serviceSales });
+  const profitSeries = dailySeries(orderServices, { days: 7, now: today, timeZone, key: (s) => s.created_at, value: serviceProfit });
+  const ordersSeries = dailySeries(orders, { days: 7, now: today, timeZone, key: (o) => o.created_at });
   const salesDayDelta = percentChange(salesSeries[6]?.value, salesSeries[5]?.value);
   const profitDayDelta = percentChange(profitSeries[6]?.value, profitSeries[5]?.value);
 
@@ -812,7 +813,7 @@ function DashboardPage({ role, user, orders = [], orderServices = [], clients = 
   const kpiItems = [
     { key: 'orders', icon: 'orders', tone: 'blue', label: 'Заказы', value: ordersTotal, series: ordersSeries,
       delta: ordersNewToday ? '+' + ordersNewToday + ' за день' : 'без новых', deltaTone: ordersNewToday ? 'green' : 'gray',
-      deltaIcon: ordersNewToday ? 'arrowUpRight' : null, onClick: () => onNavigate('orders'), title: 'Все заказы' },
+      deltaIcon: ordersNewToday ? 'arrowUpRight' : null, onClick: () => onNavigate('orders'), title: 'Все доступные заказы; изменение — созданные сегодня по часовому поясу профиля' },
     { key: 'sales', icon: 'finance', tone: 'blue', label: 'Продажи', value: money(salesToday), series: salesSeries,
       delta: formatPercent(salesDayDelta) || 'за сегодня', deltaTone: percentTone(salesDayDelta),
       deltaIcon: salesDayDelta > 0 ? 'arrowUpRight' : null, onClick: () => onNavigate('finance'), title: 'Продажи за сегодня' },
@@ -824,7 +825,7 @@ function DashboardPage({ role, user, orders = [], orderServices = [], clients = 
           delta: 'за смену', deltaTone: 'gray', onClick: () => onNavigate('profile'), title: 'Заработок за смену' },
     { key: 'active', icon: 'briefcase', tone: 'teal', label: 'В работе', value: ordersActive,
       delta: ordersNewToday ? ordersNewToday + ' ' + plural(ordersNewToday, ['новый', 'новых', 'новых']) : 'новых нет',
-      deltaTone: 'blue', onClick: () => onNavigate('orders'), title: 'Заказы в работе' },
+      deltaTone: 'blue', onClick: () => onNavigate('orders'), title: 'Доступные заказы без завершённых и отменённых; новые — созданные сегодня' },
     { key: 'overdue', icon: 'alertCircle', tone: overdueCount ? 'red' : 'green', label: 'Просрочки', value: overdueCount,
       delta: overdueCount ? 'требуют оплаты' : 'все оплаты в срок', deltaTone: overdueCount ? 'red' : 'green',
       onClick: () => onNavigate('finance'), title: 'Просрочки оплат' },
@@ -917,7 +918,7 @@ function DashboardPage({ role, user, orders = [], orderServices = [], clients = 
 
         {access.finance && <div className="dsh-analytics section-workspace" hidden={workspaceTab !== 'analytics'}>
           <SalesChart
-            orders={orders} onOpenOrder={onOpenOrder} rows={orderServices} getValue={serviceSales} now={today} format={money}
+            orders={orders} onOpenOrder={onOpenOrder} rows={orderServices} getValue={serviceSales} now={today} timeZone={timeZone} format={money}
             loading={salesLoading} error={salesError} onRetry={onReload}
             onOpenAll={() => onNavigate('finance')}
           />

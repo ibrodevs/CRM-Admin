@@ -33,7 +33,7 @@ export async function installFixtures(context, baseURL) {
     'finance/obligations': list([0, 1].map(index => ({ id: `obligation-${index}`, order: ids.order, order_number: order.number, direction: index ? 'supplier_payable' : 'client_receivable', client_name: person.name, supplier_name: supplier.name, status: 'open', currency: 'RUB', original_amount: '12345678.90', paid_amount: '0', outstanding: '12345678.90', due_date: '2027-12-20', created_at: '2026-12-11T09:00:00Z' }))),
     'finance/cashflow': { cashflow: [] }, 'finance/economics': { by_kind: [] },
     [`orders/${ids.order}/overview`]: { order, services: [], allowed_actions: { transitions: [] }, finance_summary: {}, proposals: [], returns: [] },
-    [`orders/${ids.order}`]: order, [`orders/${ids.order}/tasks`]: list([]), [`orders/${ids.order}/history`]: list([]), [`orders/${ids.order}/participants`]: list([participant]),
+    [`orders/${ids.order}`]: order, [`orders/${ids.order}/tasks`]: list([]), [`orders/${ids.order}/history`]: list([]), [`orders/${ids.order}/itinerary/history`]: list([]), [`orders/${ids.order}/participants`]: list([participant]),
     [`persons/${ids.person}`]: person, [`persons/${ids.person}/documents`]: list([]),
     [`companies/${ids.company}`]: company, [`companies/${ids.company}/departments`]: [], [`companies/${ids.company}/employees`]: list([{ ...person, person: ids.person, company: ids.company }]),
     [`companies/${ids.company}/travel-policies`]: list([{ id: ids.policy, name: 'Тестовая тревел-политика', title: 'Тестовая тревел-политика', is_active: true, status: 'active' }]),

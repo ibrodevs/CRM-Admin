@@ -59,15 +59,21 @@ export function ruTime(value) {
   return date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
 }
 
-// Day bucket keys follow the ISO slice the dashboard already uses for «сегодня»,
-// so the sparklines and the «сегодня» KPI always agree with each other.
-export function isoDayKey(value) {
+// Day buckets use the same profile timezone as server daily metrics.
+export function isoDayKey(value, timeZone) {
   const date = toDate(value);
-  return date ? date.toISOString().slice(0, 10) : '';
+  if (!date) return '';
+  if (timeZone) {
+    try {
+      const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone, year:'numeric', month:'2-digit', day:'2-digit' }).formatToParts(date).map(part => [part.type, part.value]));
+      return `${parts.year}-${parts.month}-${parts.day}`;
+    } catch { /* Invalid legacy preference uses the server UTC fallback. */ }
+  }
+  return date.toISOString().slice(0, 10);
 }
 
-export function isoDayRange(days = 7, now = new Date()) {
-  const end = toDate(now) || new Date();
+export function isoDayRange(days = 7, now = new Date(), timeZone) {
+  const end = new Date(`${isoDayKey(now, timeZone) || isoDayKey(new Date(), timeZone)}T12:00:00Z`);
   return Array.from({ length: days }, (_, index) => isoDayKey(new Date(end.getTime() - (days - 1 - index) * DAY_MS)));
 }
 
@@ -78,10 +84,10 @@ export function shortDayLabel(isoKey) {
 }
 
 // rows -> [{ key, label, value }] over the last `days` days.
-export function dailySeries(rows = [], { days = 7, now = new Date(), key = (row) => row.created_at, value = () => 1 } = {}) {
-  const buckets = new Map(isoDayRange(days, now).map((isoKey) => [isoKey, 0]));
+export function dailySeries(rows = [], { days = 7, now = new Date(), key = (row) => row.created_at, value = () => 1, timeZone } = {}) {
+  const buckets = new Map(isoDayRange(days, now, timeZone).map((isoKey) => [isoKey, 0]));
   rows.forEach((row) => {
-    const isoKey = isoDayKey(key(row));
+    const isoKey = isoDayKey(key(row), timeZone);
     if (buckets.has(isoKey)) buckets.set(isoKey, buckets.get(isoKey) + (Number(value(row)) || 0));
   });
   return [...buckets.entries()].map(([isoKey, total]) => ({ key: isoKey, label: shortDayLabel(isoKey), value: total }));

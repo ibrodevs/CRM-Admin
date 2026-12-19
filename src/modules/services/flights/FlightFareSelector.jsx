@@ -25,7 +25,7 @@ export function FlightFareSelector({ classes, classCode, cabin, tiers, selectedI
       <div className="flight-fare-section-head"><h4>Класс бронирования</h4><span>{classes.length === 1 ? 'Доступен один класс' : `Доступно классов: ${classes.length}`}</span></div>
       <div className="fare-class-grid" role="group" aria-label="Выберите класс бронирования">
         {classes.map((item) => <button type="button" key={item.code} className={`flight-fare-class${classCode === item.code ? ' selected' : ''}`} aria-pressed={classCode === item.code} onClick={() => onClassChange(item.code)}>
-          <span className="flight-fare-class-code">{item.code}</span><span><strong>{item.cabin}</strong>{item.seatsLeft != null && <small>Мест: {item.seatsLeft}</small>}</span>{classCode === item.code && <Icon name="check" />}
+          <span className="flight-fare-class-code">{item.code}</span><span><strong>{item.cabin}</strong><small>{item.seatsLeft != null && Number.isFinite(item.seatsLeft) ? `Мест: ${item.seatsLeft}` : 'Наличие уточняется'}</small></span>{classCode === item.code && <Icon name="check" />}
         </button>)}
       </div>
     </section>;
@@ -41,7 +41,7 @@ export function FlightFareSelector({ classes, classCode, cabin, tiers, selectedI
               <div className="flight-fare-option-head"><h5>{tier.name || `Класс ${classCode}`}</h5>{duplicateName && <span>Вариант {currentPage * PAGE_SIZE + index + 1}</span>}{tier.recommended && !selected && <span className="flight-fare-selected">Рекомендуем</span>}</div>
               <span className={`flight-fare-choice${selected ? ' checked' : ''}`} aria-hidden="true">{selected && <Icon name="check" />}</span>
             </div>
-            <div className="flight-fare-option-cost"><div className="flight-fare-option-price">{price(tier.offer.fare + tier.offer.fee, currency)}</div><div className="flight-fare-option-delta">{tier.delta === 0 ? 'Исходная цена' : `${tier.delta > 0 ? '+' : '−'} ${price(Math.abs(tier.delta), currency)} к исходной цене`}</div></div>
+            <div className="flight-fare-option-cost">{tier.offer.created_at && <small className="flight-condition-source">Получено: {new Date(tier.offer.created_at).toLocaleString('ru-RU')}</small>}<div className="flight-fare-option-price">{price(tier.offer.fare + tier.offer.fee, currency)}</div><div className="flight-fare-option-delta">{tier.delta === 0 ? 'Исходная цена' : `${tier.delta > 0 ? '+' : '−'} ${price(Math.abs(tier.delta), currency)} к исходной цене`}</div></div>
             <dl className="flight-fare-conditions">{(tier.rules?.length ? tier.rules : [
               { k: 'Багаж', icon: 'luggage' }, { k: 'Ручная кладь', icon: 'briefcase' }, { k: 'Возврат', icon: 'refund' }, { k: 'Обмен', icon: 'swap' },
             ]).map((rule) => <div key={rule.k} className={`flight-fare-condition ${rule.tone || 'unknown'}`}>

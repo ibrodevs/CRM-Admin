@@ -20,7 +20,7 @@ export const ordersApi = {
   removeParticipant: (id, participantId) => remove(`orders/${id}/participants/${participantId}/`),
   route: (id, signal) => get(`orders/${id}/route/`, signal),
   itinerary: (id, signal) => get(`orders/${id}/itinerary/`, signal),
-  itineraryHistory: (id, params = {}, signal) => list(`orders/${id}/itinerary/history/`, params, signal),
+  itineraryHistory: (id, params = {}, signal) => listAll(`orders/${id}/itinerary/history/`, params, signal),
   updateRoute: (id, body) => patch(`orders/${id}/route/`, body),
   services: (id, signal) => get(`orders/${id}/services/`, signal),
   tasks: (id, params = {}, signal) => listAll(`orders/${id}/tasks/`, params, signal),

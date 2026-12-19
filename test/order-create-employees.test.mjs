@@ -64,7 +64,7 @@ test('employee selection is scoped to its company, preserves person identity and
   let payload;
   const order=harness('OrderCreateModal',{open:true,onClose(){},onCreated(){}},async data=>{payload=data;return{id:'order-1'};});
   order.render();order.drafts.set('clientType','org');order.drafts.set('company',{id:'company-1'});order.drafts.set('employees',applied);order.drafts.set('pts',['MOW','LED']);
-  await nodes(order.render()).find(n=>n.type==='Button'&&n.props.children==='Найти услуги').props.onClick();
+  await nodes(order.render()).find(n=>n.type==='Button'&&n.props.children==='Создать заказ и подобрать услуги').props.onClick();
   assert.equal(payload.client_company,'company-1');
   assert.equal(payload.participants[0].person,'person-2');
   assert.equal(payload.participants[0].guest_snapshot,null);

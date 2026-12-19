@@ -1,3 +1,4 @@
+import { auditActionLabel } from '../../../shared/lib/audit-labels.js';
 import { useEffect, useState } from 'react';
 import { list } from '../../../shared/api/operations.js';
 import { Topbar } from '../../../shared/ui/Topbar.jsx';
@@ -12,17 +13,9 @@ import { EmptyState } from '../../../shared/ui/EmptyState.jsx';
 import { FilterChip } from '../../../shared/ui/FilterChip.jsx';
 
 const when = value => new Date(value).toLocaleString('ru-RU');
-const actions = {
-  'auth.login': 'Вход в систему', 'auth.logout': 'Выход из системы',
-  'task.updated': 'Изменена задача', 'order.task_created': 'Создана задача заказа',
-  'order.task_updated': 'Изменена задача заказа', 'order.task_deleted': 'Удалена задача заказа',
-  'order.created': 'Создан заказ', 'order.updated': 'Изменён заказ', 'order.transitioned': 'Изменён статус заказа',
-  'crm.person_created': 'Создан клиент', 'crm.person_updated': 'Изменён клиент', 'crm.person_merged': 'Объединены дубликаты клиента',
-  'documents.uploaded': 'Загружен документ', 'documents.version_added': 'Добавлена версия документа',
-  'workspace.setting_saved': 'Сохранены настройки рабочего пространства',
-};
+
 const resourceTypes = [
-  { value: 'Order', label: 'Заказы' }, { value: 'OrderTask', label: 'Задачи' }, { value: 'Person', label: 'Клиенты' },
+  { value: 'Order', label: 'Заказы' }, { value: 'OrderTask', label: 'Задачи' }, { value: 'Person', label: 'Физические лица' }, { value: 'OrderService', label: 'Услуги' }, { value: 'Proposal', label: 'КП' },
   { value: 'Company', label: 'Компании' }, { value: 'Document', label: 'Документы' }, { value: 'User', label: 'Пользователи' },
 ];
 
@@ -56,13 +49,13 @@ export function AuditPage() {
           : loading ? <div role="status" className="card card-pad">Загрузка истории…</div>
           : !data.results.length ? <EmptyState icon="clock" title="Записи не найдены" />
           : <div className="table-card" style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th>Дата и время</th><th>Пользователь</th><th>Действие</th><th>Объект</th></tr></thead><tbody>{data.results.map(row => <tr key={row.id}>
-            <td>{when(row.occurred_at)}</td><td>{row.actor_name}</td><td><Button variant="ghost" title={row.action} onClick={() => setSelected(row)}>{actions[row.action] || row.action}</Button></td><td>{resourceTypes.find(type => type.value === row.resource_type)?.label || row.resource_type}<div style={{ fontSize: 12, color: 'var(--muted)', overflowWrap: 'anywhere' }}>{row.resource_id}</div></td>
+            <td>{when(row.occurred_at)}</td><td>{row.actor_name}</td><td><Button variant="ghost" title={row.action} onClick={() => setSelected(row)}>{auditActionLabel(row.action)}</Button></td><td>{resourceTypes.find(type => type.value === row.resource_type)?.label || row.resource_type}<div style={{ fontSize: 12, color: 'var(--muted)', overflowWrap: 'anywhere' }}>{row.resource_label || row.resource_id}</div></td>
           </tr>)}</tbody></table></div>}
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 16 }}><span>Всего: {data.count}</span><Button variant="secondary" disabled={loading || page === 1} onClick={() => setPage(value => value - 1)}>Назад</Button><span>{page}</span><Button variant="secondary" disabled={loading || page * 25 >= data.count} onClick={() => setPage(value => value + 1)}>Далее</Button></div>
       </RegistryWorkspace>
     </div>
     {selected && <Drawer open title="Запись истории" onClose={() => setSelected(null)} footer={<Button variant="secondary" onClick={() => setSelected(null)}>Закрыть</Button>}>
-      <dl><dt>Действие</dt><dd>{selected.action}</dd><dt>Дата</dt><dd>{when(selected.occurred_at)}</dd><dt>Пользователь</dt><dd>{selected.actor_name}</dd><dt>Объект</dt><dd style={{ overflowWrap: 'anywhere' }}>{selected.resource_type} · {selected.resource_id}</dd>{selected.reason && <><dt>Описание</dt><dd>{selected.reason}</dd></>}</dl>
+      <dl><dt>Действие</dt><dd>{auditActionLabel(selected.action)}</dd><dt>Дата</dt><dd>{when(selected.occurred_at)}</dd><dt>Пользователь</dt><dd>{selected.actor_name}</dd><dt>Объект</dt><dd style={{ overflowWrap: 'anywhere' }}>{selected.resource_label || selected.resource_type} · {selected.resource_id}</dd>{selected.reason && <><dt>Описание</dt><dd>{selected.reason}</dd></>}</dl>
       {['before', 'after'].map(key => selected[key] && <div key={key}><strong>{key === 'before' ? 'До изменения' : 'После изменения'}</strong><pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 12 }}>{JSON.stringify(selected[key], null, 2)}</pre></div>)}
     </Drawer>}
   </>;

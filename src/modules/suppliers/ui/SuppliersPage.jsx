@@ -933,8 +933,8 @@ function SupplierCard({ supplier, onBack, onOpenOrder, onOpenChat, onNavigate })
       </div>
 
 
-      <div className="card card-pad supplier-detail-header" style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 18, flexWrap: 'wrap' }}>
-        <span className="oc-svc-ic" style={{ background: brand, width: 56, height: 56, borderRadius: 16 }}><Icon name="suppliers" style={{ width: 26, height: 26 }} /></span>
+      <div className="card supplier-detail-header">
+        <span className="oc-svc-ic" style={{ background: brand, width: 44, height: 44, borderRadius: 12 }}><Icon name="suppliers" style={{ width: 26, height: 26 }} /></span>
         <div style={{ flex: 1, minWidth: 200 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <h2 className="card-title">{s.name}</h2>
@@ -946,7 +946,7 @@ function SupplierCard({ supplier, onBack, onOpenOrder, onOpenChat, onNavigate })
         </div>
         <div style={{ textAlign: 'right' }}>
           <div style={{ fontSize: 12, color: 'var(--muted)' }}>Успешных бронирований</div>
-          <div style={{ fontSize: 'var(--stat-value-size)', fontWeight: 'var(--stat-value-weight)', color: 'var(--green)' }}>{ext.stats.successRate}</div>
+          <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--green)' }}>{ext.stats.successRate}</div>
           <div style={{ fontSize: 12, color: 'var(--muted)' }}>{ext.stats.bookings} бронирований</div>
         </div>
         {isApiType

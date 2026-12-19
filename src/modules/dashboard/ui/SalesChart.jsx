@@ -96,15 +96,15 @@ function LineChart({ series, format = String, onZoom, onSelectDay }) {
   </div>;
 }
 
-function SalesChart({ rows = [], getValue = (row) => row.value, now = new Date(), loading, error, onRetry, onOpenAll, format = String, orders = [], onOpenOrder }) {
+function SalesChart({ rows = [], getValue = (row) => row.value, now = new Date(), timeZone, loading, error, onRetry, onOpenAll, format = String, orders = [], onOpenOrder }) {
   const [selectedDay, setSelectedDay] = useState(null);
-  const dayStats = useMemo(() => salesDayStatistics(rows, selectedDay, getValue), [rows, selectedDay, getValue]);
+  const dayStats = useMemo(() => salesDayStatistics(rows, selectedDay, getValue, timeZone), [rows, selectedDay, getValue, timeZone]);
   const [period, setPeriod] = useState('7');
-  const [range, setRange] = useState(() => salesPeriodRange('7', now));
-  const series = useMemo(() => salesRangeSeries(rows, range, getValue), [rows, range, getValue]);
-  const previous = useMemo(() => salesRangeSeries(rows, previousSalesRange(range), getValue), [rows, range, getValue]);
+  const [range, setRange] = useState(() => salesPeriodRange('7', now, timeZone));
+  const series = useMemo(() => salesRangeSeries(rows, range, getValue, timeZone), [rows, range, getValue, timeZone]);
+  const previous = useMemo(() => salesRangeSeries(rows, previousSalesRange(range), getValue, timeZone), [rows, range, getValue, timeZone]);
   const total = seriesTotal(series), delta = percentChange(total, seriesTotal(previous));
-  const choose = (key) => { setPeriod(key); setRange(salesPeriodRange(key, now)); };
+  const choose = (key) => { setPeriod(key); setRange(salesPeriodRange(key, now, timeZone)); };
   const changeRange = (start, end) => {
     if (!start || !end) return;
     setPeriod('custom'); setRange({ start: chartDayKey(start), end: chartDayKey(end) });

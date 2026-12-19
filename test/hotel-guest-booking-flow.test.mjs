@@ -1,3 +1,6 @@
+import * as offerGroups from '../src/modules/services/search/offer-groups.js';
+import * as terms from '../src/modules/services/hotels/terms-change.js';
+import { plural } from '../src/shared/ui/plural.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -21,13 +24,13 @@ const compiled = babel.transformSync(ast.program.body.filter((node) => !['Import
 
 // Render the actual picker with controllable hooks; exercise its event handlers
 // without a network server, search provider, or extra React testing dependencies.
-function mountPicker({ orderId, participants, searchApi, applyError, pollSearch } = {}) {
+function mountPicker({ orderId, participants, initialSearch, searchApi, applyError, pollSearch } = {}) {
   const state = [], results = [], refs = [];
   let cursor = 0, refCursor = 0, effectCursor = 0, visible = true;
   const effectDeps = [], pendingEffects = new Map();
   const useState = (initial) => { const index = cursor++; if (!(index in state)) state[index] = typeof initial === 'function' ? initial() : initial; return [state[index], (value) => { state[index] = typeof value === 'function' ? value(state[index]) : value; }]; };
   const bindings = Object.fromEntries(ast.program.body.filter((n) => n.type === 'ImportDeclaration').flatMap((n) => n.specifiers.map((s) => [s.local.name, s.local.name])));
-  Object.assign(bindings, guests, creation, criteria, searchResults, presentation, money, {
+  Object.assign(bindings, offerGroups, terms, {plural}, guests, creation, criteria, searchResults, presentation, money, {
     AbortController, pollHotelSearch: pollSearch || searchResults.pollHotelSearch,
     useDraftState: (_scope, _field, initial) => useState(initial), useDraftControls: () => ({ clear() {}, has: () => false }),
     usePanelVisibility: () => visible,
@@ -39,7 +42,7 @@ function mountPicker({ orderId, participants, searchApi, applyError, pollSearch 
     clientsApi: { person: async () => ({ surname: 'Иванов', given_name: 'Иван', latin_surname: 'IVANOV', latin_given_name: 'IVAN', birth_date: '1990-01-01', gender: 'male', citizenship: 'KG' }), personDocuments: async () => [{ id: 'doc', status: 'active', expires_at: '2030-01-01' }] },
   });
   vm.createContext(bindings); vm.runInContext(compiled, bindings);
-  const props = { orderId, participants, onApply: async (offer) => { if (applyError) throw applyError; results.push(offer); } };
+  const props = { orderId, participants, initialSearch, onApply: async (offer) => { if (applyError) throw applyError; results.push(offer); } };
   const render = () => { cursor = 0; refCursor = 0; effectCursor = 0; return bindings.HotelPicker(props); };
   render();
   const set = (name, value) => { const index = hookNames.indexOf(name); assert.notEqual(index, -1, name); state[index] = value; };
@@ -51,7 +54,7 @@ function mountPicker({ orderId, participants, searchApi, applyError, pollSearch 
     return find(tree.props?.children, type);
   };
   const setVisible = (value) => { visible = value; render(); const effects = [...pendingEffects.values()]; pendingEffects.clear(); effects.forEach((effect) => effect()); render(); };
-  return { set, get, render, results, setVisible, placement: () => find(render(), bindings.PaxPlacementPanel), creation: () => find(render(), bindings.HotelGuestCreateDrawer), room: () => find(render(), bindings.RoomPanel), search: () => find(render(), { match: node => node.props?.className === 'hp-find-btn' }) };
+  return { set, get, render, results, setVisible, bindings, find, placement: () => find(render(), bindings.PaxPlacementPanel), creation: () => find(render(), bindings.HotelGuestCreateDrawer), room: () => find(render(), bindings.RoomPanel), search: () => find(render(), { match: node => node.props?.className === 'hp-find-btn' }) };
 }
 
 function seed(picker, existing, provider = 'hotelbook') {
@@ -213,4 +216,28 @@ test('hotel picker resumes a delayed search without creating duplicates, then st
   picker.set('dest', 'Casa Manzella');
   await picker.search().props.onClick();
   assert.equal(created, 2);
+});
+
+test('restored hotel criteria can explicitly return to trip context without discarding the parent order',()=>{
+ const participant={id:'participant',person:'person',dob:'01.01.1990',name:'Тест Гость'};
+ const picker=mountPicker({orderId:'order',participants:[participant],initialSearch:{destination:'Стамбул',start:'2027-01-10',end:'2027-01-12',guests:1}});
+ picker.set('dest','Старый город');picker.set('liveHotels',[{id:'old'}]);
+ const apply=picker.find(picker.render(),{match:node=>node.type==='Button'&&node.props.children==='Применить данные поездки'});
+ assert.ok(apply);apply.props.onClick();
+ assert.equal(picker.get('dest'),'Стамбул');assert.equal(criteria.hotelDateOnly(picker.get('checkin')),'2027-01-10');
+ assert.equal(criteria.hotelOccupancy(picker.get('occupancyRooms')).guests,1);assert.equal(picker.get('liveHotels').length,0);
+ assert.equal(picker.find(picker.render(),{match:node=>node.type==='Button'&&node.props.children==='Применить данные поездки'}),undefined);
+});
+
+test('changed hotel cancellation deadline blocks the actual room action until explicitly accepted',()=>{
+ const picker=mountPicker();let cursor=0;const state=[];
+ picker.bindings.useState=initial=>{const index=cursor++;if(!(index in state))state[index]=initial;return[state[index],value=>state[index]=value];};
+ picker.bindings.useEffect=()=>{};
+ const room={id:'r',name:'Стандарт',currency:'RUB',base:100,tariffs:[{id:'t',price:100,currency:'RUB',feats:[]}]};
+ const hotel=terms.updatedHotelTerms({base:100,currency:'RUB',freeCancel:'2027-01-11T00:00:00Z'},{base:100,currency:'RUB',freeCancel:'2027-01-11T15:00:00Z',rooms:[room],fare:{}});
+ const render=()=>{cursor=0;return picker.bindings.RoomPanel({hotel,selRoom:room,selTariff:room.tariffs[0]});};
+ const action=()=>picker.find(render(),{match:node=>node.type==='Button'&&node.props.children==='Выбрать этот тариф'});
+ assert.equal(action().props.disabled,true);
+ picker.find(render(),{match:node=>node.type==='input'&&node.props.type==='checkbox'}).props.onChange({target:{checked:true}});
+ assert.equal(action().props.disabled,false);
 });

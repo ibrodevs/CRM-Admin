@@ -197,9 +197,10 @@ const PAX_TEMPLATE_PRESETS = [
 
 
 function paxDocsOf(p) {
+  const normalizeType = value => ({ national_passport: 'Паспорт РФ', 'Общегражданский паспорт': 'Паспорт РФ', foreign_passport: 'Загранпаспорт', id_card: 'ID Card', 'ID-карта': 'ID Card', birth_certificate: 'Свидетельство о рождении' })[value] || value;
   const docs = [];
-  if (p.docType) docs.push({ type: p.docType, no: p.docNo || '', expiry: p.docExpiry || '' });
-  (p.documents || []).forEach((d) => docs.push({ type: d.type || d.docType, no: d.no || d.docNo || '', expiry: d.expiry || d.docExpiry || '' }));
+  if (p.docType) docs.push({ type: normalizeType(p.docType), no: p.docNo || '', expiry: p.docExpiry || '' });
+  (p.documents || []).forEach((d) => docs.push({ type: normalizeType(d.docType || d.type), no: d.number || d.no || d.docNo || '', expiry: d.expires_at || d.expiry || d.docExpiry || '' }));
   return docs;
 }
 function preparePax(list, requiredDoc) {
@@ -243,6 +244,35 @@ function validatePaxRow(p, tpl, requiredDoc) {
   if (need.has('docExpiry') && !(p._useDoc && p._useDoc.expiry)) issues.push('Отсутствует срок действия документа');
   const exp = paxParseDate(p._useDoc && p._useDoc.expiry);
   if (exp) { const dt = new Date(+exp.y, +exp.m - 1, +exp.d); if (dt < PAX_TODAY) issues.push('Документ просрочен'); }
+  return issues;
+}
+
+
+// Validate exactly the cells that will be exported, including local corrections.
+function validatePaxCells(p, tpl, requiredDoc, cells, today = new Date()) {
+  const issues = tpl.columns.filter(c => c.req && !String(cells[c.key] ?? '').trim()).map(c => 'Не заполнено: ' + c.label);
+  if (requiredDoc && !p._useDoc && !String(cells.docNo || '').trim()) issues.push('Нет требуемого документа: ' + requiredDoc);
+  const parseDate = value => {
+    const text = String(value || '').trim().toUpperCase();
+    let match = text.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+    let day, month, year;
+    if (match) [, day, month, year] = match;
+    else if ((match = text.match(/^(\d{4})-(\d{2})-(\d{2})$/))) [, year, month, day] = match;
+    else if ((match = text.match(/^(\d{2}) ?([A-Z]{3}) ?(\d{2}|\d{4})$/))) {
+      day = match[1]; month = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'].indexOf(match[2]) + 1;
+      year = match[3].length === 2 ? (Number(match[3]) > today.getFullYear() % 100 + 20 ? 1900 : 2000) + Number(match[3]) : Number(match[3]);
+    } else return null;
+    const date = new Date(Number(year), Number(month)-1, Number(day));
+    return date.getFullYear() === Number(year) && date.getMonth() === Number(month)-1 && date.getDate() === Number(day) ? date : null;
+  };
+  for (const key of ['dob', 'docExpiry']) {
+    if (!cells[key]) continue;
+    const date = parseDate(cells[key]);
+    if (!date) issues.push(key === 'dob' ? 'Некорректная дата рождения' : 'Некорректный срок документа');
+    else if (key === 'dob' && date > today) issues.push('Дата рождения в будущем');
+    else if (key === 'docExpiry' && date < new Date(today.getFullYear(), today.getMonth(), today.getDate())) issues.push('Документ просрочен');
+  }
+  if (cells.sex && !['M','F','М','Ж','MALE','FEMALE'].includes(String(cells.sex).trim().toUpperCase())) issues.push('Некорректный пол');
   return issues;
 }
 
@@ -409,7 +439,7 @@ function PaxUnifyPanel({ list, orderNo, autoBind, onClose, onApplyRoster }) {
   const [edits, setEdits] = useState({});
   const [editing, setEditing] = useState(null);
   const [docPreview, setDocPreview] = useState(false);
-  const cellVal = (pi, p, c) => { const k = pi + ':' + c.key; return edits[k] != null ? edits[k] : paxCell(p, c.key, tpl); };
+  const cellVal = (pi, p, c) => { const k = String(p.person || p.serverId || p.id || pi) + ':' + c.key; return edits[k] != null ? edits[k] : paxCell(p, c.key, tpl); };
 
   const tpl = allTpls.find((t) => t.id === tplId) || allTpls[0];
   const route = PAX_ROUTE_OPTS.find((r) => r.key === routeKey);
@@ -418,7 +448,8 @@ function PaxUnifyPanel({ list, orderNo, autoBind, onClose, onApplyRoster }) {
   let pax = preparePax(list, requiredDoc);
   if (tpl.sort === 'surname') pax = [...pax].sort((a, b) => paxNameParts(a.name).surname.localeCompare(paxNameParts(b.name).surname, 'ru'));
 
-  const withIssues = pax.map((p) => ({ p, issues: validatePaxRow(p, tpl, requiredDoc) }));
+  const rowIssues = (p, i) => validatePaxCells(p, tpl, requiredDoc, Object.fromEntries(tpl.columns.map(c => [c.key, cellVal(i, p, c)])));
+  const withIssues = pax.map((p, i) => ({ p, issues: rowIssues(p, i) }));
   const problems = withIssues.filter((x) => x.issues.length);
   const readyCount = pax.length - problems.length;
 
@@ -426,6 +457,7 @@ function PaxUnifyPanel({ list, orderNo, autoBind, onClose, onApplyRoster }) {
   const rows = pax.map((p, pi) => tpl.columns.map((c) => cellVal(pi, p, c)));
 
   const doExport = async (fmt) => {
+    if (!pax.length || problems.length || editing) { toast('Заполните обязательные поля и завершите редактирование перед выгрузкой', 'err'); return; }
     const baseName = 'Список_пассажиров_' + (tpl.bindTo || tpl.name).replace(/[^\wА-Яа-яЁё-]+/g, '_') + (orderNo ? '_заказ_' + orderNo : '');
     if (['Excel', 'Word', 'CSV'].includes(fmt)) {
       try { const blob = await groupsApi.exportRoster({ format: fmt, headers: header, rows, delimiter: tpl.delimiter, encoding: tpl.encoding }); paxDownload(baseName + '.' + ({ Excel: 'xlsx', Word: 'docx', CSV: 'csv' })[fmt], blob, blob.type); toast('Список выгружен: ' + fmt, 'ok'); }
@@ -484,7 +516,7 @@ function PaxUnifyPanel({ list, orderNo, autoBind, onClose, onApplyRoster }) {
         <div style={{ flex: 1 }} />
         {PAX_EXPORT_FMTS.map(([fmt, ic]) => (
           <Button key={fmt} variant={fmt === 'Excel' ? 'primary' : 'secondary'} size="sm" icon={ic}
-            disabled={problems.length > 0 && fmt !== 'Excel' && false}
+            disabled={!pax.length || problems.length > 0 || !!editing}
             onClick={() => doExport(fmt)}>{fmt}</Button>
         ))}
       </>}>
@@ -494,14 +526,14 @@ function PaxUnifyPanel({ list, orderNo, autoBind, onClose, onApplyRoster }) {
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
           <div style={{ minWidth: 300, flex: 1 }}>
             <div className="label" style={{ marginBottom: 6 }}>Шаблон / назначение</div>
-            <Select value={tplId} onChange={(e) => setTplId(e.target.value)}
+            <Select value={tplId} onChange={(e) => { setTplId(e.target.value); setEdits({}); setEditing(null); }}
               options={allTpls.map((t) => ({ value: t.id, label: t.name + ' · ' + t.bind + (t.bindTo ? ' (' + t.bindTo + ')' : '') }))} />
           </div>
           <div style={{ minWidth: 220 }}>
             <div className="label" style={{ marginBottom: 6 }}>Направление (авто-выбор документа)</div>
             <div className="seg-toggle">
               {PAX_ROUTE_OPTS.map((r) => (
-                <button key={r.key} type="button" className={'seg-btn' + (routeKey === r.key ? ' active' : '')} onClick={() => setRouteKey(r.key)}>{r.label}</button>
+                <button key={r.key} type="button" className={'seg-btn' + (routeKey === r.key ? ' active' : '')} onClick={() => { setRouteKey(r.key); setEdits({}); setEditing(null); }}>{r.label}</button>
               ))}
             </div>
           </div>
@@ -549,7 +581,7 @@ function PaxUnifyPanel({ list, orderNo, autoBind, onClose, onApplyRoster }) {
                 {issues.map((iss, j) => <Pill key={j} tone="amber">{iss}</Pill>)}
               </div>
             ))}
-            <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>После исправления в карточках пассажиров список пересоберётся автоматически. Выгрузка Excel доступна всегда, остальные форматы — после исправления ошибок.</div>
+            <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>Исправьте данные в таблице или карточках пассажиров. Все форматы доступны после заполнения обязательных полей; правки в таблице применяются только к этой выгрузке.</div>
           </div>
         )}
       </div>
@@ -566,12 +598,12 @@ function PaxUnifyPanel({ list, orderNo, autoBind, onClose, onApplyRoster }) {
           <thead><tr><th style={{ width: 34 }}>#</th>{tpl.columns.map((c) => <th key={c.key}>{c.label}{c.req && <span style={{ color: 'var(--red)' }}> *</span>}</th>)}<th>Проверка</th></tr></thead>
           <tbody>
             {pax.map((p, i) => {
-              const issues = validatePaxRow(p, tpl, requiredDoc);
+              const issues = rowIssues(p, i);
               return (
                 <tr key={i}>
                   <td className="t-muted">{i + 1}</td>
                   {tpl.columns.map((c) => {
-                    const key = i + ':' + c.key;
+                    const key = String(p.person || p.serverId || p.id || i) + ':' + c.key;
                     const v = cellVal(i, p, c);
                     const isEdited = edits[key] != null;
                     if (editing === key) {

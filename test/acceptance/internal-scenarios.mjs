@@ -48,6 +48,13 @@ export const internalScenarios = {
   },
   async internalSupplier({ page, nav }) {
     await nav('Поставщики'); await page.getByText('Тестовый API поставщик', { exact: true }).first().click();
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 1000 });
+      const navigation = page.locator('.supplier-detail-navigation');
+      assert.ok(await navigation.evaluate(node => node.scrollWidth <= node.clientWidth + 1), 'Supplier navigation must wrap, not scroll');
+      await noOverflow(page);
+    }
+    await page.setViewportSize({ width: 1440, height: 1000 });
     await button(page, 'Работа с поставщиком').click(); await page.getByText('Тестовая услуга поставщика', { exact: true }).waitFor();
     await page.getByRole('heading', { name: 'Взаиморасчёты', exact: true }).waitFor();
     await button(page, 'Правила, реестр и акт сверки').click(); await page.getByRole('heading', { name: 'Бухгалтерия', exact: true }).waitFor();

@@ -323,7 +323,7 @@ function OceSec({ n, title, children }) {
   );
 }
 
-function OrderCreateModal({ open, onClose, onCreated, initialGroup = false, initialCustomer = null, clientOptions = [], companyOptions = [], draftScope = null, submitLabel = 'Найти услуги' }) {
+function OrderCreateModal({ open, onClose, onCreated, initialGroup = false, initialCustomer = null, clientOptions = [], companyOptions = [], draftScope = null, submitLabel = 'Создать заказ и подобрать услуги' }) {
   useOverlayLayer(open, onClose);
   const zIndex = useOverlayZIndex(open);
   const scope = draftScope || `OrderCreateModal/${initialCustomer?.id || 'new'}/${initialGroup}`;
@@ -437,7 +437,7 @@ function OrderCreateModal({ open, onClose, onCreated, initialGroup = false, init
         request_type: isGroup ? 'group' : clientType === 'org' ? 'corporate' : 'individual',
         ...(clientType === 'org' ? { client_company: company.id } : { client_person: selectedClient.id }),
         base_currency: getDefaultCurrency(),
-        participants: (clientType === 'org' ? employees : selClients).map((person, index) => participantPayloadFromUi({ ...person, person: person.source ? person.id : null, isContact: index === 0 })),
+        participants: (clientType === 'org' ? employees : selClients).map((person, index) => participantPayloadFromUi({ ...person, person: person.source ? person.id : null, isContact: false })),
         planned_start: orderDateOnly(depDate),
         planned_end: orderDateOnly(retDate),
         route: {
@@ -581,10 +581,10 @@ function OrderCreateModal({ open, onClose, onCreated, initialGroup = false, init
                   onDragEnd={trip === 'mc' ? () => setDragIdx(null) : undefined}>
                   {trip === 'mc' && <span className="oce-drag-handle" title="Перетащить для изменения порядка"><Icon name="more" style={{ width: 14, height: 14 }} /></span>}
                   <span className="idx">{i + 1}</span>
-                  <div className="oce-city" onClick={() => setCityPick({ idx: i })}>
+                  <button type="button" className="oce-city" onClick={() => setCityPick({ idx: i })}>
                     <Icon name="plane" />
-                    {cityLabel(code) ? <span>{cityLabel(code)}</span> : <span className="ph">Выберите город</span>}
-                  </div>
+                    {cityLabel(code) ? <span>{cityLabel(code)}</span> : <span className="ph">Выберите город</span>}<Icon name="chevRight" />
+                  </button>
                   {trip !== 'mc' && i === 0 && (
                     <button className="btn btn-secondary btn-icon btn-sm" title="Поменять местами" onClick={() => swapPts(0)}><Icon name="swap" /></button>
                   )}
@@ -628,6 +628,7 @@ function OrderCreateModal({ open, onClose, onCreated, initialGroup = false, init
           <div style={{ padding: '16px 30px', borderTop: '1px solid var(--line)', position: 'sticky', bottom: 0, background: 'var(--surface)', display: 'flex', alignItems: 'center', gap: 12 }}>
             <Button variant="secondary" onClick={onClose}>Отмена</Button>
             <div style={{ flex: 1 }} />
+            <span className="order-create-action-hint">Сначала сохраним заказ, затем откроем подбор услуг.</span>
             <Button variant="primary" icon={creating ? 'loader' : 'search'} onClick={findServices} disabled={creating}>{creating ? 'Создание…' : submitLabel}</Button>
           </div>
         </div>

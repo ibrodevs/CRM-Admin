@@ -328,7 +328,8 @@ export const scenarios = {
     const values = new Map(), storage = { getItem: key => values.get(key) || null, setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key) };
     const store = createDraftStore(storage, `${ids.tenant}:${ids.user}`);
     store.write('free-booking/DetailedSearchPanel', 'aviaParams', params);
-    store.write('free-booking/FreeBookingFlightPanel', 'liveOffers', [{ ...liveFlightOffer(flight, params), backendOffer: flight }]);
+    const secondFare = { ...flight, id: 'flight-offer-2', fare: { ...flight.fare, booking_class: 'B' }, price: { amount: '12567.89', currency: 'RUB' } };
+    store.write('free-booking/FreeBookingFlightPanel', 'liveOffers', [flight, secondFare].map(raw => ({ ...liveFlightOffer(raw, params), backendOffer: raw })));
     store.write('free-booking/FreeBookingFlightPanel', 'searched', true);
     store.write('free-booking/FreeBookingFlightPanel', 'view', 'cards');
     await page.evaluate(entries => entries.forEach(([key, value]) => localStorage.setItem(key, value)), [...values]);
@@ -336,12 +337,16 @@ export const scenarios = {
     // The production draft store restores the already open search window.
     await page.getByRole('heading', { name: 'Свободное бронирование', exact: true }).waitFor();
     await page.locator('.svcp-cattabs button').filter({ hasText: 'Авиабилеты' }).click();
-    pane = page.locator('.free-booking-service-pane:not([hidden])'); await pane.getByRole('button', { name: 'Тарифы', exact: true }).first().click();
+    pane = page.locator('.free-booking-service-pane:not([hidden])');
+    await pane.getByText('Рейсов: 1 · предложений: 2', { exact: true }).waitFor();
+    assert.equal(await pane.getByRole('button', { name: 'Тарифы', exact: true }).count(), 1, 'Identical flights share one card and retain both fares');
+    await pane.getByRole('button', { name: 'Тарифы', exact: true }).first().click();
     const itinerary = page.locator('details.flight-fare-itinerary'); await itinerary.waitFor();
     assert.equal(await itinerary.evaluate(node => node.open), false, 'The route must start collapsed');
     assert.match(await itinerary.locator('summary').innerText(), /18.*19/s, 'Summary must retain different departure and arrival days');
     await itinerary.locator('summary').click(); await itinerary.getByText('Самолёт: Airbus A320', { exact: true }).first().waitFor();
     assert.match(await itinerary.innerText(), /23:30/); assert.match(await itinerary.innerText(), /03:30/);
+    assert.equal(await page.locator('.fare-class-grid button').count(), 2, 'Each retained booking class is selectable');
     await page.screenshot({ animations: 'disabled', path: `${destination}/flight-details.png` });
   },
 };

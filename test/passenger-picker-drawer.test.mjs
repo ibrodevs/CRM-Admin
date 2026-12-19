@@ -1,3 +1,4 @@
+import { plural } from '../src/shared/ui/plural.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire, Module } from 'node:module';
@@ -9,7 +10,7 @@ const babel = require('next/dist/compiled/babel/core');
 function load(file, bindings) {
   const filename = fileURLToPath(new URL(file, import.meta.url));
   const mod = new Module(filename);
-  mod.require = (name) => bindings(name) || require(name);
+  mod.require = (name) => name.endsWith('plural.js') ? {plural} : bindings(name) || require(name);
   mod._compile(babel.transformSync(readFileSync(filename, 'utf8'), { filename, presets: ['next/babel'], configFile: false, babelrc: false, envName: 'test' }).code, filename);
   return mod.exports;
 }

@@ -68,3 +68,5 @@ export { flightCarriers, matchesFlightFilters } from './flights/itinerary.js';
 export { PassengerFaresPanel } from './flights/PassengerFaresPanel.jsx';
 
 export { saveSplitFlightLeg, selectSplitFlightLeg, selectFlightTicketMode } from './flights/flight-trip-mode.js';
+
+export { groupOffers, flightIdentity } from './search/offer-groups.js';
