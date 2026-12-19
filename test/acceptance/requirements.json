@@ -17,7 +17,8 @@
     "title": "Ширина вложенных окон",
     "browser": [
       "compactSelectors",
-      "orderDocument"
+      "orderDocument",
+      "expressOrder"
     ],
     "contracts": [
       "order-create-nested-overlay.test.mjs"

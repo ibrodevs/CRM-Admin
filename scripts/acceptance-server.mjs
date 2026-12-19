@@ -3,8 +3,19 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { cp, mkdir } from 'node:fs/promises';
 import path from 'node:path';
+import { createServer } from 'node:net';
+
+export async function assertPortAvailable(port) {
+  await new Promise((resolve, reject) => {
+    const probe = createServer();
+    probe.once('error', error => reject(new Error(`Acceptance port ${port} is unavailable: ${error.code}`)));
+    probe.listen(port, '127.0.0.1', () => probe.close(resolve));
+  });
+}
+
 
 export async function startAcceptanceServer() {
+  await assertPortAvailable(3179);
   const root = process.cwd();
   if (!existsSync('.next/BUILD_ID')) throw new Error('Build the production application before acceptance tests');
   const standalone = path.join(root, '.next/standalone');

@@ -191,3 +191,14 @@ table.receipt-registry-table .rec-import-actions .btn{flex:0 1 auto;white-space:
 .trip-detail-tabs{min-width:0;overflow:hidden}
 .trip-detail-tabs>.tabs{flex-wrap:nowrap;overflow-x:auto;max-width:100%;margin:0}
 .trip-detail-tabs>.tabs>.tab{flex:0 0 auto;white-space:nowrap}
+
+.order-create-heading{padding:22px 30px 18px}.order-create-body{padding:22px 30px;min-width:0}.order-create-footer{padding:16px 30px}
+@media(max-width:600px){
+ .order-create-heading{padding:18px 16px}.order-create-body{padding:16px}.order-create-footer{padding:12px 16px;flex-wrap:wrap}
+ .order-create-footer>.btn-primary{flex:1 1 100%;min-width:0;white-space:normal;height:auto;min-height:44px;padding:10px 12px}
+ .order-create-footer>div{display:none}.order-create-drawer .oce-sec{padding:12px}
+ .order-create-drawer .oce-client .mt{overflow-wrap:anywhere}.order-create-drawer .oce-route-row{gap:8px}
+}
+
+.order-create-type-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(max-width:600px){.order-create-type-grid{grid-template-columns:minmax(0,1fr)}}

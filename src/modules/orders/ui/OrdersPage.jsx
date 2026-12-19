@@ -487,7 +487,7 @@ function OrderCreateModal({ open, onClose, onCreated, initialGroup = false, init
           overflow: 'auto', boxShadow: 'var(--shadow-modal)', animation: 'slidein .26s cubic-bezier(.2,.9,.3,1)',
           display: 'flex', flexDirection: 'column' }}>
 
-          <div style={{ padding: '22px 30px 18px', position: 'sticky', top: 0, background: 'var(--surface)', zIndex: 2, borderBottom: '1px solid var(--line)' }}>
+          <div className="order-create-heading" style={{ position: 'sticky', top: 0, background: 'var(--surface)', zIndex: 2, borderBottom: '1px solid var(--line)' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <h2 style={{ fontSize: 22, fontWeight: 700, color: 'var(--ink)', margin: 0, letterSpacing: '-.02em' }}>Создание заказа</h2>
               <button type="button" className="modal-close" onClick={onClose}><Icon name="x" /></button>
@@ -495,10 +495,10 @@ function OrderCreateModal({ open, onClose, onCreated, initialGroup = false, init
           </div>
 
 
-          <div style={{ padding: '22px 30px', flex: 1 }}>
+          <div className="order-create-body" style={{ flex: 1 }}>
 
             <OceSec n={1} title="Тип клиента">
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <div className="order-create-type-grid">
                 <TypeCard iconName="building" label="Юридическое лицо" selected={clientType === 'org'} onClick={() => setClientType('org')} />
                 <TypeCard iconName="user" label="Физическое лицо" selected={clientType === 'person'} onClick={() => setClientType('person')} />
               </div>
@@ -625,7 +625,7 @@ function OrderCreateModal({ open, onClose, onCreated, initialGroup = false, init
           </div>
 
 
-          <div style={{ padding: '16px 30px', borderTop: '1px solid var(--line)', position: 'sticky', bottom: 0, background: 'var(--surface)', display: 'flex', alignItems: 'center', gap: 12 }}>
+          <div className="order-create-footer" style={{ borderTop: '1px solid var(--line)', position: 'sticky', bottom: 0, background: 'var(--surface)', display: 'flex', alignItems: 'center', gap: 12 }}>
             <Button variant="secondary" onClick={onClose}>Отмена</Button>
             <div style={{ flex: 1 }} />
             <span className="order-create-action-hint">Сначала сохраним заказ, затем откроем подбор услуг.</span>

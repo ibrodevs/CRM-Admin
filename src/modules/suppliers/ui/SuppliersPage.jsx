@@ -934,7 +934,7 @@ function SupplierCard({ supplier, onBack, onOpenOrder, onOpenChat, onNavigate })
 
 
       <div className="card supplier-detail-header">
-        <span className="oc-svc-ic" style={{ background: brand, width: 44, height: 44, borderRadius: 12 }}><Icon name="suppliers" style={{ width: 26, height: 26 }} /></span>
+        <span className="oc-svc-ic" style={{ background: brand.bg, color: brand.fg, border: '1px solid ' + brand.bd, width: 44, height: 44, borderRadius: 12 }}><Icon name="suppliers" style={{ width: 26, height: 26 }} /></span>
         <div style={{ flex: 1, minWidth: 200 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <h2 className="card-title">{s.name}</h2>

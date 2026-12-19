@@ -2,6 +2,19 @@ import assert from 'node:assert/strict';
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const noOverflow = async page => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
 export const internalScenarios = {
+  async expressOrder({ page, nav, destination }) {
+    await nav('Заказы');await button(page,'Добавить заказ').click();
+    const form=page.locator('.order-create-drawer');await form.getByRole('button',{name:'Создать заказ и подобрать услуги',exact:true}).waitFor();
+    for(const width of [1440,390,375]) {
+      await page.setViewportSize({width,height:1000});
+      assert.ok(await form.evaluate(n=>n.scrollWidth<=n.clientWidth+1),'Express order content and footer must fit the viewport');
+      await noOverflow(page);
+      await page.screenshot({animations:'disabled',path:`${destination}/express-order-${width}.png`});
+    }
+    await page.setViewportSize({width:1440,height:1000});await form.locator('.oce-city').first().click();
+    await page.getByRole('heading',{name:'Добавление города',exact:true}).waitFor();await page.keyboard.press('Escape');await form.waitFor();
+    await button(form,'Отмена').click();
+  },
   async internalTrips({ page, nav, fixture, destination }) {
     await nav('Поездки'); await button(page, 'Создать поездку').click();
     const drawer = page.getByRole('dialog', { name: 'Новая поездка', exact: true });
@@ -48,6 +61,7 @@ export const internalScenarios = {
   },
   async internalSupplier({ page, nav }) {
     await nav('Поставщики'); await page.getByText('Тестовый API поставщик', { exact: true }).first().click();
+    assert.ok(await page.locator('.supplier-detail-header .oc-svc-ic').evaluate(n => { const s = getComputedStyle(n); return s.backgroundColor !== 'rgba(0, 0, 0, 0)' && s.backgroundColor !== s.color; }), 'Supplier icon must have an actual readable brand background');
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 1000 });
       const navigation = page.locator('.supplier-detail-navigation .tabs');
