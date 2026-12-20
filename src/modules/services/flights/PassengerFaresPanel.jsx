@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { PeoplePickerDrawer } from '../../clients/index.js';
+import { flightPersonBirthDate, individualPassengerIssues } from './person-validation.js';
+import { PeoplePickerDrawer, PersonEditDrawer } from '../../clients/index.js';
 import { servicesApi } from '../api.js';
 import { StackPanel } from '../../locations/index.js';
 import { Button } from '../../../shared/ui/Button.jsx';
@@ -18,7 +19,7 @@ export function PassengerFaresPanel({ offer, params, onClose, onAdd, selectionMo
   const pax = freeFlightLocalPassengers(params.pax);
   const adultsOnly = pax.length > 0 && pax.every(p=>p.id.startsWith('adt-'));
   const [storedOffers,setOffers]=useState([]),[assignments,setAssignments]=useState({}),[people,setPeople]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState('');
-  const [rosterOpen,setRosterOpen]=useState(false),[targets,setTargets]=useState([]);
+  const [rosterOpen,setRosterOpen]=useState(false),[targets,setTargets]=useState([]),[editingPerson,setEditingPerson]=useState(null);
   const [personSlot,setPersonSlot]=useState(null),[fareSlot,setFareSlot]=useState(null),[fareClass,setFareClass]=useState(null);
   const [inspected,setInspected]=useState(null),[rules,setRules]=useState(null),[rulesBusy,setRulesBusy]=useState(false),[rulesError,setRulesError]=useState('');
   const individual = {...params,pax:{adt:1,chd:0,infNoSeat:0,infSeat:0,special:{},subsidized:{}}};
@@ -41,7 +42,8 @@ export function PassengerFaresPanel({ offer, params, onClose, onAdd, selectionMo
   const update=(id,key,value)=>setAssignments(cur=>({...cur,[id]:{...cur[id],[key]:value}}));
   const nameOf=person=>person?.full_name||[person?.surname,person?.given_name,person?.middle_name].filter(Boolean).join(' ');
   const chosen=pax.map(p=>({p,person:people.find(person=>person.id===assignments[p.id]?.person),offer:offers.find(offer=>offer.id===assignments[p.id]?.offer)}));
-  const valid=adultsOnly&&pax.length>0&&!loading&&chosen.every(row=>row.person&&row.offer&&row.offer.currency===offer.currency)&&new Set(chosen.map(row=>row.person?.id)).size===pax.length;
+  const incomplete=chosen.filter(row=>row.person&&individualPassengerIssues(row.person,params).length);
+  const valid=!incomplete.length&&adultsOnly&&pax.length>0&&!loading&&chosen.every(row=>row.person&&row.offer&&row.offer.currency===offer.currency)&&new Set(chosen.map(row=>row.person?.id)).size===pax.length;
   const total=chosen.reduce((sum,row)=>sum+(row.offer?row.offer.fare+row.offer.fee:0),0);
   const ready=chosen.filter(row=>row.person&&row.offer).length;
   const farePassenger=fareSlot==='bulk'?chosen.find(row=>targets.includes(row.p.id)&&row.person):chosen.find(row=>row.p.id===fareSlot);
@@ -69,9 +71,11 @@ export function PassengerFaresPanel({ offer, params, onClose, onAdd, selectionMo
       {error&&<div role="alert"><p>{error}</p><Button variant="secondary" disabled={loading} onClick={load}>Повторить расчёт</Button></div>}
       <div className="passenger-fare-rows">{chosen.map(row=>{
         const details=row.offer?freeFlightFareDetails(row.offer):null;
+        const issues=individualPassengerIssues(row.person,params);
         return <section className="passenger-fare-row" key={row.p.id} aria-label={row.person?nameOf(row.person):row.p.name}>
           <div className="passenger-fare-row-head"><label className="passenger-fare-target"><input type="checkbox" checked={targets.includes(row.p.id)} disabled={!row.person} onChange={e=>setTargets(current=>e.target.checked?[...new Set([...current,row.p.id])]:current.filter(id=>id!==row.p.id))} /><strong>{row.p.name}</strong></label><span>{row.person&&row.offer?'Тариф назначен':'Заполните данные'}</span></div>
           <Field label="Пассажир"><Button variant="secondary" className="passenger-fare-person" icon="user" iconRight="chevRight" onClick={()=>setPersonSlot(row.p.id)}>{row.person?nameOf(row.person):'Выбрать из картотеки'}</Button></Field>
+          {issues.length>0&&<div role="alert"><p>{issues.join(' ')}</p><Button variant="secondary" size="sm" icon="edit" onClick={()=>setEditingPerson(row.person.id)}>Исправить карточку пассажира</Button></div>}
           <Field label="Тариф для этого пассажира"><Button variant="secondary" className="passenger-fare-person" iconRight="chevRight" disabled={!row.person||loading||!offers.length} onClick={()=>{setFareClass(details?.code||classes[0]?.code);setFareSlot(row.p.id);}}>{details?`${details.name} · ${formatMoney(row.offer.fare+row.offer.fee,row.offer.currency)}`:'Выбрать тариф и посмотреть условия'}</Button></Field>
           {details?<div className="passenger-fare-assignment"><div className="passenger-fare-assignment-head"><div><strong>{nameOf(row.person)}</strong><span>{details.cabin} · {details.name} · класс {details.code}</span></div><div><strong>{formatMoney(row.offer.fare+row.offer.fee,row.offer.currency)}</strong><span>За одного взрослого · весь маршрут</span></div></div>
             <dl className="passenger-fare-conditions">{details.rules.map(rule=><div key={rule.k}><dt>{rule.k}</dt><dd>{rule.segments?rule.segments.map((segment,i)=><span key={i}>{segment.route}: {segment.v}</span>):rule.v}</dd></div>)}</dl>
@@ -81,6 +85,11 @@ export function PassengerFaresPanel({ offer, params, onClose, onAdd, selectionMo
         </section>;
       })}</div>
     </>}
+    {editingPerson&&<PersonEditDrawer personId={editingPerson} requireBirthDate onClose={()=>setEditingPerson(null)} onSaved={person=>{
+      const previous=people.find(row=>row.id===person.id);
+      setPeople(current=>current.map(row=>row.id===person.id?{...row,...person}:row));
+      if(flightPersonBirthDate(previous)!==flightPersonBirthDate(person))setAssignments(current=>Object.fromEntries(Object.entries(current).map(([id,row])=>[id,row.person===person.id?{person:row.person}:row])));
+    }} />}
     {rosterOpen&&<PeoplePickerDrawer open title="Состав пассажиров" options={participants?.length?participants:undefined} multiple minSelected={1} maxSelected={pax.length} value={chosen.filter(row=>row.person).map(row=>row.person)} onClose={()=>setRosterOpen(false)} onApply={rows=>{setPeople(rows.map(row=>({...row.person,id:row.personId})));setAssignments(current=>Object.fromEntries(pax.map((slot,index)=>{const person=rows[index];const prior=person?Object.values(current).find(item=>item.person===person.personId):null;return[slot.id,person?{person:person.personId,...(prior?.offer?{offer:prior.offer}:{})}:{}];})));setTargets([]);}} />}
     {personSlot&&<PeoplePickerDrawer options={participants?.length ? participants : undefined} open title="Выберите пассажира" sub={pax.find(p=>p.id===personSlot)?.name} multiple={false} value={people.filter(row=>row.id===assignments[personSlot]?.person)} excludeIds={chosen.filter(row=>row.p.id!==personSlot&&row.person).map(row=>row.person.id)} onClose={()=>setPersonSlot(null)} onApply={rows=>{
       const choice=rows[0],person=choice?.person;

@@ -14,13 +14,13 @@ export function travellerPeople(rows = []) {
 }
 export function proposalPassengerCounts(rows = [], date) {
   const counts = { adt: 0, chd: 0, infNoSeat: 0, infSeat: 0, special: {}, subsidized: {} };
-  const travel = new Date(`${date}T12:00:00`);
+  const travel = new Date(`${date}T00:00:00Z`);
   if (rows.length && (!isoDate(date) || !Number.isFinite(travel.getTime()) || travel.toISOString().slice(0, 10) !== date)) throw new Error('Укажите корректную дату поездки');
   for (const row of rows) {
     if (!isoDate(row.birth_date)) throw new Error(`Укажите дату рождения: ${row.name || 'командируемый'}`);
-    const birth = new Date(`${row.birth_date}T12:00:00`);
+    const birth = new Date(`${row.birth_date}T00:00:00Z`);
     if (!Number.isFinite(birth.getTime()) || birth > travel || birth.toISOString().slice(0,10) !== row.birth_date) throw new Error(`Проверьте дату рождения: ${row.name || 'командируемый'}`);
-    const age = travel.getFullYear() - birth.getFullYear() - (travel.getMonth() < birth.getMonth() || (travel.getMonth() === birth.getMonth() && travel.getDate() < birth.getDate()) ? 1 : 0);
+    const age = travel.getUTCFullYear() - birth.getUTCFullYear() - (travel.getUTCMonth() < birth.getUTCMonth() || (travel.getUTCMonth() === birth.getUTCMonth() && travel.getUTCDate() < birth.getUTCDate()) ? 1 : 0);
     counts[age < 2 ? 'infNoSeat' : age < 12 ? 'chd' : 'adt']++;
   }
   return counts;
@@ -30,7 +30,7 @@ export const sameTravellerRoster = (left = [],right = []) => JSON.stringify(left
 
 
 export function proposalTravellerIssues(rows = [], date) {
-  const travel = new Date(`${date}T12:00:00`);
+  const travel = new Date(`${date}T00:00:00Z`);
   if (!isoDate(date) || !Number.isFinite(travel.getTime()) || travel.toISOString().slice(0,10) !== date) return [];
   return rows.flatMap(person => {
     try { proposalPassengerCounts([person], date); return []; }

@@ -112,6 +112,23 @@ export async function installFixtures(context, baseURL) {
       return route.fulfill({ contentType: 'application/pdf', body: pdfBytes });
     }
     if (state.financeFailure && path === 'finance/obligations') return fulfill({ detail: 'Тестовая ошибка финансов' }, 503);
+    if (state.individualFares && method === 'POST' && path === 'service-searches') return fulfill({search_id:'individual-qa'},201);
+    if (state.individualFares && method === 'GET' && path === 'service-searches/individual-qa') return fulfill({status:'completed',offers_count:1});
+    if (state.individualFares && method === 'GET' && path === 'service-searches/individual-qa/offers') return fulfill(list([{...flight,id:'individual-flight-qa'}]));
+    if (state.individualFares && method === 'GET' && path === 'service-offers/individual-flight-qa/fare-rules') return fulfill({offer:{...flight,id:'individual-flight-qa'},fare_rules:{text:'Условия индивидуального тарифа'}});
+    if (state.individualFares && method === 'GET' && path === 'persons') return fulfill(list([{...person,surname:person.last_name,given_name:person.first_name,birth_date:null}]));
+    if (state.individualFares && method === 'GET' && path === `persons/${ids.person}`) return fulfill({...person,surname:person.last_name,given_name:person.first_name,birth_date:null});
+    if (state.individualFares && method === 'GET' && path === `persons/${ids.person}/loyalty-cards`) return fulfill(list([]));
+    if (state.rosterMode && method === 'GET' && path === `companies/${ids.company}/employees`) return fulfill(list([{ id: 'employee-roster', person: ids.person, person_detail: { ...person, gender: '', citizenship: 'RU', birth_date: '1942-03-14' }, department: null, position: 'Тестовый сотрудник', status: 'active' }]));
+    if (state.rosterMode && method === 'GET' && path === `persons/${ids.person}/documents`) {
+      if (state.rosterDocumentsFailure) return fulfill({error:{message:'Не удалось загрузить документы'}},503);
+      return fulfill(list([{id:'domestic-roster',type:'national_passport',number:'4510123456'},{id:'foreign-roster',type:'foreign_passport',number:'741234567',expires_at:'2031-03-14'}]));
+    }
+    if (state.rosterMode && method === 'POST' && path === 'roster-export') {
+      state.rosterExport=request.postDataJSON();
+      const {headers,rows,delimiter=';'}=state.rosterExport;
+      return route.fulfill({contentType:'text/csv; charset=utf-8',body:'\uFEFF'+[headers,...rows].map(row=>row.join(delimiter)).join('\n')});
+    }
     if (method === 'GET' && Object.hasOwn(payloads, path)) return fulfill(payloads[path]);
     if (method === 'GET' && emptyLists.includes(path)) return fulfill(list([]));
     state.unknown.push(`${method} ${path}`);

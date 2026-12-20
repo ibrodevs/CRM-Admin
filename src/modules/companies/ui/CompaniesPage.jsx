@@ -1,3 +1,4 @@
+import { companyExportRoster, employeeRosterRow } from '../model/export-roster.js';
 import { RegistryTable } from '../../../shared/ui/RegistryTable.jsx';
 import { RegistryWorkspace } from '../../../shared/drafts/RegistryWorkspace.jsx';
 import { SectionInfo } from '../../../shared/ui/SectionInfo.jsx';
@@ -252,6 +253,21 @@ function CompanyCard({ co, logoUrl, orders: allOrders = ORDERS, onBack, onOpenOr
   const [empQ, setEmpQ] = useState('');
   const [empView, setEmpView] = useState(null);
   const [unifyOpen, setUnifyOpen] = useState(false);
+  const [exportRoster, setExportRoster] = useState([]);
+  const [exportLoading, setExportLoading] = useState(false);
+  const [exportError, setExportError] = useState('');
+  const openUnify = async () => {
+    setExportLoading(true);
+    setExportError('');
+    try {
+      setExportRoster(await companyExportRoster(staff.employees, clientsApi));
+      setUnifyOpen(true);
+    } catch (error) {
+      setExportError(error.message || 'Не удалось подготовить документы сотрудников');
+    } finally {
+      setExportLoading(false);
+    }
+  };
   const [groupsOpen, setGroupsOpen] = useState(false);
   const loadStaff = async (signal) => {
     setStaffLoading(true);
@@ -325,13 +341,8 @@ function CompanyCard({ co, logoUrl, orders: allOrders = ORDERS, onBack, onOpenOr
   };
   const deptOf = (emp) => staff.departments.find((d) => d.id === emp.dept);
 
-  const empToPax = (e) => {
-    const docNo = (e.docNo || (e.doc ? String(e.doc).replace(/^ID\s+/i, '').trim() : '')) || '';
-    return { name: e.name, role: e.role || 'Взрослый', dob: (e.dob && e.dob !== '—') ? e.dob : '',
-      phone: e.phone || '', docType: e.docType || (docNo ? 'Загранпаспорт' : ''), docNo,
-      docExpiry: e.docExpiry || '', docStatus: e.docStatus || 'ok', _empId: e.id, _dept: e.dept || '' };
-  };
-  const paxList = staff.employees.map(empToPax);
+  const empToPax = employeeRosterRow;
+  const paxList = staff.employees.map(employee => empToPax(employee));
 
   const saveRosterMember = async (member, current) => {
     const split = String(member.name || '').trim().split(/\s+/);
@@ -360,6 +371,7 @@ function CompanyCard({ co, logoUrl, orders: allOrders = ORDERS, onBack, onOpenOr
       saved.push(await saveRosterMember(p, cur));
     }
     setStaff((current) => ({ ...current, employees: saved }));
+    setExportRoster(await companyExportRoster(saved, clientsApi));
   };
   const addGroupToStaff = async (members) => {
     const r = paxMergeAppend(paxList, members);
@@ -429,10 +441,11 @@ function CompanyCard({ co, logoUrl, orders: allOrders = ORDERS, onBack, onOpenOr
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                 <Button variant="secondary" icon="plus" onClick={() => setAddDept(true)}>Создать отдел</Button>
                 <Button variant="secondary" icon="users" onClick={() => setGroupsOpen(true)}>Группы пассажиров</Button>
-                <Button variant="secondary" icon="idcard" disabled={!staff.employees.length} onClick={() => setUnifyOpen(true)}>Унификация списка</Button>
+                <Button variant="secondary" icon="idcard" disabled={!staff.employees.length || exportLoading} onClick={openUnify}>{exportLoading ? 'Загрузка документов…' : 'Унификация списка'}</Button>
                 <Button icon="plus" onClick={() => setAddEmp({})}>Добавить сотрудника</Button>
               </div>
             </div>
+            {exportError && <div role="alert"><p>{exportError}</p><Button variant="secondary" disabled={exportLoading} onClick={openUnify}>Повторить загрузку документов</Button></div>}
 
             {!!staff.employees.length && (
               <div style={{ marginBottom: 16 }}>
@@ -454,7 +467,7 @@ function CompanyCard({ co, logoUrl, orders: allOrders = ORDERS, onBack, onOpenOr
               onClose={() => setAddEmp(null)} onCreate={addEmployee} />}
             {empView && <EmployeeProfileDrawer onOpenChat={onOpenChat} emp={empView} dept={deptOf(empView)} coName={co.name}
               onClose={() => setEmpView(null)} onOpenOrder={onOpenOrder} onRemove={removeEmployee} onEdit={(emp) => setAddEmp({ dept: emp.dept, initial: emp })} />}
-            {unifyOpen && <PaxUnifyPanel list={paxList} autoBind={co.name} onApplyRoster={applyRosterToStaff} onClose={() => setUnifyOpen(false)} />}
+            {unifyOpen && <PaxUnifyPanel list={exportRoster} autoBind={co.name} onApplyRoster={applyRosterToStaff} onClose={() => setUnifyOpen(false)} />}
             {groupsOpen && <PaxGroupsDrawer current={paxList} companyId={co.id} companyName={co.name} onAddGroup={addGroupToStaff} onClose={() => setGroupsOpen(false)} />}
           </div>
         );

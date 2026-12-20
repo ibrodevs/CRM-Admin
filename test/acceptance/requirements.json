@@ -91,10 +91,12 @@
     "number": 9,
     "title": "Выбор пассажиров",
     "browser": [
-      "peopleSelection"
+      "peopleSelection",
+      "rosterExport"
     ],
     "contracts": [
-      "people-picker.test.mjs"
+      "people-picker.test.mjs",
+      "qa-recheck.test.mjs"
     ]
   },
   {
@@ -155,10 +157,12 @@
     "title": "Документ из заказа",
     "browser": [
       "orderDocument",
-      "keyboardMenu"
+      "keyboardMenu",
+      "rosterExport"
     ],
     "contracts": [
-      "unified-person-drawer.test.mjs"
+      "unified-person-drawer.test.mjs",
+      "qa-recheck.test.mjs"
     ]
   },
   {
@@ -353,10 +357,12 @@
     "number": 32,
     "title": "Отдел и тревел-политика",
     "browser": [
-      "departmentPolicy"
+      "departmentPolicy",
+      "rosterExport"
     ],
     "contracts": [
-      "people-picker-context.test.mjs"
+      "people-picker-context.test.mjs",
+      "qa-recheck.test.mjs"
     ]
   },
   {

@@ -394,12 +394,13 @@ function HotelPicker({ participants, group = false, onApply, onCancel, currency,
 
 
   const proceedFromRoom = (tariff) => {
+    if (groupMode && !activeHotel.rooms.every(room => room.cap != null)) {
+      toast('Поставщик не передал вместимость номера — групповое размещение нельзя проверить', 'err');
+      return;
+    }
+    setActiveHotel(current => ({...current, terms_change:null}));
     setSelTariff(tariff);
     if (groupMode) {
-      if (!activeHotel.rooms.every((room) => room.cap != null)) {
-        toast('Поставщик не передал вместимость номера — групповое размещение нельзя проверить', 'err');
-        return;
-      }
 
       if (activeHotel.provider_adapter === 'hotelbook') {
         const slots = hotelRoomAssignments([], {}, 0, activeHotel.fare?.rooms).slots;

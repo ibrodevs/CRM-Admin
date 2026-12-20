@@ -1,3 +1,4 @@
+import { parseRosterDate } from '../src/modules/clients/model/roster-dates.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -12,7 +13,7 @@ test('required document number is rejected for both document-specific and corpor
 test('fare prices retain kopecks',()=>assert.match(formatMoney(632.81,'RUB'),/632,81/));
 test('one adult cannot search for two infants without seats',()=>assert.match(validateFreeFlightSearch({from:'SVO',to:'LED',depDate:'2027-01-28',trip:'ow',pax:{adt:1,infNoSeat:2}},new Date(2026,11,18)),/сопровождающий/));
 
-const cellsValidation=Function(`${extract('validatePaxCells')};return validatePaxCells;`)();
+const cellsValidation=Function('parseRosterDate',`${extract('validatePaxCells')};return validatePaxCells;`)(parseRosterDate);
 test('roster validation checks the actual edited export cells rather than stale profile values',()=>{
  const tpl={columns:[{key:'given',label:'Имя',req:true},{key:'docNo',label:'Документ',req:true},{key:'sex',label:'Пол',req:true},{key:'docExpiry',label:'Срок',req:true}]};
  const p={_useDoc:{type:'Паспорт РФ',no:'12345'}};

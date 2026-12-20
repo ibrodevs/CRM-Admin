@@ -1,3 +1,4 @@
+import {flightPersonBirthDate,individualPassengerIssues} from '../src/modules/services/flights/person-validation.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire,Module} from 'node:module';
@@ -11,14 +12,14 @@ test('four adults receive distinct real individual quotes and CRM assignments wi
  const segments=[{origin:'SVO',destination:'LED',departure:'2026-12-01T12:00:00',arrival:'2026-12-01T13:30:00',airline:'SU',flight_number:'100',journey_index:0}];
  const raw=Array.from({length:4},(_,i)=>({id:'offer-'+i,provider:'provider-1',provider_adapter:'ttbooking',itinerary:{segments},price:{amount:String(1000+i*100),currency:'RUB'},fare:{booking_class:'Y',name:`Тариф ${i+1}`,baggage:'1PC',refundable:i===0}}));
  const original={...liveFlightOffer({...raw[0],id:'group',price:{amount:'4000',currency:'RUB'}}),backendOffer:{...raw[0],provider:'provider-1'}};
- const people=Array.from({length:4},(_,i)=>({id:'person-'+i,surname:'Пассажир',given_name:String(i+1)}));
+ const people=Array.from({length:4},(_,i)=>({id:'person-'+i,surname:'Пассажир',given_name:String(i+1),birth_date:'1990-01-01'}));
  let cursor=0,effects=[],added,criteria;
  const cells=[],ran=new Set();
  const useState=initial=>{const i=cursor++;if(!(i in cells))cells[i]=initial;return[cells[i],next=>cells[i]=typeof next==='function'?next(cells[i]):next];};
  const useRef=initial=>{const i=cursor++;return cells[i]||=( {current:initial} );};
  const useEffect=fn=>{const i=cursor++;if(!ran.has(i)){ran.add(i);effects.push(fn);}};
  let rulesResolve;
- const bindings={useState,useRef,useEffect,freeFlightDraft,freeFlightFareDetails,freeFlightFareOptions,freeFlightLocalPassengers,searchFreeFlightOffers,liveFlightOffer,formatMoney:n=>String(n),servicesApi:{async search(payload){criteria=payload.criteria;return{search_id:'individual'};},async searchStatus(){return{status:'completed'};},async offers(){return{count:4,results:raw};},fareRules:()=>new Promise(resolve=>rulesResolve=resolve)},...Object.fromEntries(['SelectionSummary','StackPanel','Button','Field','PeoplePickerDrawer','Drawer','FlightFareSelector','FlightFareRulesPanel','InfoNotice'].map(n=>[n,n]))};
+ const bindings={flightPersonBirthDate,individualPassengerIssues,useState,useRef,useEffect,freeFlightDraft,freeFlightFareDetails,freeFlightFareOptions,freeFlightLocalPassengers,searchFreeFlightOffers,liveFlightOffer,formatMoney:n=>String(n),servicesApi:{async search(payload){criteria=payload.criteria;return{search_id:'individual'};},async searchStatus(){return{status:'completed'};},async offers(){return{count:4,results:raw};},fareRules:()=>new Promise(resolve=>rulesResolve=resolve)},...Object.fromEntries(['SelectionSummary','StackPanel','Button','Field','PeoplePickerDrawer','Drawer','FlightFareSelector','FlightFareRulesPanel','InfoNotice','PersonEditDrawer'].map(n=>[n,n]))};
  const hookModule=new Module(import.meta.filename);
  hookModule.require=n=>n==='react'?{useState,useRef,useEffect}:n.includes('../api.js')?{servicesApi:bindings.servicesApi}:n.includes('flight-fare-loader')?{createFlightFareLoader}:require(n);
  hookModule._compile(babel.transformSync(readFileSync(new URL('../src/modules/services/flights/useFlightFareData.jsx',import.meta.url),'utf8'),{filename:'useFlightFareData.jsx',presets:['next/babel'],configFile:false,babelrc:false,envName:'test'}).code,import.meta.filename);
@@ -40,6 +41,17 @@ test('four adults receive distinct real individual quotes and CRM assignments wi
   assert.deepEqual(picker.props.excludeIds,people.slice(0,i).map(person=>person.id));
   if(i===1){picker.props.onApply([{person:people[0],personId:people[0].id}]);assert.ok(nodes(render()).find(n=>n.type==='PeoplePickerDrawer'),'duplicate passenger is rejected');}
   picker.props.onApply([{person:people[i],personId:people[i].id}]);picker.props.onClose();
+  if(i===1){
+   const incomplete={...people[i],birth_date:''};fieldButton(i,'Пассажир').props.onClick();
+   const again=nodes(render()).find(n=>n.type==='PeoplePickerDrawer');again.props.onApply([{person:incomplete,personId:incomplete.id}]);again.props.onClose();
+   assert.ok(nodes(render()).some(n=>n.props.role==='alert'));
+   assert.equal(nodes(render().props.footer).find(n=>n.type==='Button').props.disabled,true);
+   assert.equal(nodes(render().props.footer).find(n=>n.type==='SelectionSummary').props.amount,null);
+   assert.match(fieldButton(0,'Тариф для этого пассажира').props.children,/Тариф 1/);
+   nodes(render()).find(n=>n.type==='Button'&&n.props.children==='Исправить карточку пассажира').props.onClick();
+   const editor=nodes(render()).find(n=>n.type==='PersonEditDrawer');assert.equal(editor.props.personId,people[i].id);editor.props.onSaved(people[i]);editor.props.onClose();
+   assert.equal(rows()[0].props['aria-label'],'Пассажир 1');
+  }
   fieldButton(i,'Тариф для этого пассажира').props.onClick();
   const chooser=nodes(render()).find(n=>n.type==='FlightFareSelector');
   assert.equal(chooser.props.inline,true);

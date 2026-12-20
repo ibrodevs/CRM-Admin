@@ -187,6 +187,43 @@ export const scenarios = {
     await button(page, 'Для тестового отдела · Для отдела').waitFor(); assert.equal(fixture.savedFilters[0].department, 7);
     await closeTop(page);
   },
+  async rosterExport({ page, nav, fixture, destination }) {
+    fixture.rosterMode=true;
+    await nav('Компании'); await page.locator('.registry-workspace tbody tr').first().locator('td').nth(2).click();
+    await button(page,'Сотрудники').click();
+    fixture.rosterDocumentsFailure=true;
+    await button(page,'Унификация списка').click();
+    await page.getByRole('alert').filter({hasText:'Не удалось загрузить документы'}).waitFor();
+    assert.equal(await page.getByRole('heading',{name:'Унификация списка пассажиров',exact:true}).count(),0,'Failed documents must not look like an empty passport list');
+    fixture.rosterDocumentsFailure=false;
+    await button(page,'Повторить загрузку документов').click();
+    const panel=page.getByRole('dialog',{name:'Унификация списка пассажиров',exact:true});await panel.waitFor();
+    const template=panel.getByLabel('Шаблон списка пассажиров',{exact:true});
+    const row=panel.locator('table.tbl tbody tr').first();
+    assert.equal(await row.locator('td').nth(5).innerText(),'—','Unknown gender stays blank');
+    assert.equal(await button(panel,'CSV').isDisabled(),true);
+    await button(panel,'Внутренний (РФ)').click();
+    await row.getByLabel(/Документ для/).locator('option[value="domestic-roster"]').waitFor({state:'attached'});
+    assert.equal(await row.getByLabel(/Документ для/).inputValue(),'domestic-roster');
+    assert.match(await row.innerText(),/4510123456/);assert.match(await row.innerText(),/14\.03\.1942/);
+    await row.locator('td').nth(5).click();await row.locator('input').fill('Ж');await row.locator('input').press('Enter');
+    assert.equal(await button(panel,'CSV').isEnabled(),true);
+    await row.getByLabel(/Документ для/).selectOption('foreign-roster');
+    assert.match(await row.innerText(),/741234567/);assert.equal(await row.getByLabel(/Документ для/).inputValue(),'foreign-roster');
+    await row.locator('td').nth(6).click();await row.locator('input').fill('');await row.locator('input').press('Enter');
+    assert.equal(await button(panel,'Excel').isDisabled(),true);assert.equal(await button(panel,'CSV').isDisabled(),true);
+    await row.locator('td').nth(6).click();await row.locator('input').fill('741234567');await row.locator('input').press('Enter');
+    const downloaded=page.waitForEvent('download');await button(panel,'CSV').click();const download=await downloaded;
+    const file=await download.path();const csv=await readFile(file,'utf8');
+    assert.match(csv,/741234567/);assert.match(csv,/14\.03\.1942/);assert.match(csv,/Ж/);
+    assert.equal(fixture.rosterExport.rows[0][3],'Ж');
+    for(const id of ['s7','pegasus']) {
+      await template.selectOption(id);
+      assert.equal(await button(panel,'CSV').isDisabled(),true,'Template change must preserve unknown canonical gender');
+      assert.doesNotMatch(await row.locator('td').nth(4).innerText(),/MALE|М/);
+    }
+    await page.screenshot({path:`${destination}/roster-validation.png`,animations:'disabled'});
+  },
   async departmentPolicy({ page, nav, fixture, ids, destination }) {
     await nav('Компании'); await page.locator('.registry-workspace tbody tr').first().locator('td').nth(2).click();
     await button(page, 'Сотрудники').click(); await button(page, 'Создать отдел').click();
@@ -318,7 +355,7 @@ export const scenarios = {
     await button(page, 'Добавить участника').click(); await row.waitFor(); assert.equal(await row.getByRole('checkbox').isChecked(), false);
     await picker.getByRole('button', { name: 'Отмена', exact: true }).click();
   },
-  async flightDetails({ page, nav, ids, destination }) {
+  async flightDetails({ page, nav, fixture, ids, destination }) {
     const open = async () => { await nav('Подбор услуг'); await content(page).locator('button').filter({ hasText: 'ЖД билетыЖелезнодорожные' }).click(); await page.locator('.svcp-cattabs button').filter({ hasText: 'Авиабилеты' }).click(); };
     await open();
     let pane = page.locator('.free-booking-service-pane:not([hidden])');
@@ -348,5 +385,26 @@ export const scenarios = {
     assert.match(await itinerary.innerText(), /23:30/); assert.match(await itinerary.innerText(), /03:30/);
     assert.equal(await page.locator('.fare-class-grid button').count(), 2, 'Each retained booking class is selectable');
     await page.screenshot({ animations: 'disabled', path: `${destination}/flight-details.png` });
+    fixture.individualFares=true;
+    await button(page,'Пассажиры').click();
+    const personal=page.getByRole('dialog',{name:'Тарифы по пассажирам',exact:true});await personal.waitFor();
+    await button(personal,'Пассажир').click();
+    const picker=page.locator('.people-picker-drawer');await picker.waitFor();
+    await picker.locator('.people-picker-row').filter({hasText:'Иванов Иван Иванович'}).getByRole('radio').check();
+    await button(picker,'Применить').click();
+    await personal.getByRole('alert').filter({hasText:'Укажите дату рождения'}).waitFor();
+    assert.equal(await button(personal,'В подборку').isDisabled(),true);
+    await button(personal,'Тариф для этого пассажира').click();
+    const choice=page.locator('.flight-tariff-choice-drawer');await choice.waitFor();
+    await choice.getByText('1 место',{exact:true}).waitFor();
+    await button(choice,'Выбрать тариф').click();
+    await personal.locator('.passenger-fare-assignment').waitFor();
+    assert.equal(await button(personal,'В подборку').isDisabled(),true,'Missing DOB still blocks final addition after fare assignment');
+    await button(personal,'Исправить карточку пассажира').click();
+    await page.getByRole('heading',{name:'Карточка пассажира',exact:true}).waitFor();
+    await page.keyboard.press('Escape');await personal.waitFor();
+    assert.equal(await personal.locator('.passenger-fare-assignment').count(),1,'Closing the editor preserves the assigned quote');
+    await page.screenshot({animations:'disabled',path:`${destination}/individual-fare-incomplete.png`});
+
   },
 };

@@ -1,3 +1,4 @@
+import { parseRosterDate, formatRosterDate } from '../model/roster-dates.js';
 import { ClientCreateModal } from './ClientsPage.jsx';
 import { groupsApi } from '../../orders/api.js';
 import { companiesApi } from '../../companies/api.js';
@@ -79,14 +80,7 @@ function paxParseDate(d) {
   return m ? { d: m[1], m: m[2], y: m[3] } : null;
 }
 function fmtPaxDate(d, style) {
-  const p = paxParseDate(d);
-  if (!p) return d || '';
-  switch (style) {
-    case 'ISO': return `${p.y}-${p.m}-${p.d}`;
-    case 'EN_MON': return `${p.d} ${PAX_MON_EN[+p.m - 1]} ${p.y}`;
-    case 'AVIA': return `${p.d}${PAX_MON_EN[+p.m - 1]}${p.y.slice(2)}`;
-    default: return `${p.d}.${p.m}.${p.y}`;
-  }
+  return formatRosterDate(d, style);
 }
 
 
@@ -197,18 +191,18 @@ const PAX_TEMPLATE_PRESETS = [
 
 
 function paxDocsOf(p) {
-  const normalizeType = value => ({ national_passport: 'Паспорт РФ', 'Общегражданский паспорт': 'Паспорт РФ', foreign_passport: 'Загранпаспорт', id_card: 'ID Card', 'ID-карта': 'ID Card', birth_certificate: 'Свидетельство о рождении' })[value] || value;
-  const docs = [];
-  if (p.docType) docs.push({ type: normalizeType(p.docType), no: p.docNo || '', expiry: p.docExpiry || '' });
-  (p.documents || []).forEach((d) => docs.push({ type: normalizeType(d.docType || d.type), no: d.number || d.no || d.docNo || '', expiry: d.expires_at || d.expiry || d.docExpiry || '' }));
+  const normalizeType = value => ({ national_passport:'Паспорт РФ', 'Общегражданский паспорт':'Паспорт РФ', foreign_passport:'Загранпаспорт', id_card:'ID Card', 'ID-карта':'ID Card', birth_certificate:'Свидетельство о рождении' })[value] || value;
+  const docs=(p.documents || []).map((d,i)=>({id:String(d.id || `doc-${i}`),type:normalizeType(d.docType || d.type),no:d.number || d.no || d.docNo || '',expiry:d.expires_at || d.expiry || d.docExpiry || ''}));
+  if(p.docType && p.docNo && !docs.some(d=>d.type===normalizeType(p.docType)&&d.no===p.docNo))docs.push({id:'primary',type:normalizeType(p.docType),no:p.docNo,expiry:p.docExpiry || ''});
   return docs;
 }
+
 function preparePax(list, requiredDoc) {
   return (list || []).map((p) => {
     const _sex = ({ male: 'M', female: 'F', 'Мужской': 'M', 'Женский': 'F' })[p.gender] || p.sex || '';
     const _nat = p.nationality || p.citizenship || '';
     const docs = paxDocsOf(p);
-    const _useDoc = requiredDoc ? (docs.find((d) => d.type === requiredDoc) || null) : (docs[0] || null);
+    const _useDoc = requiredDoc ? (docs.find((d) => d.type === requiredDoc && d.no) || docs.find(d=>d.type===requiredDoc) || null) : (docs[0] || null);
     return { ...p, _sex, _nat, _useDoc, _docs: docs };
   });
 }
@@ -240,7 +234,7 @@ function validatePaxRow(p, tpl, requiredDoc) {
   if (need.has('nationality') && !p._nat) issues.push('Не заполнено гражданство');
   if (requiredDoc && !p._useDoc) issues.push('Нет требуемого документа: ' + requiredDoc);
   if (need.has('docType') && !(p._useDoc && p._useDoc.type)) issues.push('Не указан тип документа');
-  if (need.has('docNo') && !(p._useDoc && String(p._useDoc.no || '').trim())) issues.push('Не указан номер документа');
+  if (need.has('docNo') && !(p._useDoc && String(p._useDoc.no || '').replace(/[\s—–-]/g,''))) issues.push('Не указан номер документа');
   if (need.has('docExpiry') && !(p._useDoc && p._useDoc.expiry)) issues.push('Отсутствует срок действия документа');
   const exp = paxParseDate(p._useDoc && p._useDoc.expiry);
   if (exp) { const dt = new Date(+exp.y, +exp.m - 1, +exp.d); if (dt < PAX_TODAY) issues.push('Документ просрочен'); }
@@ -250,27 +244,16 @@ function validatePaxRow(p, tpl, requiredDoc) {
 
 // Validate exactly the cells that will be exported, including local corrections.
 function validatePaxCells(p, tpl, requiredDoc, cells, today = new Date()) {
+  const todayKey=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
   const issues = tpl.columns.filter(c => c.req && !String(cells[c.key] ?? '').trim()).map(c => 'Не заполнено: ' + c.label);
+  if (tpl.columns.some(col=>col.key==='docNo'&&col.req) && cells.docNo && !String(cells.docNo).replace(/[\s—–-]/g,'')) issues.push('Не указан номер документа');
   if (requiredDoc && !p._useDoc && !String(cells.docNo || '').trim()) issues.push('Нет требуемого документа: ' + requiredDoc);
-  const parseDate = value => {
-    const text = String(value || '').trim().toUpperCase();
-    let match = text.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
-    let day, month, year;
-    if (match) [, day, month, year] = match;
-    else if ((match = text.match(/^(\d{4})-(\d{2})-(\d{2})$/))) [, year, month, day] = match;
-    else if ((match = text.match(/^(\d{2}) ?([A-Z]{3}) ?(\d{2}|\d{4})$/))) {
-      day = match[1]; month = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'].indexOf(match[2]) + 1;
-      year = match[3].length === 2 ? (Number(match[3]) > today.getFullYear() % 100 + 20 ? 1900 : 2000) + Number(match[3]) : Number(match[3]);
-    } else return null;
-    const date = new Date(Number(year), Number(month)-1, Number(day));
-    return date.getFullYear() === Number(year) && date.getMonth() === Number(month)-1 && date.getDate() === Number(day) ? date : null;
-  };
   for (const key of ['dob', 'docExpiry']) {
     if (!cells[key]) continue;
-    const date = parseDate(cells[key]);
+    const date = parseRosterDate(cells[key], { today, kind: key, original: key === 'dob' ? p.dob : p._useDoc?.expiry });
     if (!date) issues.push(key === 'dob' ? 'Некорректная дата рождения' : 'Некорректный срок документа');
-    else if (key === 'dob' && date > today) issues.push('Дата рождения в будущем');
-    else if (key === 'docExpiry' && date < new Date(today.getFullYear(), today.getMonth(), today.getDate())) issues.push('Документ просрочен');
+    else if (key === 'dob' && date.toISOString().slice(0,10) > todayKey) issues.push('Дата рождения в будущем');
+    else if (key === 'docExpiry' && date.toISOString().slice(0,10) < todayKey) issues.push('Документ просрочен');
   }
   if (cells.sex && !['M','F','М','Ж','MALE','FEMALE'].includes(String(cells.sex).trim().toUpperCase())) issues.push('Некорректный пол');
   return issues;
@@ -437,15 +420,18 @@ function PaxUnifyPanel({ list, orderNo, autoBind, onClose, onApplyRoster }) {
   const [editorTpl, setEditorTpl] = useState(undefined);
   const [editorOpen, setEditorOpen] = useState(false);
   const [edits, setEdits] = useState({});
+  const [documentChoices,setDocumentChoices]=useState({});
   const [editing, setEditing] = useState(null);
   const [docPreview, setDocPreview] = useState(false);
   const cellVal = (pi, p, c) => { const k = String(p.person || p.serverId || p.id || pi) + ':' + c.key; return edits[k] != null ? edits[k] : paxCell(p, c.key, tpl); };
 
-  const tpl = allTpls.find((t) => t.id === tplId) || allTpls[0];
+  const selectedTemplate = allTpls.find((t) => t.id === tplId) || allTpls[0];
   const route = PAX_ROUTE_OPTS.find((r) => r.key === routeKey);
-  const requiredDoc = route.doc || tpl.requiredDoc;
+  const requiredDoc = route.doc || selectedTemplate.requiredDoc;
 
-  let pax = preparePax(list, requiredDoc);
+  let pax = preparePax(list, requiredDoc).map((row,i)=>({...row,_useDoc:Object.hasOwn(documentChoices,String(row.person || row.serverId || row.id || i)) ? row._docs.find(d=>d.id===documentChoices[String(row.person || row.serverId || row.id || i)]) || null : row._useDoc}));
+  const genericDocumentLabel=!userTpls.some(row=>row.id===selectedTemplate.id)&&pax.some(row=>row._useDoc&&row._useDoc.type!==selectedTemplate.requiredDoc);
+  const tpl={...selectedTemplate,columns:selectedTemplate.columns.map(col=>genericDocumentLabel&&col.key==='docNo'?{...col,label:selectedTemplate.lang==='EN'?'Document Number':'Номер документа'}:col)};
   if (tpl.sort === 'surname') pax = [...pax].sort((a, b) => paxNameParts(a.name).surname.localeCompare(paxNameParts(b.name).surname, 'ru'));
 
   const rowIssues = (p, i) => validatePaxCells(p, tpl, requiredDoc, Object.fromEntries(tpl.columns.map(c => [c.key, cellVal(i, p, c)])));
@@ -526,14 +512,14 @@ function PaxUnifyPanel({ list, orderNo, autoBind, onClose, onApplyRoster }) {
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
           <div style={{ minWidth: 300, flex: 1 }}>
             <div className="label" style={{ marginBottom: 6 }}>Шаблон / назначение</div>
-            <Select value={tplId} onChange={(e) => { setTplId(e.target.value); setEdits({}); setEditing(null); }}
+            <Select aria-label="Шаблон списка пассажиров" value={tplId} onChange={(e) => { setTplId(e.target.value); setDocumentChoices({}); setEdits({}); setEditing(null); }}
               options={allTpls.map((t) => ({ value: t.id, label: t.name + ' · ' + t.bind + (t.bindTo ? ' (' + t.bindTo + ')' : '') }))} />
           </div>
           <div style={{ minWidth: 220 }}>
             <div className="label" style={{ marginBottom: 6 }}>Направление (авто-выбор документа)</div>
             <div className="seg-toggle">
               {PAX_ROUTE_OPTS.map((r) => (
-                <button key={r.key} type="button" className={'seg-btn' + (routeKey === r.key ? ' active' : '')} onClick={() => { setRouteKey(r.key); setEdits({}); setEditing(null); }}>{r.label}</button>
+                <button key={r.key} type="button" className={'seg-btn' + (routeKey === r.key ? ' active' : '')} onClick={() => { setRouteKey(r.key); setDocumentChoices({}); setEdits({}); setEditing(null); }}>{r.label}</button>
               ))}
             </div>
           </div>
@@ -541,7 +527,7 @@ function PaxUnifyPanel({ list, orderNo, autoBind, onClose, onApplyRoster }) {
           <Button variant="secondary" icon="plus" onClick={() => { setEditorTpl(null); setEditorOpen(true); }}>Новый шаблон</Button>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
-          <Pill tone="blue"><Icon name="idcard" style={{ width: 12, height: 12, verticalAlign: -2 }} /> Документ: {requiredDoc}</Pill>
+          <Pill tone="blue"><Icon name="idcard" style={{ width: 12, height: 12, verticalAlign: -2 }} /> Предпочтительный документ: {requiredDoc}</Pill>
           <Pill tone="gray">Язык: {tpl.lang}</Pill>
           <Pill tone="gray">ФИО: {(PAX_NAME_STYLES.find((s) => s[0] === tpl.nameStyle) || [])[1]}</Pill>
           <Pill tone="gray">Дата: {(PAX_DATE_STYLES.find((s) => s[0] === tpl.dateStyle) || [])[1]}</Pill>
@@ -592,16 +578,20 @@ function PaxUnifyPanel({ list, orderNo, autoBind, onClose, onApplyRoster }) {
         {Object.keys(edits).length > 0 && <Button variant="ghost" size="sm" icon="refund" onClick={() => setEdits({})}>Сбросить правки ({Object.keys(edits).length})</Button>}
         <Button variant="secondary" size="sm" icon="eye" onClick={() => setDocPreview(true)}>Предпросмотр документа</Button>
       </div>
-      <div style={{ fontSize: 12, color: 'var(--muted)', margin: '0 0 8px' }}>Нажмите на ячейку, чтобы внести корректировку перед выгрузкой — правки применятся к документу.</div>
+      <div style={{ fontSize: 12, color: 'var(--muted)', margin: '0 0 8px' }}>Документ первоначально выбирается по направлению поездки. Его можно заменить в строке пассажира; изменения применятся только к этой выгрузке. Нажмите на ячейку для ручной корректировки.</div>
       <div className="table-card" style={{ overflowX: 'auto' }}>
         <table className="tbl">
-          <thead><tr><th style={{ width: 34 }}>#</th>{tpl.columns.map((c) => <th key={c.key}>{c.label}{c.req && <span style={{ color: 'var(--red)' }}> *</span>}</th>)}<th>Проверка</th></tr></thead>
+          <thead><tr><th style={{ width: 34 }}>#</th><th>Выбранный документ</th>{tpl.columns.map((c) => <th key={c.key}>{c.label}{c.req && <span style={{ color: 'var(--red)' }}> *</span>}</th>)}<th>Проверка</th></tr></thead>
           <tbody>
             {pax.map((p, i) => {
               const issues = rowIssues(p, i);
               return (
                 <tr key={i}>
                   <td className="t-muted">{i + 1}</td>
+                  <td><Select aria-label={`Документ для ${p.name}`} value={p._useDoc?.id || ''} options={[{value:'',label:'Нет подходящего документа'},...p._docs.map(doc=>({value:doc.id,label:`${doc.type} · ${doc.no ? '••••'+doc.no.slice(-4) : 'номер не указан'}`}))]} onChange={event=>{
+                    const personKey=String(p.person || p.serverId || p.id || i);
+                    setDocumentChoices(current=>({...current,[personKey]:event.target.value}));setEdits(current=>Object.fromEntries(Object.entries(current).filter(([key])=>!['docType','docNo','docExpiry'].some(field=>key===personKey+':'+field))));setEditing(null);
+                  }} /></td>
                   {tpl.columns.map((c) => {
                     const key = String(p.person || p.serverId || p.id || i) + ':' + c.key;
                     const v = cellVal(i, p, c);

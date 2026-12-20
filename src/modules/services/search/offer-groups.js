@@ -4,11 +4,11 @@ export function flightIdentity(offer) {
   const raw = offer.backendOffer || offer.selectedOffer || offer;
   const segments = raw.itinerary?.segments || offer.itinerary?.segments;
   if (!segments?.length) return `unknown:${offer.id}`;
-  return JSON.stringify([raw.provider || raw.supplier || offer.supplierId, raw.provider_adapter || offer.provider_adapter, segments.map(s => [s.origin,s.destination,s.departure,s.arrival,s.airline,s.flight_number,s.journey_index])]);
+  return JSON.stringify([raw.provider || raw.supplier || offer.supplierId, raw.provider_adapter || offer.provider_adapter, raw.price?.currency || offer.currency, segments.map(s => [s.origin,s.destination,s.departure,s.arrival,s.airline,s.flight_number,s.journey_index])]);
 }
 export function hotelIdentity(offer) {
   const id = offer.itinerary?.property_id || offer.itinerary?.hotel_id || offer.hotel_id;
-  return id ? JSON.stringify([offer.provider || offer.supplierId,offer.provider_adapter,id]) : `unknown:${offer.id}`;
+  return id ? JSON.stringify([offer.provider || offer.supplierId || offer.supplier,offer.provider_adapter,id]) : `unknown:${offer.id}`;
 }
 export function groupOffers(offers, identity) {
   const groups = new Map();
