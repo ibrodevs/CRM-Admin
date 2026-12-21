@@ -16,14 +16,15 @@ test('workspace permissions match effective rights, not role labels, including O
 
 function harness() {
   let auth={status:'authenticated',locked:false,user:{is_superuser:true}}, cursor=0, failure;
-  const cells=[], calls=[];
-  const react={...React,useState(initial){const i=cursor++;if(!(i in cells))cells[i]=typeof initial==='function'?initial():initial;return[cells[i],v=>{cells[i]=typeof v==='function'?v(cells[i]):v;}];},useCallback:fn=>fn,useMemo:fn=>fn(),useEffect(){}};
+  const cells=[], calls=[], overrides=new Map();
+  const react={...React,useState(initial){const i=cursor++;if(!(i in cells))cells[i]=typeof initial==='function'?initial():initial;return[cells[i],v=>{cells[i]=typeof v==='function'?v(cells[i]):v;}];},useRef(initial){const i=cursor++;if(!(i in cells))cells[i]={current:initial};return cells[i];},useCallback:fn=>fn,useMemo:fn=>fn(),useEffect(){}};
   const apis=new Map();
   const bindings=new Proxy({}, {get:(_,name)=>{
     if(!name.endsWith('Api'))return value=>value;
     if(!apis.has(name))apis.set(name,new Proxy({}, {get:(_,method)=>async()=>{
       calls.push(`${name}.${String(method)}`);
       if(failure?.api===name)throw failure.error;
+      if(overrides.has(name))return overrides.get(name)();
       return name==='financeOverviewApi'?{balance:42}:{results:[{id:`${name}-${String(method)}`}]};
     }}));
     return apis.get(name);
@@ -31,7 +32,7 @@ function harness() {
   const filename=new URL('../src/legacy/compatibility/workspace-provider.jsx',import.meta.url).pathname, mod=new Module(filename);
   mod.require=name=>name==='react'?react:!name.startsWith('.')?require(name):name.includes('workspace-resource-access')?{workspaceResourceAccess}:name.includes('auth-context')?{useAuth:()=>auth}:name.includes('workspace/context')?{WorkspaceContext:React.createContext(null)}:name.includes('client.js')?{resultsOf:v=>v?.results||[],resourceStatusFromError:e=>e.status===403?'forbidden':'error'}:bindings;
   mod._compile(babel.transformSync(readFileSync(filename,'utf8'),{filename,presets:['next/babel'],configFile:false,babelrc:false,envName:'test'}).code,filename);
-  return {calls,setUser(user){auth={...auth,user};},setFailure(value){failure=value;},render(){cursor=0;return mod.exports.WorkspaceProvider({children:'work'}).props.value;}};
+  return {calls,setApi(name,fn){overrides.set(name,fn);},setUser(user){auth={...auth,user};},setFailure(value){failure=value;},render(){cursor=0;return mod.exports.WorkspaceProvider({children:'work'}).props.value;}};
 }
 
 test('workspace never starts forbidden requests and drops previously loaded restricted data', async () => {
@@ -57,4 +58,15 @@ test('allowed endpoint failures are still visible and retryable rather than conv
   assert.equal(h.render().error,error);assert.equal(h.render().resources.finance.status,'error');
   h.setFailure(null);await h.render().reload();assert.equal(h.render().error,null);assert.equal(h.render().resources.finance.status,'success');
   h.calls.length=0;h.setUser(null);await h.render().reload();assert.equal(h.calls.length,0);
+});
+
+
+test('a late earlier refresh cannot replace the latest saved proposal snapshot',async()=>{
+ const h=harness();let release;let n=0;
+ h.setUser({permissions:['offers.view']});
+ h.setApi('proposalListApi',()=>++n===1?new Promise(resolve=>{release=resolve;}):{results:[{id:'latest',interactive:{title:'Новая версия'}}]});
+ const earlier=h.render().reload();await Promise.resolve();
+ await h.render().reload();assert.equal(h.render().proposals[0].id,'latest');
+ release({results:[{id:'old',interactive:{title:'Старый черновик'}}]});await earlier;
+ assert.equal(h.render().proposals[0].id,'latest');
 });

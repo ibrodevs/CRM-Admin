@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 const require=createRequire(import.meta.url), babel=require('next/dist/compiled/babel/core');
 test('PIN recovery defers requests while locked and preserves loaded forms during refresh',async()=>{
   let auth={status:'authenticated',locked:true,user:{is_superuser:true}}, cursor=0, requests=0, release;
-  const cells=[], React=require('react'), react={...React,useState(initial){const i=cursor++;if(!(i in cells))cells[i]=typeof initial==='function'?initial():initial;return[cells[i],v=>{cells[i]=typeof v==='function'?v(cells[i]):v;}];},useCallback:fn=>fn,useMemo:fn=>fn(),useEffect(){}};
+  const cells=[], React=require('react'), react={...React,useState(initial){const i=cursor++;if(!(i in cells))cells[i]=typeof initial==='function'?initial():initial;return[cells[i],v=>{cells[i]=typeof v==='function'?v(cells[i]):v;}];},useRef(initial){const i=cursor++;if(!(i in cells))cells[i]={current:initial};return cells[i];},useCallback:fn=>fn,useMemo:fn=>fn(),useEffect(){}};
   const api=new Proxy({}, {get:()=>async()=>{requests++;if(release)await release;return{results:[]};}});
   const bindings=new Proxy({}, {get:(_,name)=>name.endsWith('Api')?api:(v=>v)});
   const filename=new URL('../src/legacy/compatibility/workspace-provider.jsx',import.meta.url).pathname, mod=new Module(filename);

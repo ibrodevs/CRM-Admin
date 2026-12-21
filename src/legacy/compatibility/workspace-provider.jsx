@@ -10,7 +10,7 @@ import { calendarFeedApi } from '../../modules/calendar/api.js';
 import { dashboardApi } from '../../modules/dashboard/api.js';
 import { companiesApi } from '../../modules/companies/api.js';
 import { clientsApi } from '../../modules/clients/api.js';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import { resourceStatusFromError, resultsOf } from '../../shared/api/client.js';
 import { toUiClient } from '../../modules/clients/model.js';
@@ -88,9 +88,11 @@ export function WorkspaceProvider({ children }) {
   const [resources, setResources] = useState(() => initialResources());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const reloadSequence = useRef(0);
 
   const reload = useCallback(async (signal) => {
     if (status !== 'authenticated' || locked) return;
+    const sequence = ++reloadSequence.current;
     setLoading(true);
     setError(null);
     setResources((current) => RESOURCE_KEYS.reduce((acc, key) => {
@@ -115,7 +117,7 @@ export function WorkspaceProvider({ children }) {
     const entries = Object.entries(calls).filter(([key]) => access[key]);
     setData(current => Object.fromEntries(RESOURCE_KEYS.map(key => [key, access[key] ? current[key] : emptyFor(key)])));
     const settled = await Promise.allSettled(entries.map(([, load]) => Promise.resolve().then(load)));
-    if (signal?.aborted) return;
+    if (signal?.aborted || sequence !== reloadSequence.current) return;
     const raw = { ...EMPTY };
     const nextResources = Object.fromEntries(RESOURCE_KEYS.filter(key => !access[key]).map(key => [key, makeResource(emptyFor(key), 'forbidden')]));
     const failures = [];

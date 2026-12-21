@@ -5,6 +5,7 @@ export const internalScenarios = {
   async expressOrder({ page, nav, destination }) {
     await nav('Заказы');await button(page,'Добавить заказ').click();
     const form=page.locator('.order-create-drawer');await form.getByRole('button',{name:'Создать заказ и подобрать услуги',exact:true}).waitFor();
+    assert.equal(await form.locator('.oce-client.found').count(),0,'Fresh order requires an explicit customer choice');
     for(const width of [1440,390,375]) {
       await page.setViewportSize({width,height:1000});
       assert.ok(await form.evaluate(n=>n.scrollWidth<=n.clientWidth+1),'Express order content and footer must fit the viewport');

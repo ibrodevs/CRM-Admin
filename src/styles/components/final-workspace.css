@@ -202,3 +202,7 @@ table.receipt-registry-table .rec-import-actions .btn{flex:0 1 auto;white-space:
 
 .order-create-type-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 @media(max-width:600px){.order-create-type-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Selected customer data stays readable without empty status badges. */
+.order-create-drawer .oce-client .nm{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;line-height:1.4}
+.order-create-drawer .oce-client .nm .pill{flex:0 0 auto}

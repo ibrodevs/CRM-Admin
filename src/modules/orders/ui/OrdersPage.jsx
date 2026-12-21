@@ -341,16 +341,16 @@ function OrderCreateModal({ open, onClose, onCreated, initialGroup = false, init
     id: item.id, name: item.short_name || item.legal_name || item.name, inn: item.tax_id || '—',
     dir: item.director || '—', source: item,
   }));
-  const firstClient = availableClients[0] || null;
-  const firstCompany = availableCompanies[0] || null;
+  const contextualClients = initialCustomer?.kind === 'person' ? availableClients.filter(client => String(client.id) === String(initialCustomer.id)) : [];
+  const contextualCompany = initialCustomer?.kind === 'company' ? availableCompanies.find(company => String(company.id) === String(initialCustomer.id)) || null : null;
 
 
   const [clientType, setClientType] = useDraftState(scope, "clientType", 'person');
 
   const [clientQuery, setClientQuery] = useDraftState(scope, "clientQuery", '');
   const clientSearchRef = useRef(null);
-  const [selClients, setSelClients] = useDraftState(scope, "selClients", firstClient ? [firstClient] : []);
-  const [company, setCompany] = useDraftState(scope, "company", firstCompany);
+  const [selClients, setSelClients] = useDraftState(scope, "selClients", contextualClients);
+  const [company, setCompany] = useDraftState(scope, "company", contextualCompany);
   const [companyQuery, setCompanyQuery] = useDraftState(scope, "companyQuery", '');
   const [companyOpen, setCompanyOpen] = useState(false);
   const [entityPickerOpen, setEntityPickerOpen] = useState(false);
@@ -380,7 +380,7 @@ function OrderCreateModal({ open, onClose, onCreated, initialGroup = false, init
     if (!open || saved.has('trip')) return;
     setClientType('person'); setClientQuery('');
     setClientType(initialCustomer?.kind === 'company' ? 'org' : 'person');
-    setSelClients(initialCustomer?.kind === 'person' ? availableClients.filter((client) => String(client.id) === String(initialCustomer.id)) : firstClient ? [firstClient] : []); setCompany(initialCustomer?.kind === 'company' ? availableCompanies.find((company) => String(company.id) === String(initialCustomer.id)) || null : firstCompany); setCompanyQuery(''); setCompanyOpen(false); setEmployees([]); setCreating(false);
+    setSelClients(contextualClients); setCompany(contextualCompany); setCompanyQuery(''); setCompanyOpen(false); setEmployees([]); setCreating(false);
     setTrip('rt'); setPts(['', '']); setPtNames({}); setDepDate(null); setRetDate(null); setSvc({}); setIsGroup(initialGroup);
     setCityPick(null); setDocFor(null); setBonusFor(null); setEmpPick(false);
   }, [open]);
@@ -520,8 +520,8 @@ function OrderCreateModal({ open, onClose, onCreated, initialGroup = false, init
                   <div key={c.id} className="oce-client found">
                     <Icon name="checkCircle" style={{ width: 20, height: 20, color: 'var(--green)', flex: '0 0 20px' }} />
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div className="nm">{c.name} <Pill tone={CLIENT_STATUS[c.status] || 'gray'}>{c.status}</Pill></div>
-                      <div className="mt">{c.id} · {c.phone} · {c.doc}</div>
+                      <div className="nm"><span>{c.name}</span>{c.status && <Pill tone={CLIENT_STATUS[c.status] || 'gray'}>{c.status}</Pill>}</div>
+                      <div className="mt">{[c.phone, c.email, c.doc].filter(value => value && value !== '—').join(' · ') || 'Контакты не заполнены'}</div>
                     </div>
                     <ActionMenu trigger={<button className="btn btn-ghost btn-icon btn-sm"><Icon name="more" /></button>}
                       items={personMenu(c, () => setSelClients((l) => l.filter((x) => x.id !== c.id)))} />

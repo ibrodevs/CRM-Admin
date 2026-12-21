@@ -70,3 +70,12 @@ test('employee selection is scoped to its company, preserves person identity and
   assert.equal(payload.participants[0].guest_snapshot,null);
   assert.equal(selected.length,2);
 });
+
+test('a new order never selects an arbitrary customer from loaded registries',()=>{
+  const h=harness('OrderCreateModal',{open:true,onClose(){},onCreated(){},
+    clientOptions:[{person_detail:{id:'person-unrelated',full_name:'Посторонний Человек',phone:'+70000000000'}}],
+    companyOptions:[{id:'company-unrelated',legal_name:'Посторонняя компания'}]});
+  h.render();
+  assert.deepEqual(h.drafts.get('selClients'),[],'The operator must explicitly select the customer');
+  assert.equal(h.drafts.get('company'),null,'A company cannot be inferred from registry order');
+});

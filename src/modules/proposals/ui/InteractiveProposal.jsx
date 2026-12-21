@@ -132,7 +132,7 @@ export function InteractiveProposal({ proposalId, onClose, onChanged, orders = [
     });
   }
   async function reload() {
-    await execute(async () => { const value = await interactiveApi.get(proposalId); if (dirty) { setWorkspace({ ...value, draft: workspace.draft }); latest.current = value; } else accept(value); setNotice('Данные клиента обновлены'); });
+    await execute(async () => { const value = await interactiveApi.refresh(proposalId); if (dirty) { setWorkspace({ ...value, draft: workspace.draft }); latest.current = value; } else accept(value); setNotice('Данные клиента обновлены'); });
   }
   async function checkPrices() {
     await execute(async () => {
