@@ -26,6 +26,7 @@ export async function installFixtures(context, baseURL) {
   const state = { trips: [], accountingRecords: [], accountingPreviewFailure: false, batchFailure: false, batchBody: null, accountingBody: null, sessionUser: user, currentShift: null, shiftPreviewFailure: false, shiftCloseFailure: false, closedShift: null, unknown: [], requests: [], savedFilters: [], drafts: [{ id: 'draft-layout-test', key: 'layout-test', source: 'local', category: 'services', title: 'Тестовый черновик подбора услуг', client: 'Тестовый клиент', order_number: 'ORD-TEST-001', responsible_name: 'Тест Оператор', stage: 'form', created_at: '2026-12-11T09:00:00Z', updated_at: '2026-12-11T10:00:00Z', navigation: { scope: 'layout-test' }, records: [], version: 1 }], financeFailure: false, pdfFailure: false };
   const emptyLists = ['chat/threads', 'proposals', 'after-sales', 'services', 'finance/transactions', 'integration-incidents', 'integration-operations', 'sla/queue', 'motivation/accruals', 'work-drafts', 'tasks', 'integration-providers', 'supplier-search-priorities'];
   const payloads = {
+    users: list([{...user,full_name:'Тест Оператор',email:'test@example.invalid',status:'active'}]),
     orders: list([order]), persons: list([person, secondPerson]), clients: list([person, secondPerson]), companies: list([company]), suppliers: list([supplier]), documents: list([document, missingPriceDocument, zeroPriceDocument]), 'user-directory': list([{ ...user, full_name: 'Тест Оператор', email: 'test@example.invalid', status: 'active' }]),
     notifications: list([{ id: 'notification-1', title: 'Проверка уведомления', message: 'Тестовое уведомление', kind: 'order', status: 'unread', created_at: '2026-12-11T09:00:00Z' }]),
     dashboard: { kpi: { orders_total: 1, orders_active: 1 }, orders: {}, deadlines: [], trips_today: [] }, 'calendar/feed': { trips: [], events: [] }, 'finance/overview': {}, meta: {}, 'shifts/current': null,
@@ -61,6 +62,7 @@ export async function installFixtures(context, baseURL) {
     const method = request.method(); state.requests.push({ path, method, body: request.postData() });
     const fulfill = (json, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(json) });
     if (path === '/api/session' && method === 'GET') return fulfill({ user: state.sessionUser });
+    if (method === 'GET' && state.forbiddenWorkspacePaths?.includes(path)) return fulfill({error:{code:'PERMISSION_DENIED',message:'Запрос запрещён для этой роли'}},403);
     if (path === 'travel-trips' && method === 'GET') return fulfill(list(state.trips));
     if (path === 'travel-trips' && method === 'POST') {
       const body = request.postDataJSON();

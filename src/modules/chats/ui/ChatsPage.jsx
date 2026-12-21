@@ -202,6 +202,9 @@ function ChatTaskDrawer({ open, onClose, thread, orders = [], users = [] }) {
   const [assignee, setAssignee] = useState(null);
   const [assigneeOpen, setAssigneeOpen] = useState(false);
   const [loadedUsers, setLoadedUsers] = useState([]);
+  const [usersError, setUsersError] = useState('');
+  const [usersLoading, setUsersLoading] = useState(false);
+  const [usersRetry, setUsersRetry] = useState(0);
   const [description, setDescription] = useState('');
   const [priority, setPriority] = useState('normal');
   const [dueAt, setDueAt] = useState('');
@@ -231,16 +234,20 @@ function ChatTaskDrawer({ open, onClose, thread, orders = [], users = [] }) {
     setSelectedOrderId(initialOrderId);
   }, [open, thread?.id]);
 
-  // Список сотрудников workspace бывает пуст (не загрузился или нет прав на
-  // настройки) — тогда подгружаем его сами, иначе назначить ответственного не из кого.
+  // Assignment needs the safe staff directory, not the administrative users API.
   useEffect(() => {
-    if (!open || users.length || loadedUsers.length) return undefined;
+    if (!open || users.length || loadedUsers.length) {
+      setUsersLoading(false); setUsersError('');
+      return undefined;
+    }
     const controller = new AbortController();
-    userListApi.users({}, controller.signal)
-      .then((payload) => setLoadedUsers(payload?.results || (Array.isArray(payload) ? payload : [])))
-      .catch(() => {});
+    setUsersError(''); setUsersLoading(true);
+    userListApi.directory(controller.signal)
+      .then(payload => { if (!controller.signal.aborted) setLoadedUsers(payload?.results || (Array.isArray(payload) ? payload : [])); })
+      .catch(error => { if (!controller.signal.aborted) setUsersError(error.message || 'Не удалось загрузить сотрудников'); })
+      .finally(() => { if (!controller.signal.aborted) setUsersLoading(false); });
     return () => controller.abort();
-  }, [open, users.length]);
+  }, [open, users.length, usersRetry]);
 
   if (!open || !thread) return null;
 
@@ -321,8 +328,10 @@ function ChatTaskDrawer({ open, onClose, thread, orders = [], users = [] }) {
           />
         </Field>
 
+        {usersLoading && <p role="status">Загружаем сотрудников…</p>}
+        {usersError && <div role="alert"><p>{usersError}</p><Button variant="secondary" disabled={usersLoading} onClick={() => setUsersRetry(value => value + 1)}>Повторить загрузку сотрудников</Button></div>}
         <Field label="Ответственный">
-          <button type="button" className="input" onClick={() => setAssigneeOpen(true)}
+          <button type="button" className="input" disabled={submitting || usersLoading} onClick={() => setAssigneeOpen(true)}
             style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, textAlign: 'left' }}>
             <Avatar name={assigneeName} size={28} />
             <span style={{ flex: 1, color: assignee ? 'var(--ink)' : 'var(--muted)' }}>{assigneeName}</span>

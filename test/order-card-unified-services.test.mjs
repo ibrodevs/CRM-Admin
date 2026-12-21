@@ -52,7 +52,7 @@ test('клик по услуге раскрывает её в заказе и н
 test('правая дублирующая колонка не рендерится, разделы собраны в одной панели', () => {
   assert.doesNotMatch(card, /<OrderAside order=/);
   assert.match(card, /className="oc-workspace-nav"/);
-  assert.match(card, /ORDER_WORKSPACE_NAV\.map/);
+  assert.match(card, /ORDER_WORKSPACE_NAV\.filter\(item => canAccessOrderSection\(currentAccessUser, item\.key\)\)\.map/);
   assert.match(css, /\.oc-workspace-nav/);
 });
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ORDER_SECTIONS, canonicalOrderSection } from '../src/modules/orders/model/workspace.js';
+import { ORDER_SECTIONS, canonicalOrderSection, canAccessOrderSection } from '../src/modules/orders/model/workspace.js';
 import { participantsForService, validateManualQuote } from '../src/modules/returns/model/request-context.js';
 import { serviceSummary, serviceDetailRows } from '../src/modules/orders/model/service-summary.js';
 
@@ -29,4 +29,16 @@ test('rail and transfer summaries preserve the itinerary and localized labels', 
   const transfer={kind:'Трансфер',title:'Минивэн',itinerary:{origin:'Москва',destination:'Шереметьево',car_class:'Минивэн',capacity:6}};
   assert.equal(serviceSummary(transfer).title,'Москва → Шереметьево');
   assert.ok(serviceDetailRows(transfer).some((field)=>field.label==='Пассажиров в автомобиле'&&field.value==='6'));
+});
+
+
+test('order sub-sections enforce the same finance, document and proposal permissions as top-level routes', () => {
+  const operator={permissions:['orders.view','offers.view','documents.view']};
+  assert.equal(canAccessOrderSection(operator,'main'),true);assert.equal(canAccessOrderSection(operator,'finance'),false);
+  assert.equal(canAccessOrderSection(operator,'offers'),true);assert.equal(canAccessOrderSection(operator,'documents'),true);
+  const accountant={permissions:['orders.view','finance.view','documents.view']};
+  assert.equal(canAccessOrderSection(accountant,'finance'),true);assert.equal(canAccessOrderSection(accountant,'offers'),false);
+  assert.equal(canAccessOrderSection({permissions:['orders.view']},'documents'),false);
+  assert.equal(canAccessOrderSection({permissions:['finance.view']},'finance'),false,'Order access is also required');
+  assert.equal(canAccessOrderSection(null,'main'),false);assert.equal(canAccessOrderSection({is_superuser:true},'finance'),true);
 });

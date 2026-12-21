@@ -1,3 +1,4 @@
+import { workspaceResourceAccess } from '../../shared/auth/workspace-resource-access.js';
 import { workspaceInfoApi } from '../../modules/workspace/api.js';
 import { userListApi } from '../../modules/users/api.js';
 import { transactionListApi } from '../../modules/finance/api.js';
@@ -81,7 +82,8 @@ function sameId(a, b) { return String(a || '') === String(b || ''); }
 
 export function WorkspaceProvider({ children }) {
   const { status, locked, user } = useAuth();
-  const canManageUsers = Boolean(user?.permissions?.includes('users.manage'));
+  const canManageUsers = Boolean(user?.is_superuser || user?.permissions?.includes('users.manage'));
+  const access = useMemo(() => workspaceResourceAccess(user), [user?.is_superuser, user?.permissions]);
   const [data, setData] = useState(EMPTY);
   const [resources, setResources] = useState(() => initialResources());
   const [loading, setLoading] = useState(false);
@@ -93,27 +95,29 @@ export function WorkspaceProvider({ children }) {
     setError(null);
     setResources((current) => RESOURCE_KEYS.reduce((acc, key) => {
       // Keep mounted forms while refreshing after session recovery.
-      acc[key] = current[key]?.lastLoadedAt ? current[key] : makeResource(current[key]?.data ?? emptyFor(key), 'loading', null, null);
+      acc[key] = !access[key] ? makeResource(emptyFor(key), 'forbidden')
+        : current[key]?.lastLoadedAt ? current[key] : makeResource(current[key]?.data ?? emptyFor(key), 'loading', null, null);
       return acc;
     }, {}));
     const calls = {
-      orders: ordersApi.all({}, signal), suppliers: suppliersApi.list({}, signal),
-      persons: clientsApi.persons({}, signal), clients: clientsApi.clients({}, signal), companies: companiesApi.companies({}, signal),
-      notifications: notificationsApi.list({}, signal), chats: communicationsApi.threads({}, signal),
-      proposals: proposalListApi.proposals({}, signal), documents: documentListApi.documents({}, signal),
-      returns: returnListApi.returns({}, signal), orderServices: servicesApi.all({}, signal),
-      transactions: transactionListApi.transactions({}, signal),
-      users: canManageUsers ? userListApi.users({}, signal) : userListApi.directory(signal), calendar: calendarFeedApi.calendar({}, signal), dashboard: dashboardApi.dashboard({ role_scope: 'tenant' }, signal),
-      finance: financeOverviewApi.financeOverview(signal), meta: workspaceInfoApi.meta(signal),
-      integrationIncidents: integrationsApi.incidents({}, signal), integrationOperations: integrationsApi.operations({}, signal),
-      slaQueue: workforceApi.queue({ scope: 'team' }, signal), currentShift: workforceApi.currentShift(signal),
-      motivationAccruals: workforceApi.motivationAccruals({}, signal),
+      orders: () => ordersApi.all({}, signal), suppliers: () => suppliersApi.list({}, signal),
+      persons: () => clientsApi.persons({}, signal), clients: () => clientsApi.clients({}, signal), companies: () => companiesApi.companies({}, signal),
+      notifications: () => notificationsApi.list({}, signal), chats: () => communicationsApi.threads({}, signal),
+      proposals: () => proposalListApi.proposals({}, signal), documents: () => documentListApi.documents({}, signal),
+      returns: () => returnListApi.returns({}, signal), orderServices: () => servicesApi.all({}, signal),
+      transactions: () => transactionListApi.transactions({}, signal),
+      users: () => canManageUsers ? userListApi.users({}, signal) : userListApi.directory(signal), calendar: () => calendarFeedApi.calendar({}, signal), dashboard: () => dashboardApi.dashboard({ role_scope: 'tenant' }, signal),
+      finance: () => financeOverviewApi.financeOverview(signal), meta: () => workspaceInfoApi.meta(signal),
+      integrationIncidents: () => integrationsApi.incidents({}, signal), integrationOperations: () => integrationsApi.operations({}, signal),
+      slaQueue: () => workforceApi.queue({ scope: 'team' }, signal), currentShift: () => workforceApi.currentShift(signal),
+      motivationAccruals: () => workforceApi.motivationAccruals({}, signal),
     };
-    const entries = Object.entries(calls);
-    const settled = await Promise.allSettled(entries.map(([, promise]) => promise));
+    const entries = Object.entries(calls).filter(([key]) => access[key]);
+    setData(current => Object.fromEntries(RESOURCE_KEYS.map(key => [key, access[key] ? current[key] : emptyFor(key)])));
+    const settled = await Promise.allSettled(entries.map(([, load]) => Promise.resolve().then(load)));
     if (signal?.aborted) return;
     const raw = { ...EMPTY };
-    const nextResources = {};
+    const nextResources = Object.fromEntries(RESOURCE_KEYS.filter(key => !access[key]).map(key => [key, makeResource(emptyFor(key), 'forbidden')]));
     const failures = [];
     settled.forEach((result, index) => {
       const key = entries[index][0];
@@ -162,7 +166,7 @@ export function WorkspaceProvider({ children }) {
     syncLegacyDataFromWorkspace(legacyWorkspaceFromData(next));
     setError(failures[0] || null);
     setLoading(false);
-  }, [status, locked, canManageUsers]);
+  }, [status, locked, canManageUsers, access]);
 
   useEffect(() => {
     if (status !== 'authenticated') {

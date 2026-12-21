@@ -1,3 +1,4 @@
+import { canAccessRoute } from '../../../shared/auth/route-access.js';
 export const ORDER_SECTIONS = {
   participants: { title: 'Пассажиры', description: 'Участники поездки, их данные и документы.' },
   route: { title: 'Маршрут поездки', description: 'Все перемещения и проживание в порядке следования.' },
@@ -15,4 +16,11 @@ export const ORDER_SECTIONS = {
 export function canonicalOrderSection(key) {
   if (!key || ['main', 'services'].includes(key) || !ORDER_SECTIONS[key]) return 'main';
   return key;
+}
+
+
+export function canAccessOrderSection(user, key) {
+  const section = canonicalOrderSection(key);
+  const route = {finance:'finance',documents:'documents',offers:'offers'}[section] || 'orders';
+  return canAccessRoute(user, 'orders') && canAccessRoute(user, route);
 }

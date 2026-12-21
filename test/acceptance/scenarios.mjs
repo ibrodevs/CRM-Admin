@@ -13,6 +13,32 @@ const closeTop = page => page.keyboard.press('Escape');
 
 export const scenarios = {
   ...internalScenarios,
+  async workspacePermissions({page,fixture,nav}) {
+    const common=['orders.view','crm.view','suppliers.view','documents.view','communications.view_internal'];
+    for(const config of [
+      {role:'accountant',permissions:[...common,'finance.view'],forbidden:['proposals','integration-incidents','integration-operations','users']},
+      {role:'operator',permissions:[...common,'offers.view'],forbidden:['finance/overview','finance/transactions','finance/obligations','finance/payments','integration-incidents','integration-operations','users']},
+    ]) {
+      fixture.sessionUser={...user,is_superuser:false,roles:[config.role],permissions:config.permissions};
+      fixture.forbiddenWorkspacePaths=config.forbidden;fixture.requests.length=0;
+      await page.reload({waitUntil:'networkidle'});
+      await page.getByRole('heading',{name:'Мой рабочий день',exact:true}).waitFor();
+      const forbidden=fixture.requests.filter(row=>config.forbidden.includes(row.path));
+      assert.deepEqual(forbidden,[],`Forbidden workspace API must not be requested by ${config.role}`);
+      assert.ok(fixture.requests.some(row=>row.path==='user-directory'),'Safe staff directory is still loaded');
+      assert.equal(await page.locator('.sidebar .nav-item').and(page.getByTitle('Финансы',{exact:true})).count(),config.role==='accountant'?1:0);
+      assert.equal(await page.locator('.sidebar .nav-item').and(page.getByTitle('Ком. предложения',{exact:true})).count(),config.role==='operator'?1:0);
+      await nav('Заказы');await page.locator('.orders-registry tbody tr').first().locator('td').nth(1).click();
+      const sections=page.locator('.oc-workspace-nav');await sections.waitFor();
+      assert.equal(await sections.getByRole('button',{name:/^Финансы/}).count(),config.role==='accountant'?1:0,'Order finance follows the same permissions as the financial workspace');
+      if(config.role==='accountant') { await sections.getByRole('button',{name:/^Финансы/}).click();await page.getByRole('heading',{name:'Начисления',exact:true}).waitFor(); }
+      await sections.getByRole('button',{name:'Ещё',exact:true}).click();
+      assert.equal(await page.getByRole('menuitem',{name:'КП',exact:true}).count(),config.role==='operator'?1:0,'Order proposal menu follows offers.view');
+      await page.keyboard.press('Escape');
+      assert.deepEqual(fixture.requests.filter(row=>config.forbidden.includes(row.path)),[]);
+      await nav('Дашборд');await page.waitForLoadState('networkidle');
+    }
+  },
   async shiftHandover({ page, fixture, destination }) {
     fixture.sessionUser = { ...user, roles: ['operator'], is_superuser: false };
     fixture.currentShift = { id: 'shift-handover-test', status: 'open', started_at: '2026-12-15T09:00:00Z', operations: [] };

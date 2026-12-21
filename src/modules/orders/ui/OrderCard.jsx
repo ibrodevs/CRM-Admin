@@ -13,7 +13,7 @@ import { InsuranceSearchPanel } from '../../services/index.js';
 import { useDraftState, useDraftControls } from '../../../shared/drafts/Drafts.jsx';
 import { hotelBookingOptions } from '../../../shared/lib/hotel-booking-options.js';
 import { Statistics, Statistic } from '../../../shared/ui/Statistics.jsx';
-import { ORDER_SECTIONS, canonicalOrderSection } from '../model/workspace.js';
+import { ORDER_SECTIONS, canonicalOrderSection, canAccessOrderSection } from '../model/workspace.js';
 import { FlightFareSummary, FlightBookingActionsDrawer } from '../../services/index.js';
 import { passengerAttachments, passengerAttachmentLabel } from '../model/passenger-attachments.js';
 import { serviceSummary, serviceFlightSegments, serviceStayDetails, serviceBookingReference, serviceDetailRows } from '../model/service-summary.js';
@@ -2614,6 +2614,8 @@ function OrderCard({ order, company, clients = [], onBack, initTab, initSvc, ini
   const [loadError, setLoadError] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [tab, setTab] = useDraftState('OrderCard', "tab", initTab === 'edit' ? 'main' : orderSection(initTab) || 'main');
+  const sectionAllowed = canAccessOrderSection(currentAccessUser, tab);
+  useEffect(() => { if (!sectionAllowed && tab !== 'main') setTab('main'); }, [sectionAllowed, tab, setTab]);
   const [loading, setLoading] = useState(true);
   const [cardOrder, setCardOrder] = useState(order);
   const [status, setStatus] = useState(order.status === 'Нет данных' ? 'Новое' : order.status);
@@ -2973,7 +2975,7 @@ function OrderCard({ order, company, clients = [], onBack, initTab, initSvc, ini
     { key: 'extras', label: 'Доп. услуги', icon: 'sparkles' },
     { key: 'offers', label: 'КП', icon: 'template', count: proposalCount || null, locked: false },
 
-  ];
+  ].filter(item => canAccessOrderSection(currentAccessUser, item.key));
 
   const goAddType = (type) => { setAddKind(type || 'Авиа'); setSvcView('add-service'); };
 
@@ -3258,6 +3260,7 @@ function OrderCard({ order, company, clients = [], onBack, initTab, initSvc, ini
   };
 
   const tabContent = () => {
+    if (!sectionAllowed) return <EmptyState icon="lock" title="Раздел недоступен" sub="Недостаточно прав на просмотр этого раздела заказа." />;
     if (loadError) return <AsyncBlock state="error" onRetry={() => setReloadKey((key) => key + 1)} />;
     if (loading) return <AsyncBlock state="loading" skeletonRows={5} />;
     const client = orderContact(cardOrder, participants, clients);
@@ -3311,7 +3314,7 @@ function OrderCard({ order, company, clients = [], onBack, initTab, initSvc, ini
   const fullWidthFlow = tab === 'main' && svcView === 'booking';
 
 
-  const openSection = (key) => { setTab(canonicalOrderSection(key)); setSvcView(null); setSelMode(false); };
+  const openSection = (key) => { if (!canAccessOrderSection(currentAccessUser, key)) return; setTab(canonicalOrderSection(key)); setSvcView(null); setSelMode(false); };
 
   const headerMenuItems = [
     { icon: 'edit', label: 'Редактировать заказ', onClick: () => setEditOpen(true) },
@@ -3373,7 +3376,7 @@ function OrderCard({ order, company, clients = [], onBack, initTab, initSvc, ini
               {orderPurpose && <div className="oc-purpose">{orderPurpose}</div>}
 
               <div className="oc-workspace-nav" aria-label="Разделы заказа">
-                {ORDER_WORKSPACE_NAV.map((item) => (
+                {ORDER_WORKSPACE_NAV.filter(item => canAccessOrderSection(currentAccessUser, item.key)).map((item) => (
                   <button type="button" key={item.key} className={tab === item.key ? 'active' : ''}
                     onClick={() => item.key === 'main' ? openSection('main') : openSection(item.key)}>
                     <Icon name={item.icon} /><span>{item.label}</span>
