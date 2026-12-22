@@ -379,7 +379,8 @@
     "contracts": [
       "order-workspace.test.mjs",
       "orders-workspace-views.test.mjs",
-      "qa-dec18.test.mjs"
+      "qa-dec18.test.mjs",
+      "proposal-list-values.test.mjs"
     ]
   }
 ]

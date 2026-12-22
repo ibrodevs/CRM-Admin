@@ -14,7 +14,7 @@ import { DraftScope, useDraftState, useDraftControls, useDraftStatus } from '../
 import { proposalDraftEntries } from '../../../shared/drafts/workspaces.js';
 import { interactiveApi } from '../api/interactiveApi.js';
 import { ProposalRouteFields } from './ProposalRouteFields.jsx';
-import { proposalContext, readableServiceTitle, splitProposalRoute } from '../model/presentation.js';
+import { proposalContext, splitProposalRoute } from '../model/presentation.js';
 import { InteractiveProposal } from './InteractiveProposal.jsx';
 import { PageActionProvider, PageActions } from '../../../shared/ui/PageActions.jsx';
 import { SectionInfo } from '../../../shared/ui/SectionInfo.jsx';
@@ -48,7 +48,8 @@ import { proposalsApi } from '../api/proposalsApi.js';
 import { servicesApi } from '../../services/api.js';
 import { toLegacyProposal } from '../../../legacy/adapters/legacy-adapters.js';
 import { resultsOf } from '../../../shared/api/client.js';
-import { currencySymbol, getDefaultCurrency, resolveCurrency } from '../../../shared/lib/money.js';
+import { formatMoney, getDefaultCurrency, resolveCurrency } from '../../../shared/lib/money.js';
+import { proposalListDetails } from '../model/list-presentation.js';
 import { RU_DATE_TIME } from '../../../shared/lib/datetime.js';
 
 
@@ -68,7 +69,7 @@ function ValidUntilField({ value, onChange, label = 'Срок действия �
 
 
 
-function kpM(n, c) { const code = resolveCurrency(c); const sym = (CURRENCIES.find((x) => x.code === code) || {}).sym || currencySymbol(code); return Math.round(n).toLocaleString('ru-RU') + ' ' + sym; }
+function kpM(n, c) { return formatMoney(n, c); }
 function varCost(v) { return v.items.reduce((s, i) => s + (+i.cost || 0), 0); }
 function varFee(v) { return v.items.reduce((s, i) => s + (+i.fee || 0), 0); }
 function varTotal(v) { return varCost(v) + varFee(v); }
@@ -92,7 +93,9 @@ function pVariants(p) {
   return p.variants.map((v) => ({ id: v.id, name: v.name, total: varTotal(v) }));
 }
 function proposalSummary(p) {
+  if (p.interactive) return proposalListDetails(p).amount;
   const vs = pVariants(p);
+  if (!vs.length) return '—';
   if (p.approvedVariant) { const v = vs.find((x) => x.id === p.approvedVariant); return v ? kpM(v.total, p.currency) : '—'; }
   const totals = vs.map((v) => v.total);
   const lo = Math.min(...totals), hi = Math.max(...totals);
@@ -735,12 +738,15 @@ function KPModule({ order, services, participants, onApprove }) {
             ]} />
         </div>
         <div className="grid-2" style={{ alignItems: 'start' }}>
-          {proposals.map((p) => (
-            <div className="card card-pad" key={p.id}>
+          {proposals.map((p) => {
+            const details = proposalListDetails(p);
+            return <div className="card card-pad kp-order-card" key={p.id}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
-                <div><div style={{ fontWeight: 700, color: 'var(--ink)', fontSize: 16 }}>{p.id}</div><div style={{ color: 'var(--muted)', fontSize: 13, marginTop: 2 }}>{p.docType === 'train' && <><Pill tone="teal">Поезд + Проживание</Pill>{' '}</>}{pVariants(p).length} вариант(ов) · до {p.validUntil}</div></div>
-                <Pill tone={KP_STATUS[p.status]}>{p.status}</Pill>
+                <div><div style={{ fontWeight: 700, color: 'var(--ink)', fontSize: 16 }}>{p.id}</div>{p.interactive?.title && <div style={{fontWeight:600,marginTop:4}}>{details.title}</div>}<div style={{ color: 'var(--muted)', fontSize: 13, marginTop: 2 }}>{p.docType === 'train' && <><Pill tone="teal">Поезд + Проживание</Pill>{' '}</>}{details.counts || `${pVariants(p).length} ${plural(pVariants(p).length, ['вариант','варианта','вариантов'])}`} · до {p.validUntil}</div></div>
+                <Pill tone={KP_STATUS[p.status]}>{details.status}</Pill>
               </div>
+              {details.revisionLabel && <div className="kp-muted">{details.revisionLabel}</div>}
+              {details.unpublished && <p className="kp-muted">Есть неопубликованные изменения</p>}
               <div className="kv-row" style={{ borderBottom: 'none', padding: '6px 0' }}><span className="k">Сумма</span><span className="v" style={{ fontSize: 17 }}>{proposalSummary(p)}</span></div>
               <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
                 <Button variant="secondary" size="sm" icon="edit" onClick={() => openEdit(p)}>Открыть</Button>
@@ -748,8 +754,8 @@ function KPModule({ order, services, participants, onApprove }) {
                 <ActionMenu trigger={<button className="btn btn-ghost btn-icon btn-sm"><Icon name="more" /></button>}
                   items={[{ icon: 'clock', label: 'История', onClick: () => { setActiveId(p.id); setHistOpen(true); } }, { icon: 'send', label: 'Отправить клиенту', onClick: () => { setActiveId(p.id); setSendTarget(p); } }, { sep: true }, { icon: 'inbox', label: 'Архивировать', onClick: () => archiveProposal(p) }]} />
               </div>
-            </div>
-          ))}
+            </div>;
+          })}
         </div>
         <KPHistoryDrawer open={histOpen} proposal={active} onClose={() => setHistOpen(false)} />
         {sendPanel}
@@ -1520,7 +1526,7 @@ function OffersRegistry({ onOpenOrder, intent, onConsume, initialProposals = [],
     if (q && !(`${p.id} ${p.client} ${p.order} ${p.interactive?.title || ""} ${p.interactive?.recipient || ""} ${p.interactive?.route || ""}`.toLowerCase().includes(q.toLowerCase()))) return false;
     return true;
   });
-  rows = apply(rows, { id: (r) => r.id, order: (r) => r.order, created: (r) => r.created, total: (r) => Math.max(...pVariants(r).map((v) => v.total)) });
+  rows = apply(rows, { id: (r) => r.id, order: (r) => r.order, created: (r) => r.created, total: (r) => r.interactive ? proposalListDetails(r).sortAmount : Math.max(...pVariants(r).map((v) => v.total)) });
 
   const counts = (st) => proposals.filter((p) => !st || p.status === st).length;
   const STATS = [['Всего', counts()], ['Ссылка создана', counts('Отправлено клиенту')], ['На согласовании', counts('На согласовании')], ['Согласовано', counts('Согласовано')]];
@@ -1546,15 +1552,16 @@ function OffersRegistry({ onOpenOrder, intent, onConsume, initialProposals = [],
               <th>Действует до</th><th>Статус</th><th></th>
             </tr></thead>
             <tbody>
-              {rows.map((p) => (
-                <tr key={p.id} style={{ cursor: 'pointer' }} onClick={() => setEditTarget(p)}>
+              {rows.map((p) => {
+                const details = proposalListDetails(p);
+                return <tr key={p.id} style={{ cursor: 'pointer' }} onClick={() => setEditTarget(p)}>
                   <td className="t-strong">{p.id}</td>
                   <td>{p.order ? <span style={{ color: 'var(--blue)', fontWeight: 600 }}>№ {p.order}</span> : <span style={{ color: 'var(--muted)' }}>Без заказа</span>}</td>
-                  <td><div className="kp-registry-context"><strong>{p.interactive?.recipient || p.client}</strong>{p.interactive?.title && <span>{p.interactive.title}</span>}<span>{readableServiceTitle(p.interactive?.route || p.brief?.route || "Направление не указано")}</span><small>{proposalContext(p.interactive || {}).dates}</small></div></td>
-                  <td>{p.interactive ? `${p.interactive.option_count} ${plural(p.interactive.option_count, ['услуга', 'услуги', 'услуг'])} · ${p.interactive.group_count} ${plural(p.interactive.group_count, ['раздел', 'раздела', 'разделов'])}` : pVariants(p).length}</td>
-                  <td style={{ textAlign: 'right', fontWeight: 600 }}>{p.interactive ? (p.interactive.total != null ? kpM(p.interactive.total, p.interactive.currency) : 'Зависит от выбора') : proposalSummary(p)}</td>
+                  <td><div className="kp-registry-context"><strong>{p.interactive?.recipient || p.client}</strong>{details.lines.map(line => <span key={line}>{line}</span>)}<small>{proposalContext(p.interactive || {}).dates}</small></div></td>
+                  <td>{details.counts || pVariants(p).length}</td>
+                  <td style={{ textAlign: 'right', fontWeight: 600 }}>{proposalSummary(p)}</td>
                   <td>{p.validUntil}</td>
-                  <td><Pill tone={KP_STATUS[p.status]}>{p.interactive?.label || p.status}</Pill></td>
+                  <td><Pill tone={KP_STATUS[p.status]}>{details.status}</Pill>{details.revisionLabel && <div className="kp-muted">{details.revisionLabel}</div>}{details.unpublished && <small className="kp-muted">Есть неопубликованные изменения</small>}</td>
                   <td onClick={(e) => e.stopPropagation()}>
                     <ActionMenu trigger={<button className="btn btn-ghost btn-icon btn-sm"><Icon name="more" /></button>}
                       items={[
@@ -1563,8 +1570,8 @@ function OffersRegistry({ onOpenOrder, intent, onConsume, initialProposals = [],
                         ...(p.order ? [{ icon: 'orders', label: 'Перейти в заказ', onClick: () => { const o = orderByNo(p.order, orders); if (o) onOpenOrder(o); else toast('Заказ № ' + p.order + ' не найден', 'warn'); } }] : []),
                       ]} />
                   </td>
-                </tr>
-              ))}
+                </tr>;
+              })}
             </tbody>
           </RegistryTable>
         ) : <EmptyState icon="template" title="Предложений не найдено" sub="Измените поиск или фильтры" />}

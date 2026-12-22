@@ -65,6 +65,27 @@ try {
   assert.equal(workspace.draft.travellers[0].person_id,data.person);
   assert.equal(workspace.draft.groups[0].options[0].price,'1234.56');
   report.checks.uiChangesPersistedInDatabase=true;
+  const orderCard=page.locator('.kp-order-card');
+  const returnToOrderCard=async(title,expectedStatus)=>{
+    await drawer.locator('button.modal-close').click();
+    await drawer.waitFor({state:'hidden'});
+    await orderCard.waitFor();
+    await orderCard.getByText(title,{exact:true}).waitFor();
+    if(expectedStatus)await orderCard.getByText(expectedStatus,{exact:true}).waitFor();
+    await page.waitForLoadState('networkidle');
+    return (await orderCard.innerText()).replace(/\s/g,'');
+  };
+  const reopenProposal=async()=>{
+    await orderCard.getByRole('button',{name:'Открыть',exact:true}).click();
+    await drawer.waitFor();
+  };
+  let cardText=await returnToOrderCard('QA — версия 1');
+  assert.match(cardText,/QA—версия1/);
+  assert.match(cardText,/СуммаЗависитотвыбора/);
+  assert.doesNotMatch(cardText,/Сумма0₽/);
+  assert.match(cardText,/1услуга·1раздел/);
+  report.checks.unselectedProposalIsNotZeroInOrder=true;
+  await reopenProposal();
   const publishResponse=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().includes('/publish'));
   await drawer.getByRole('button',{name:'Создать ссылку для клиента',exact:true}).click();
   await page.getByRole('button',{name:'Создать ссылку',exact:true}).click();
@@ -98,6 +119,13 @@ try {
   await drawer.getByRole('button',{name:'Обновить выбор клиента',exact:true}).click();
   await drawer.getByRole('button',{name:'Подготовить услуги в заказе',exact:true}).waitFor();
   report.checks.finalApprovalBoundToRevision=true;
+  cardText=await returnToOrderCard('QA — версия 1','Согласовано');
+  assert.match(cardText,/Сумма1234,56₽/);
+  assert.match(cardText,/Согласовано/);
+  assert.match(cardText,/Версия2/);
+  report.checks.agreedAmountHasKopecksInOrderCard=true;
+  await reopenProposal();
+  await drawer.getByRole('button',{name:'Выбор клиента',exact:true}).click();
   let prepared;
   for(let i=0;i<2;i++){
     const prepareResponse=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().includes('/prepare-services'));
@@ -112,12 +140,19 @@ try {
   await drawer.getByRole('button',{name:'Конструктор',exact:true}).click();
   await drawer.getByLabel('Название предложения',{exact:true}).fill('QA — новая редакция');
   if(!await drawer.locator('details.kp-edit-option').evaluate(n=>n.open))await drawer.locator('.kp-edit-option-summary').click();
-  await option.getByLabel('Цена для клиента, RUB',{exact:true}).fill('1500.00');
+  await option.getByLabel('Цена для клиента, RUB',{exact:true}).fill('1500.37');
   await option.getByRole('checkbox',{name:'Цена, наличие и условия проверены оператором',exact:true}).check();
   const editResponse=page.waitForResponse(r=>r.request().method()==='PUT'&&r.url().includes('/workspace'));
   await drawer.getByRole('button',{name:'Сохранить',exact:true}).click();
   workspace=await (await editResponse).json();
   assert.equal(workspace.publications.find(p=>p.revision===1).payload.groups[0].options[0].price,'1234.56');
+  cardText=await returnToOrderCard('QA — новая редакция');
+  assert.match(cardText,/QA—новаяредакция/);
+  assert.match(cardText,/Сумма1234,56₽/);
+  assert.match(cardText,/Версия2/);
+  assert.match(cardText,/Естьнеопубликованныеизменения/);
+  report.checks.draftDoesNotReplaceAgreedAmountInOrderCard=true;
+  await reopenProposal();
   await client.reload({waitUntil:'networkidle'});
   assert.match(await client.locator('body').innerText(),/QA — версия 1/);
   assert.doesNotMatch(await client.locator('body').innerText(),/QA — новая редакция/);
@@ -148,7 +183,9 @@ try {
   const registryRow=page.locator('tbody tr').filter({hasText:'QA — новая редакция'});
   await registryRow.waitFor();
   assert.equal((await registryRow.innerText()).split('QA — новая редакция').length-1,1,'Title cannot masquerade as a second route line');
-  assert.match((await registryRow.innerText()).replace(/\s/g,''),/1500₽/);
+  assert.match((await registryRow.innerText()).replace(/\s/g,''),/1500,37₽/);
+  assert.match(await registryRow.innerText(),/Версия 3/);
+  report.checks.registryPreservesKopecksAndRevision=true;
   assert.match(await registryRow.innerText(),/10\.02\.2027/);
   assert.doesNotMatch(await registryRow.innerText(),/Даты поездки не указаны|Черновик/);
   report.checks.newProposalVisibleWithoutReload=true;
