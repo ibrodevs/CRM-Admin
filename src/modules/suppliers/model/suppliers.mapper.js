@@ -28,6 +28,10 @@ function supplierConnectionType(supplier) {
   return 'Локальный';
 }
 
+function supplierLocation(supplier) {
+  return [supplier.country, supplier.city].map(value => String(value ?? '').trim()).filter(Boolean).join(', ');
+}
+
 function toUiSupplier(supplier) {
   const kind = supplier.service_kinds?.[0] || '';
   const connectionType = supplierConnectionType(supplier);
@@ -56,4 +60,4 @@ function toUiSupplier(supplier) {
   };
 }
 
-export { SUPPLIER_STATUS, supplierConnectionType, toUiSupplier };
+export { SUPPLIER_STATUS, supplierConnectionType, supplierLocation, toUiSupplier };

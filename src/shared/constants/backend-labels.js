@@ -35,6 +35,7 @@ export const ORGANIZATION_TYPE_LABEL = {
   agency: 'Агентство',
   airline: 'Авиакомпания',
   hotel: 'Отель',
+  hotel_provider: 'Отельный поставщик',
   consolidator: 'Консолидатор',
   gds: 'GDS',
   tour_operator: 'Туроператор',

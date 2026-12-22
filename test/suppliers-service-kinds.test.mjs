@@ -2,7 +2,15 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { SERVICE_KIND } from '../src/shared/constants/service-kind.js';
-import { toUiSupplier } from '../src/modules/suppliers/model/suppliers.mapper.js';
+import { supplierLocation, toUiSupplier } from '../src/modules/suppliers/model/suppliers.mapper.js';
+
+test('supplier profile labels preserve partial locations without punctuation-only values', () => {
+  assert.equal(supplierLocation({}), '');
+  assert.equal(supplierLocation({country:'',city:'Москва'}), 'Москва');
+  assert.equal(supplierLocation({country:'Россия',city:'  '}), 'Россия');
+  assert.equal(supplierLocation({country:' Россия ',city:' Москва '}), 'Россия, Москва');
+  assert.equal(toUiSupplier({organization_type:'hotel_provider'}).orgType,'Отельный поставщик');
+});
 
 test('SERVICE_KIND maps aeroexpress and lounge to Russian', () => {
   assert.equal(SERVICE_KIND.aeroexpress, 'Аэроэкспресс');

@@ -38,7 +38,7 @@ import { documentsApi } from '../../documents/api.js';
 import { servicesApi } from '../../services/api.js';
 import { suppliersApi } from '../api/suppliersApi.js';
 import { workspaceSettingsApi } from '../../settings/api.js';
-import { toUiSupplier } from '../model/suppliers.mapper.js';
+import { supplierLocation, toUiSupplier } from '../model/suppliers.mapper.js';
 import { resultsOf } from '../../../shared/api/client.js';
 import { currencySymbol, getDefaultCurrency } from '../../../shared/lib/money.js';
 import { shortCode } from '../../../shared/lib/short-id.js';
@@ -287,7 +287,7 @@ function supExt(s) {
     SUP_EXT[s.no] = {
       supType: isApi ? 'API' : 'Локальный',
       kinds,
-      priority: automation.priority || '',
+      priority: automation.priority ?? '',
       useDefault: Boolean(automation.use_default),
       country: Array.isArray(s.countries) && s.countries[0] ? s.countries[0] : '',
       city: Array.isArray(s.cities) && s.cities[0] ? s.cities[0] : '',
@@ -742,7 +742,7 @@ function SupplierTabBody({ s, ext, tab, onNavigate, onOpenOrder, isAirline, apiS
         <div className="kv">
           {[['Поставщик', s.name], ['Тип поставщика', ext.supType], ['Вид услуг', ext.kinds.join(', ')],
             ['Организация', s.org], ['Тип организации', s.orgType || '—'],
-            ['Страна / город', ext.country + ', ' + ext.city],
+            ['Страна / город', supplierLocation(ext) || '—'],
             ['Приоритет поставщика', String(ext.priority)],
             ['Использовать по умолчанию', ext.useDefault ? 'Да' : 'Нет'],
             ['Статус', s.status],
@@ -942,12 +942,12 @@ function SupplierCard({ supplier, onBack, onOpenOrder, onOpenChat, onNavigate })
             {ext.useDefault && <Pill tone="blue">По умолчанию</Pill>}
             <Pill tone={ext.supType === 'Локальный' ? 'gray' : 'teal'}>{ext.supType}</Pill>
           </div>
-          <div style={{ color: 'var(--muted)', fontSize: 14, marginTop: 4 }}>{ext.kinds.join(', ')} · {s.org} · {ext.country}, {ext.city}</div>
+          <div style={{ color: 'var(--muted)', fontSize: 14, marginTop: 4 }}>{[ext.kinds.join(', '), s.org, supplierLocation(ext)].filter(Boolean).join(' · ')}</div>
         </div>
         <div style={{ textAlign: 'right' }}>
-          <div style={{ fontSize: 12, color: 'var(--muted)' }}>Успешных бронирований</div>
-          <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--green)' }}>{ext.stats.successRate}</div>
-          <div style={{ fontSize: 12, color: 'var(--muted)' }}>{ext.stats.bookings} бронирований</div>
+          <div style={{ fontSize: 12, color: 'var(--muted)' }}>Бронирования</div>
+          <div style={{ fontSize: 20, fontWeight: 700 }}>{ext.stats.bookings}</div>
+          {ext.stats.successRate && ext.stats.successRate !== '—' && <div style={{ fontSize: 12, color: 'var(--muted)' }}>Успешных: {ext.stats.successRate}</div>}
         </div>
         {isApiType
           ? <Button icon="zap" disabled={apiStatus === 'checking'} onClick={checkConn}>{apiStatus === 'checking' ? 'Проверка…' : 'Проверить подключение'}</Button>
@@ -970,7 +970,7 @@ function SupplierCard({ supplier, onBack, onOpenOrder, onOpenChat, onNavigate })
               <div className="kv-row"><span className="k">Виды услуг</span><span className="v">{ext.kinds.join(', ')}</span></div>
               <div className="kv-row"><span className="k">Организация</span><span className="v">{s.org}</span></div>
               <div className="kv-row"><span className="k">Тип организации</span><span className="v">{s.orgType || '—'}</span></div>
-              <div className="kv-row"><span className="k">Страна / город</span><span className="v">{ext.country}, {ext.city}</span></div>
+              <div className="kv-row"><span className="k">Страна / город</span><span className="v">{supplierLocation(ext) || '—'}</span></div>
               <div className="kv-row"><span className="k">Приоритет</span><span className="v">{ext.priority}</span></div>
               <div className="kv-row"><span className="k">По умолчанию</span><span className="v">{ext.useDefault ? 'Да' : 'Нет'}</span></div>
             </div>

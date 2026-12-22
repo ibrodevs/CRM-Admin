@@ -320,6 +320,15 @@ export const scenarios = {
   },
   async supplierMetadata({ page, nav, fixture, destination }) {
     await nav('Поставщики'); await page.locator('.registry-workspace tbody tr').first().locator('td').nth(2).click();
+    const header=page.locator('.supplier-detail-header');
+    await header.getByRole('heading',{name:'Тестовый API поставщик',exact:true}).waitFor();
+    const headerText=await header.innerText();
+    assert.doesNotMatch(headerText,/·\s*,|2 бронирований/,'Missing location cannot leave punctuation-only metadata');
+    assert.match(headerText,/Бронирования\s+2/,'Booking count must be labelled as a count, not an unknown success rate');
+    const detail=page.locator('.supplier-detail-workspace');
+    assert.match(await detail.locator('.kv-row').filter({hasText:'Тип организации'}).innerText(),/Отельный поставщик/);
+    assert.equal(await detail.locator('.kv-row').filter({hasText:'Страна / город'}).locator('.v').innerText(),'—');
+    assert.equal(await detail.locator('.kv-row').filter({has:page.getByText('Приоритет',{exact:true})}).locator('.v').innerText(),'0');
     await button(page, 'Подключение / API').click();
     await page.getByText('test_adapter', { exact: true }).waitFor(); await page.getByText('sandbox', { exact: true }).first().waitFor();
     assert.equal(fixture.requests.some(item => item.path.endsWith('/check-connection')), false, 'Viewing API metadata must not call the supplier');
